@@ -1,4 +1,5 @@
 part of 'chat_page.dart';
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -84,24 +85,30 @@ extension _ChatPageEditingExt on _ChatPageState {
     _finalizedMessages.remove(messageId);
     _isReasoningCompletedForMsg.remove(messageId);
     _messageKeys.remove(messageId);
-    _streamingMarkdownCache
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _streamingFenceInfoCaches
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _streamingSearchOccurrenceCache
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _liveMarkdownSearchPreviews
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _liveMarkdownAppendCounts
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _livePlainTextFragments
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _legacyFullReplySnapshots
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
-    _legacyFullReplySequences
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
-    _legacyFullReplyGenerations
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
+    _streamingMarkdownCache.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _streamingSearchOccurrenceCache.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _liveMarkdownSearchPreviews.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _liveMarkdownAppendCounts.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _livePlainTextFragments.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _legacyFullReplySnapshots.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
+    _legacyFullReplySequences.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
+    _legacyFullReplyGenerations.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
   }
 
   /// Removes every controller message that is NOT part of [_history].
@@ -167,6 +174,11 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageId = messageId;
       _editingMessageText = msg.content;
       _editingMessageAttachments = msg.attachments;
+      _editingReferencedSkillIds = msg.referencedSkillIds;
+      _editingInlineReferences = msg.inlineReferences;
+      _editingReferencedSkillNames = msg.referencedSkillNames;
+      _editingManualSkillContentSnapshots = msg.manualSkillContentSnapshots;
+      _editingReferencedToolNames = msg.referencedToolNames;
       // Sending the edit deletes this message and every message below it —
       // arm the composer's data-loss warning when there is anything to lose.
       // The composer shows it immediately on entry in the capsule's row
@@ -182,6 +194,11 @@ extension _ChatPageEditingExt on _ChatPageState {
     String messageId,
     String newText,
     List<Attachment> attachments,
+    List<String> skillIds,
+    Map<String, String> skillNames,
+    List<String> toolNames,
+    Map<String, String> skillContentSnapshots,
+    List<InlineMessageReference> inlineReferences,
   ) {
     if (!mounted) return;
     // Clear edit state
@@ -189,10 +206,24 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageId = null;
       _editingMessageText = null;
       _editingMessageAttachments = null;
+      _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
+      _editingReferencedSkillNames = const {};
+      _editingManualSkillContentSnapshots = const {};
+      _editingReferencedToolNames = const [];
       _showEditWarningOnEntry = false;
     });
     // Perform the edit with the combined attachments
-    _editUserMessageWithText(messageId, newText, attachments);
+    _editUserMessageWithText(
+      messageId,
+      newText,
+      attachments,
+      skillIds: skillIds,
+      toolNames: toolNames,
+      skillContentSnapshots: skillContentSnapshots,
+      skillNames: skillNames,
+      inlineReferences: inlineReferences,
+    );
   }
 
   void _handleEditCancel() {
@@ -201,6 +232,11 @@ extension _ChatPageEditingExt on _ChatPageState {
       _editingMessageId = null;
       _editingMessageText = null;
       _editingMessageAttachments = null;
+      _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
+      _editingReferencedSkillNames = const {};
+      _editingManualSkillContentSnapshots = const {};
+      _editingReferencedToolNames = const [];
       _showEditWarningOnEntry = false;
     });
   }
@@ -208,17 +244,23 @@ extension _ChatPageEditingExt on _ChatPageState {
   Future<void> _editUserMessageWithText(
     String messageId,
     String newText,
-    List<Attachment> newAttachments,
-  ) async {
+    List<Attachment> newAttachments, {
+    List<String> skillIds = const [],
+    List<String> toolNames = const [],
+    Map<String, String> skillContentSnapshots = const {},
+    Map<String, String> skillNames = const {},
+    List<InlineMessageReference> inlineReferences = const [],
+  }) async {
     // Re-entrancy guard: prevent concurrent edit operations (e.g.
     // rapid double-tap on "Send" in edit mode).
     if (_isModifyingHistory) return;
-    _isModifyingHistory = true;
+    final lockedId = ref.read(activeConversationIdProvider);
+    _historyLocks[lockedId] = _conversationLoadGeneration;
     try {
       final index = _history.indexWhere((m) => m.id == messageId);
       if (index == -1 || index >= _history.length) return;
       final originalController = _controller;
-      final originalConversationId = ref.read(activeConversationIdProvider);
+      final originalConversationId = lockedId;
       final detachedSuffix = await _detachVisibleSuffix(
         messageId,
         controller: originalController,
@@ -239,6 +281,11 @@ extension _ChatPageEditingExt on _ChatPageState {
           newText,
           newAttachments,
           historyForRequestPrefix: List<ChatMessage>.from(_history.take(index)),
+          manualSkillIds: skillIds,
+          manualSkillContentSnapshots: skillContentSnapshots,
+          preservedManualSkillNames: skillNames,
+          referencedToolNames: toolNames,
+          inlineReferences: inlineReferences,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
         );
@@ -269,15 +316,15 @@ extension _ChatPageEditingExt on _ChatPageState {
         );
       }
     } finally {
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(lockedId);
     }
   }
 
   Future<void> _retryAssistantMessage(String messageId) async {
     if (_isModifyingHistory) return;
-    _isModifyingHistory = true;
-    final retryConversationId = ref.read(activeConversationIdProvider);
+    final lockedId = ref.read(activeConversationIdProvider);
+    _historyLocks[lockedId] = _conversationLoadGeneration;
+    final retryConversationId = lockedId;
     final originalConversationId = retryConversationId;
     final originalController = _controller;
     final conversationsNotifier = ref.read(conversationsProvider.notifier);
@@ -287,9 +334,11 @@ extension _ChatPageEditingExt on _ChatPageState {
       final index = _history.indexWhere((m) => m.id == messageId);
       if (index == -1 || index == 0 || index >= _history.length) return;
       if (retryConversationId != null &&
-          ref.read(conversationsProvider).any((conversation) =>
-              conversation.id == retryConversationId &&
-              conversation.isTemporary)) {
+          ref.read(conversationsProvider).any(
+                (conversation) =>
+                    conversation.id == retryConversationId &&
+                    conversation.isTemporary,
+              )) {
         countdownPaused = true;
         await conversationsNotifier.pauseTemporaryCountdown(
           retryConversationId,
@@ -312,6 +361,15 @@ extension _ChatPageEditingExt on _ChatPageState {
         return;
       }
       final userMsg = _history[index - 1];
+      final retrySkillIds = userMsg.referencedSkillIds
+          .where(
+            (id) => userMsg.manualSkillContentSnapshots[id]?.isNotEmpty == true,
+          )
+          .toList(growable: false);
+      final retrySkillSnapshots = {
+        for (final id in retrySkillIds)
+          id: userMsg.manualSkillContentSnapshots[id]!,
+      };
       StreamResult? result;
       try {
         result = await _startStreaming(
@@ -319,6 +377,13 @@ extension _ChatPageEditingExt on _ChatPageState {
           historyOverride: historyBeforeAttempt,
           requestHistoryOverride: historyForSuccess,
           historyOnSuccess: historyForSuccess,
+          manualSkillIds: retrySkillIds,
+          manualSkillNames: {
+            for (final id in retrySkillIds)
+              id: userMsg.referencedSkillNames[id] ?? id,
+          },
+          manualSkillContentSnapshots: retrySkillSnapshots,
+          manualSkillPrompt: retrySkillSnapshots.values.join('\n\n'),
           // Keep the prior transcript intact if the retry errors or is
           // cancelled. The replacement prefix is committed only on success.
           replaceHistoryOnError: false,
@@ -366,8 +431,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           successful: false,
         );
       }
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(lockedId);
     }
   }
 
@@ -377,12 +441,11 @@ extension _ChatPageEditingExt on _ChatPageState {
     // A send reserves its conversation before its first await. Let an
     // admitted send finish before snapshotting history for deletion rollback.
     if (activeId != null && _pendingSendConvIds.contains(activeId)) return;
-    _isModifyingHistory = true;
+    _historyLocks[activeId] = _conversationLoadGeneration;
     try {
       await _deleteMessageWhileModifyingHistory(messageId);
     } finally {
-      _isModifyingHistory = false;
-      _scheduleReloadAfterBlockingOperation();
+      _releaseHistoryLock(activeId);
     }
   }
 

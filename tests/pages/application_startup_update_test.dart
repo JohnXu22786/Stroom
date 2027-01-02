@@ -56,6 +56,75 @@ class _ReadyRestoreUpdateNotifier extends UpdateNotifier {
   }
 }
 
+/// Advances the test binding through the valid lifecycle state machine to
+/// [AppLifecycleState.resumed]. Direct resumed transitions from paused/hidden
+/// trip the assertions in Flutter's [AppLifecycleListener] observers.
+void _resumeAppLifecycle(WidgetTester tester) {
+  final binding = tester.binding;
+  switch (binding.lifecycleState) {
+    case AppLifecycleState.resumed:
+      return;
+    case AppLifecycleState.inactive:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    case AppLifecycleState.hidden:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    case AppLifecycleState.paused:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    case AppLifecycleState.detached:
+    case null:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+}
+
+/// Advances the test binding through the valid lifecycle state machine to
+/// [AppLifecycleState.paused].
+void _pauseAppLifecycle(WidgetTester tester) {
+  final binding = tester.binding;
+  switch (binding.lifecycleState) {
+    case AppLifecycleState.paused:
+      return;
+    case AppLifecycleState.hidden:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    case AppLifecycleState.inactive:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    case AppLifecycleState.resumed:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    case AppLifecycleState.detached:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    case null:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  }
+}
+
+/// Leaves the resumed state so process-wide resume-only maintenance timers are
+/// cancelled before the widget tree is torn down.
+void _leaveResumedLifecycle(WidgetTester tester) {
+  final binding = tester.binding;
+  switch (binding.lifecycleState) {
+    case AppLifecycleState.resumed:
+    case AppLifecycleState.hidden:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    case AppLifecycleState.paused:
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    case AppLifecycleState.inactive:
+    case AppLifecycleState.detached:
+    case null:
+      break;
+  }
+}
+
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
 Dio _createMockDio(String jsonResponse, {int statusCode = 200}) {
@@ -225,7 +294,7 @@ void main() {
         'startup restores a ready package even when a newer release exists',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       final notifier = _ReadyRestoreUpdateNotifier();
       await _pumpThroughStartup(
         tester,
@@ -261,7 +330,7 @@ void main() {
         'background update becomes an actionable island notice on resume',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       await _pumpThroughStartup(
         tester,
         dio: _createMockDio(_githubRelease('v0.2.13')),
@@ -282,7 +351,7 @@ void main() {
         downloadComplete: true,
         updateAttemptId: attemptId,
       );
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      _pauseAppLifecycle(tester);
       await NotificationService().updateReady(
         attemptId: attemptId,
         version: '0.2.14',
@@ -293,7 +362,7 @@ void main() {
       expect(container.read(notificationInboxProvider), hasLength(1));
       expect(container.read(notificationAnnouncementProvider), 0);
 
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       await tester.pump(const Duration(milliseconds: 700));
       final payload = container.read(notificationInboxProvider).single;
       expect(find.text('更新已就绪'), findsAtLeastNWidgets(1));
@@ -310,12 +379,13 @@ void main() {
       await tester.pump();
       expect(find.text('更新已就绪'), findsAtLeastNWidgets(1));
       expect(find.text('打开安装包'), findsOneWidget);
+      _leaveResumedLifecycle(tester);
     });
 
     testWidgets('persisted update failure remains actionable after cold start',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       await _pumpThroughStartup(
         tester,
         dio: _createMockDio(_githubRelease('v0.2.13')),
@@ -363,7 +433,7 @@ void main() {
         'persisted update failure restores after the startup check was offline',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       await _pumpThroughStartup(
         tester,
         dio: _createMockDio(_githubRelease('v0.2.13')),
@@ -405,7 +475,7 @@ void main() {
     testWidgets('conversation notification opens and tracks the matching chat',
         (tester) async {
       NotificationService().resetNotificationSettingQueueForTesting();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _resumeAppLifecycle(tester);
       SharedPreferences.setMockInitialValues({'data_format_version': 2});
       final dio = _createMockDio(_githubRelease('v0.2.13'));
       final container = ProviderContainer(overrides: [
@@ -505,6 +575,7 @@ void main() {
             ),
         isFalse,
       );
+      _leaveResumedLifecycle(tester);
     });
 
     testWidgets('post-update restart dialog follows the saved app locale',
@@ -531,8 +602,8 @@ void main() {
 
       // The test binding starts in the resumed state; transition through
       // paused so the resumed observer callback is delivered.
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      _pauseAppLifecycle(tester);
+      _resumeAppLifecycle(tester);
 
       var dialogShown = false;
       for (int i = 0; i < 20 && !dialogShown; i++) {
@@ -557,6 +628,7 @@ void main() {
       );
       expect(find.text('Restart Later'), findsOneWidget);
       expect(find.text('Restart Now'), findsOneWidget);
+      _leaveResumedLifecycle(tester);
     });
 
     testWidgets('shows update dialog on startup when new version available',

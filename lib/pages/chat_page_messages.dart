@@ -7,6 +7,55 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageMessagesExt on _ChatPageState {
+  /// Use the same turn boundaries when a stream finishes and after reload.
+  /// Round-aware fields repair older blocks that skipped empty thoughts.
+  /// Block-only history already contains its intermediate and final replies.
+  List<MessageSegment> _restoreSegments(
+    ChatMessage msg,
+    Map<String, List<String>> reasoning,
+  ) {
+    final persisted = msg.blocks;
+    final useRounds = msg.toolCallRoundStarts != null ||
+        ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
+            !(persisted?.any((b) => b is ToolCallBlock) ?? false) &&
+            (msg.reasoningSections != null || msg.textSections != null));
+    final blocks = !useRounds && persisted != null && persisted.isNotEmpty
+        ? persisted
+        : (legacyToBlocks(
+            reasoningSections: msg.reasoningSections ?? [],
+            textChunks: msg.textSections ?? [],
+            toolCalls: msg.toolCalls ?? [],
+            toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
+          )..addAll(persisted?.whereType<ErrorBlock>() ?? const []));
+    final thoughts =
+        blocks.whereType<ReasoningBlock>().map((b) => b.text).toList();
+    final segments = blocksToSegments(blocks);
+    if (thoughts.isNotEmpty) {
+      reasoning[msg.id] = thoughts;
+    } else if (msg.reasoningContent?.isNotEmpty == true) {
+      reasoning[msg.id] = [msg.reasoningContent!];
+      segments.insert(0, ReasoningSegment(sectionIndex: 0));
+    }
+    // Reading content can join all text sections. Only materialize it
+    // when the legacy fallback needs a trailing reply.
+    if ((segments.isEmpty || msg.textSections == null) &&
+        !segments.any((s) => s is ErrorSegment)) {
+      final content = msg.content;
+      if (content.isEmpty) return segments;
+      final existing =
+          segments.whereType<TextSegment>().map((s) => s.text).join();
+      // Some legacy records store the whole answer in content, others
+      // store only its tail. Never append a second copy of a stored reply.
+      final tail = content.startsWith(existing)
+          ? content.substring(existing.length)
+          : existing.endsWith(content)
+              ? ''
+              : content;
+      if (tail.isNotEmpty) segments.add(TextSegment(tail));
+    }
+    return segments;
+  }
+
   Future<void> _initialize() async {
     await AppLogService.info('ChatPage', '开始初始化聊天页面');
     // 先加载拖动排序（model_order）：_configureAdapter → 恢复链的
@@ -79,26 +128,15 @@ extension _ChatPageMessagesExt on _ChatPageState {
         '开始初始化 MCP 服务器，当前有 ${freshEntriesState?.entries.length ?? 0} 个供应商配置',
       );
       if (freshEntriesState != null) {
-        // initializeMcpServers 只同步发布占位工具定义（不做任何网络连接，
-        // 连接在工具被调用时按需建立），立即重解析启用集并重建 UI，让
-        // 所有 MCP 供应商的工具马上出现在工具列表中。
+        // initializeMcpServers only publishes lazy placeholder definitions;
+        // the composer reads the refreshed tool catalog for its reference list.
         await _adapter.initializeMcpServers(freshEntriesState);
-        // MCP tools may have been discovered AFTER _loadConversationMessages
-        // resolved the enabled set. Re-resolve so newly discovered MCP tools
-        // are auto-enabled for conversations without explicit prefs — this
-        // matches resolveEnabledToolNames' contract ("no saved preferences →
-        // enable all available tools") and keeps the badge/list at the full
-        // count (12) instead of 7 on first entry.
-        if (mounted) _resolveEnabledToolsForActiveConversation();
       }
       await AppLogService.info('ChatPage', 'MCP 服务器初始化完成');
     } finally {
-      // Rebuild UI so the tool panel reflects the newly discovered MCP tools.
+      // Rebuild the composer so the new MCP references are available.
       // Must check mounted because the async gap may outlive the widget.
       if (mounted) setState(() {});
-      // 工具启用集已在 MCP 发现完成后重新解析：无显式偏好的新对话默认
-      // 启用全部可用工具；有显式偏好（用户手动开关过）的对话保留其
-      // 保存的选择。使用 finally 确保 MCP 发现错误不会阻断其余初始化。
     }
     // Restore saved model selection and restore per-model settings
     SharedPreferences.getInstance().then((prefs) {
@@ -175,6 +213,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
         // Re-check after await: conversation might have switched during the
         // insertion.
         if (loadGeneration == _loadMoreGeneration) {
+          for (final message in batchMessages) {
+            final segments = _restoreSegments(message, _reasoningContents);
+            if (segments.isNotEmpty) _chatSegments[message.id] = segments;
+          }
           _loadedUpToIndex = newStart;
         }
       }
@@ -191,6 +233,14 @@ extension _ChatPageMessagesExt on _ChatPageState {
   }
 
   void _clearConversationView() {
+    _jumpTargetMessageId = null;
+    _jumpTargetBlockRect = null;
+    _jumpTargetBlockVisible = false;
+    _jumpBlockClearTimer?.cancel();
+    _jumpBlockClearTimer = null;
+    _jumpViewportSnapshot?.dispose();
+    _jumpViewportSnapshot = null;
+    _jumpViewportSnapshotVisible = true;
     _initialMessageLoadFailed = false;
     // The edit mode and its data-loss warning refer to the previous
     // conversation's messages — stale state would be misleading after the
@@ -200,11 +250,23 @@ extension _ChatPageMessagesExt on _ChatPageState {
     _editingMessageId = null;
     _editingMessageText = null;
     _editingMessageAttachments = null;
+    _editingReferencedSkillIds = const [];
+    _editingReferencedSkillNames = const {};
+    _editingManualSkillContentSnapshots = const {};
+    _editingReferencedToolNames = const [];
     _showEditWarningOnEntry = false;
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
     _history.clear();
+    // Empty topics return before the normal search recomputation. Keep the
+    // query, but never carry another topic's results into an empty view.
+    _searchMatches.clear();
+    _searchMatchFirstIndexByMessageId.clear();
+    _currentMatchIndex = 0;
+    _liveMarkdownSearchPreviews.clear();
     _chatSegments.clear();
+    _keptOpenTurnId = null;
+    _settlingTurnId = null;
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
     _legacyFullReplySequences.clear();
@@ -215,6 +277,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     _streamingMsgId = null;
     _isStreamingActive = false;
     _messageKeys.clear();
+    _jumpMarkdownKeys.clear();
     _expandedErrors.clear();
     _loadedUpToIndex = 0;
     _isLoadingMore = false;
@@ -249,7 +312,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
 
   void _scheduleReloadAfterBlockingOperation() {
     if (!_reloadAfterLoading || !mounted || _isLoadingMessages) return;
-    if (_isModifyingHistory) return;
+    // Like direct loads, a queued read belongs to the current view. A
+    // previous view's pending retry still locks writes, not this read.
+    if (_isModifyingCurrentView) return;
     _reloadAfterLoading = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadConversationMessages();
@@ -274,7 +339,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     }
     // Guard: do NOT reload while editing or retrying — the edit flow
     // truncates _history and would be corrupted by a concurrent reload.
-    if (_isModifyingHistory) {
+    if (_isModifyingCurrentView) {
       _reloadAfterLoading = true;
       return;
     }
@@ -351,17 +416,6 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // 模型（[Assistant.defaultModelName]）。
       _restoreActiveConversationModel();
 
-      // Restore per-conversation enabled MCP/built-in tool names.
-      // If the conversation has saved tool preferences, use them.
-      // Otherwise, default to ALL tools enabled at load time so that
-      // built-in remote SSE MCP providers (and user-added MCPs) are
-      // immediately visible in the chat page's tool list without
-      // requiring the user to manually toggle each one on. Users can
-      // still opt-out specific tools via the "工具" panel — the
-      // toggled-off state is then persisted into
-      // conv.enabledMcpToolNames + conv.hasExplicitEnabledMcpTools on
-      // the next save.
-      _resolveEnabledToolsForActiveConversation();
       if (messages.isEmpty) {
         if (conv == null && _isInitialChatLoadPending && convs.isEmpty) {
           return;
@@ -406,62 +460,18 @@ extension _ChatPageMessagesExt on _ChatPageState {
       await AppLogService.info('ChatPage', '开始加载 $msgCount 条消息到 _history');
       for (final msg in messages) {
         loadedHistory.add(msg);
-        // Restore reasoning sections from persisted ChatMessage.
-        // Prefer the new multi-section [reasoningSections] field over the
-        // legacy single-string [reasoningContent] for backward compatibility.
-        if (msg.reasoningSections != null &&
-            msg.reasoningSections!.isNotEmpty) {
-          loadedReasoningContents[msg.id] = List<String>.from(
-            msg.reasoningSections!,
-          );
-        } else if (msg.reasoningContent != null &&
-            msg.reasoningContent!.isNotEmpty) {
-          loadedReasoningContents[msg.id] = [msg.reasoningContent!];
-        }
-
-        // Build unified segments for the full Agent chain.
-        // Build segments from blocks (unified path since v0.4.50).
-        // If blocks are absent (periodic persist or old data), build
-        // them from legacy fields on the fly.
-        // For roundStarts-era messages, REBUILD blocks from the legacy
-        // fields instead of trusting the persisted ones: blocks saved
-        // before the empty-section fix were built by the empty-skipping
-        // legacyToBlocks, whose ordinal ReasoningSegment indices
-        // misalign with the raw reasoningSections indices whenever a
-        // middle tool round had no reasoning (interior '' placeholder) —
-        // the reloaded message then rendered the wrong section (or none).
-        // Rebuilding is idempotent for correctly-aligned blocks
-        // (compactedAt markers are carried by the legacy toolCalls).
-        final rebuiltBlocks = legacyToBlocks(
-          reasoningSections: msg.reasoningSections ?? [],
-          textChunks: msg.textSections ?? [],
-          toolCalls: msg.toolCalls ?? [],
-          toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
-        );
-        rebuiltBlocks.addAll(msg.blocks?.whereType<ErrorBlock>() ?? const []);
-        final hasCanonicalFields = msg.toolCallRoundStarts != null ||
-            ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
-                !(msg.blocks?.any((block) => block is ToolCallBlock) ??
-                    false) &&
-                (msg.reasoningSections != null || msg.textSections != null));
-        final blocks =
-            hasCanonicalFields ? rebuiltBlocks : (msg.blocks ?? rebuiltBlocks);
-        final segments = blocksToSegments(blocks);
-        // Fallback: no textSections, use content as single trailing block
-        if (segments.isEmpty && msg.content.isNotEmpty) {
-          segments.add(TextSegment(msg.content));
-        } else if (msg.textSections == null &&
-            msg.content.isNotEmpty &&
-            !blocks.any((block) => block is ErrorBlock)) {
-          segments.add(TextSegment(msg.content));
-        }
-        if (segments.isNotEmpty) {
-          loadedChatSegments[msg.id] = segments;
-        }
       }
       final loadedUpToIndex = loadedHistory.length >= _ChatPageState._pageSize
           ? loadedHistory.length - _ChatPageState._pageSize
           : 0;
+      // Segment reconstruction can join and split persisted content and is
+      // only needed for rendered messages. Keep older history raw until its
+      // page is inserted, avoiding O(history) UI work on every topic switch.
+      for (var i = loadedUpToIndex; i < loadedHistory.length; i++) {
+        final msg = loadedHistory[i];
+        final segments = _restoreSegments(msg, loadedReasoningContents);
+        if (segments.isNotEmpty) loadedChatSegments[msg.id] = segments;
+      }
       await AppLogService.info(
         'ChatPage',
         '消息加载完成: _history 共 ${loadedHistory.length} 条, '
@@ -554,6 +564,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _legacyFullReplyGenerations.clear();
       _streamingMsgId = null;
       _messageKeys.clear();
+      _jumpMarkdownKeys.clear();
       _expandedErrors.clear();
       // 压缩摘要 banner 的展开态是页面级标志：切对话时重置
       // （否则旧对话的展开状态跨对话残留）
@@ -581,6 +592,11 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _editingMessageId = null;
       _editingMessageText = null;
       _editingMessageAttachments = null;
+      _editingReferencedSkillIds = const [];
+      _editingInlineReferences = const [];
+      _editingReferencedSkillNames = const {};
+      _editingManualSkillContentSnapshots = const {};
+      _editingReferencedToolNames = const [];
       _showEditWarningOnEntry = false;
       _isLoadingMore = false;
       // 使进行中的加载（可能正卡在 0.5 秒最少显示延迟里）失效。
@@ -614,7 +630,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
           _reasoningContents[savedStreamingMsgId] = List<String>.from(
             liveReasoning,
           );
-          _isReasoningCompletedForMsg[savedStreamingMsgId] = true;
+          _isReasoningCompletedForMsg[savedStreamingMsgId] =
+              _restoredThoughtComplete(activeId, liveReasoning);
         }
 
         // Re-insert the streaming placeholder into the new controller.
@@ -705,32 +722,5 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _isLoadingMore = false;
       _loadMoreGeneration++;
     }
-  }
-
-  /// Resolves the enabled tool names for the active conversation using the
-  /// adapter's CURRENT tool definitions (built-in + discovered MCP tools).
-  ///
-  /// - Conversations with explicit saved prefs keep their saved selection.
-  /// - New conversations (no explicit prefs) auto-enable EVERY available
-  ///   tool — including MCP tools discovered after the initial message load.
-  ///
-  /// Called both from [_loadConversationMessages] and after MCP discovery
-  /// completes in [_initialize], so that MCP tools discovered asynchronously
-  /// are immediately visible and enabled (badge/list show the full count)
-  /// instead of staying OFF until the next conversation switch.
-  void _resolveEnabledToolsForActiveConversation() {
-    final activeId = ref.read(activeConversationIdProvider);
-    if (activeId == null) return;
-    final convs = ref.read(conversationsProvider);
-    final conv = convs.where((c) => c.id == activeId).firstOrNull;
-    final convEnabled = (conv != null)
-        ? Set<String>.from(conv.enabledMcpToolNames)
-        : <String>{};
-    final hasExplicitPrefs = conv?.hasExplicitEnabledMcpTools ?? false;
-    ref.read(enabledToolNamesProvider.notifier).state = resolveEnabledToolNames(
-      allTools: _adapter.getAllToolDefinitions(),
-      savedEnabledNames: convEnabled,
-      hasExplicitSavedPrefs: hasExplicitPrefs,
-    );
   }
 }

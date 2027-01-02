@@ -1,6 +1,8 @@
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:image/image.dart' as img;
 
@@ -20,9 +22,8 @@ import 'package:image/image.dart' as img;
 // 2. 输入超过阈值 → 解码后：
 //    a. 无损优先：PNG 源（或带 alpha）先用 level 6 无损重编码
 //       （level 6 已获得 level 9 的绝大部分压缩收益，但耗时显著更少）；
-//    b. JPEG 降级：仍超限则按 90 → 75 → 60 → 50 质量递减编码
-//       （50 仅用于噪声大的高像素照片），JPEG 编码器会把 alpha 合成
-//       到背景色上；
+//    b. JPEG 降级：仍超限则按 95 → 90 → 85 → 80 质量递减编码，之后
+//       按实际超限比例逐步缩小；JPEG 编码器会丢弃 alpha 通道；
 //    c. 每次只保留"确实比当前最小结果更小"的候选。
 // 3. 无法解码 → [ImageCompressionResult.decodable] = false，调用方据此
 //    决定跳过（发送必然被 API 拒绝）；可解码但压缩无收益 → null 压缩
@@ -57,14 +58,18 @@ class ImageCompressionResult {
   const ImageCompressionResult({required this.decodable, this.compressed});
 }
 
-/// JPEG 质量递减梯度：先视觉无损（90），再逐步让步。
-/// 50 档仅在 60 档仍超阈值时触发（如噪声较大的高像素照片）。
-const List<int> _jpegQualitySteps = [90, 75, 60, 50];
+/// Keep full resolution while quality alone can meet the byte budget.
+const List<int> _jpegQualitySteps = [95, 90, 85, 80];
 
-/// Bounds decoded RGBA pixels, including animated frames. High-resolution JPEGs
-/// are decoded at 1/2, 1/4, or 1/8 scale to stay under this budget; formats
-/// without a bounded decoder are rejected above it.
-const int _maxDecodedImagePixels = 12 * 1000 * 1000;
+/// Bounds decoded RGBA pixels, including animated frames. Oversized JPEGs use
+/// the decoder's 1/2, 1/4, or 1/8 scale; other formats are rejected above it.
+// Leave modest headroom for common 12.2MP phone photos (4032×3024), which
+// should not take the old 1/2-resolution decoder cliff.
+const int _maxDecodedImagePixels = 12600000;
+const int _maxResizeAttempts = 5;
+
+final Map<({int maxBytes, Object content}), Future<ImageCompressionResult>>
+    _inFlightCompressions = {};
 
 /// 将 [input] 压缩到不超过 [maxBytes]。
 ///
@@ -76,10 +81,40 @@ const int _maxDecodedImagePixels = 12 * 1000 * 1000;
 Future<ImageCompressionResult> compressImageForSend(
   Uint8List input, {
   required int maxBytes,
+  String? dedupeKey,
 }) async {
   if (input.isEmpty || input.length <= maxBytes) {
     return const ImageCompressionResult(decodable: true);
   }
+  final contentKey = dedupeKey ?? await _imageContentKey(input);
+  final key = (maxBytes: maxBytes, content: contentKey);
+  final inFlight = _inFlightCompressions[key];
+  if (inFlight != null) return inFlight;
+
+  final compression = _compressInBackground(input, maxBytes);
+  _inFlightCompressions[key] = compression;
+  try {
+    return await compression;
+  } finally {
+    if (identical(_inFlightCompressions[key], compression)) {
+      _inFlightCompressions.remove(key);
+    }
+  }
+}
+
+Future<Object> _imageContentKey(Uint8List input) async {
+  try {
+    return await Isolate.run(() => sha256.convert(input).toString());
+  } catch (_) {
+    // Do not hash a large payload on the UI isolate when isolates are absent.
+    return input;
+  }
+}
+
+Future<ImageCompressionResult> _compressInBackground(
+  Uint8List input,
+  int maxBytes,
+) async {
   try {
     return await Isolate.run(() => _compressSync(input, maxBytes));
   } catch (e) {
@@ -167,7 +202,8 @@ ImageCompressionResult _compressSync(Uint8List input, int maxBytes) {
     }
   }
 
-  // 2) JPEG 降级：质量递减，只保留更小的候选
+  // 2) JPEG quality ladder at the source resolution. This preserves detail
+  // for ordinary phone photos whenever any of these encodings fits.
   for (final quality in _jpegQualitySteps) {
     try {
       final jpg = img.encodeJpg(
@@ -179,14 +215,65 @@ ImageCompressionResult _compressSync(Uint8List input, int maxBytes) {
         bestBytes = jpg;
         bestMime = 'image/jpeg';
       }
-      if (bestBytes.length <= maxBytes) {
+      if (jpg.length <= maxBytes) {
         return ImageCompressionResult(
           decodable: true,
-          compressed: CompressedImage(bytes: bestBytes, mimeType: 'image/jpeg'),
+          compressed: CompressedImage(bytes: jpg, mimeType: 'image/jpeg'),
         );
       }
     } catch (_) {
       // 单档失败继续下一档
+    }
+  }
+
+  // 3) If quality alone is insufficient, downsize gradually in proportion to
+  // the measured oversize. Each attempt resizes from the decoded source so
+  // quality does not degrade cumulatively. The cap bounds CPU and memory.
+  var previousWidth = working.width;
+  var previousHeight = working.height;
+  for (var attempt = 0; attempt < _maxResizeAttempts; attempt++) {
+    if (bestBytes != null && bestBytes.length <= maxBytes) break;
+    final currentLength = bestBytes?.length ?? 0;
+    if (currentLength == 0 || maxBytes <= 0) break;
+    final ratio = math.sqrt(maxBytes / currentLength) * 0.92;
+    final previousScale = math.min(
+      previousWidth / working.width,
+      previousHeight / working.height,
+    );
+    final scale = math.min(ratio.clamp(0.5, 0.9), previousScale * 0.92);
+    final width = (working.width * scale).floor();
+    final height = (working.height * scale).floor();
+    if (width < 1 ||
+        height < 1 ||
+        (width == previousWidth && height == previousHeight)) {
+      break;
+    }
+    try {
+      final resized = img.copyResize(
+        working,
+        width: width,
+        height: height,
+        interpolation: img.Interpolation.average,
+      );
+      previousWidth = width;
+      previousHeight = height;
+      final jpg = img.encodeJpg(
+        resized,
+        quality: 80,
+        chroma: img.JpegChroma.yuv420,
+      );
+      if (bestBytes == null || jpg.length < bestBytes.length) {
+        bestBytes = jpg;
+        bestMime = 'image/jpeg';
+      }
+      if (jpg.length <= maxBytes) {
+        return ImageCompressionResult(
+          decodable: true,
+          compressed: CompressedImage(bytes: jpg, mimeType: 'image/jpeg'),
+        );
+      }
+    } catch (_) {
+      break;
     }
   }
 

@@ -195,7 +195,7 @@ void main() {
       // 确定重发：编辑模式下点发送
       await tester.enterText(find.byType(TextField), '新文本');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       expect(sentId, 'msg-1');
       expect(sentText, '新文本');
@@ -269,7 +269,7 @@ void main() {
       // 在 msg-2 上确定重发：不得误删 msg-1 仍引用图片的缓存
       await tester.enterText(find.byType(TextField), '文本2');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       await _flushRealAsync(tester);
       expect(await cacheExists(tester, att), isTrue,

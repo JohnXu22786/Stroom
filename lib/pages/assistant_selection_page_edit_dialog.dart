@@ -1,5 +1,32 @@
 part of 'assistant_selection_page.dart';
 
+Future<bool> _confirmAssistantEditorExit(
+  BuildContext context, {
+  required bool dirty,
+}) async {
+  if (!dirty) {
+    return true;
+  }
+  final discard = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(AppLocalizations.of(dialogContext)!.taskFlowUiDiscardTitle),
+      content: Text(AppLocalizations.of(dialogContext)!.taskFlowUiDiscardBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: Text(AppLocalizations.of(dialogContext)!.batchDlgCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(AppLocalizations.of(dialogContext)!.taskFlowUiDiscard),
+        ),
+      ],
+    ),
+  );
+  return discard == true;
+}
+
 Widget _assistantFormDialog({
   required BuildContext context,
   required String title,
@@ -7,57 +34,47 @@ Widget _assistantFormDialog({
   required Widget content,
   required VoidCallback onCancel,
   required Widget submit,
+  required bool allowPop,
   VoidCallback? onRestore,
 }) {
   final media = MediaQuery.of(context);
-  final compact = media.size.width < 600;
-  // Leave room for the active field and tabs above a landscape keyboard.
   final height =
       media.size.height - media.viewInsets.vertical - media.padding.vertical;
-  final short = height < 320 * media.textScaler.scale(1);
-  final inlineTabs = short && height < 200 && tabs != null;
+  final compact = media.size.width < 600 || height < 420;
   final cancelLabel = AppLocalizations.of(context)!.batchDlgCancel;
   const restoreLabel = 'Restore previous prompt';
-  final heading = ConstrainedText(
-    title,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-  );
-  final margin = compact ? 8.0 : 24.0;
-  // Apply the current keyboard inset directly. Animating from the old portrait
-  // inset after rotation can temporarily leave no space for the dialog.
-  final dialog = Padding(
-    padding: media.viewInsets,
-    child: MediaQuery.removeViewInsets(
-      context: context,
-      removeTop: true,
-      removeBottom: true,
-      removeLeft: true,
-      removeRight: true,
-      child: AlertDialog(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 840),
-        insetPadding: EdgeInsets.symmetric(
-          horizontal: margin,
-          vertical: short ? 0 : margin,
-        ),
-        titlePadding: short
-            ? const EdgeInsetsDirectional.only(end: 8)
-            : const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        title: short
-            ? Row(
+  final heading = Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+  final body = PopScope(
+    canPop: allowPop,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) onCancel();
+    },
+    child: SafeArea(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.0,
+              child: Row(
                 children: [
                   IconButton(
                     tooltip: cancelLabel,
                     onPressed: onCancel,
                     icon: const Icon(Icons.close),
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
                   ),
                   Expanded(
                     child: DefaultTextStyle(
                       style: Theme.of(context).textTheme.titleMedium!,
+                      textAlign: TextAlign.center,
                       child: heading,
                     ),
                   ),
-                  if (inlineTabs) Expanded(flex: 3, child: tabs),
                   if (onRestore != null)
                     IconButton(
                       tooltip: restoreLabel,
@@ -65,53 +82,51 @@ Widget _assistantFormDialog({
                       icon: const Icon(Icons.restore),
                     ),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 112),
-                    child: submit,
-                  ),
-                ],
-              )
-            : heading,
-        // Each tab and the create form already inset their own content.
-        contentPadding: EdgeInsets.zero,
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!inlineTabs && tabs != null) tabs,
-              Expanded(child: content),
-            ],
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        actions: short
-            ? null
-            : [
-                if (onRestore != null)
-                  TextButton(
-                    onPressed: onRestore,
-                    child: const ConstrainedText(
-                      restoreLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    constraints: const BoxConstraints(minWidth: 40),
+                    child: FilledButtonTheme(
+                      data: FilledButtonThemeData(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(40, 40),
+                        ),
+                      ),
+                      child: submit,
                     ),
                   ),
-                TextButton(
-                  onPressed: onCancel,
-                  child: ConstrainedText(
-                    cancelLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                submit,
-              ],
+                ],
+              ),
+            ),
+          ),
+          if (tabs != null) tabs,
+          Expanded(child: content),
+        ],
       ),
     ),
   );
-  return tabs == null
-      ? dialog
-      : DefaultTabController(length: tabs.tabs.length, child: dialog);
+  if (tabs == null)
+    return compact
+        ? Dialog.fullscreen(child: body)
+        : Dialog(
+            insetPadding: const EdgeInsets.all(24),
+            child: SizedBox(
+              width: math.min(600, media.size.width - 48),
+              height: math.min(840, height - 48),
+              child: body,
+            ),
+          );
+  return DefaultTabController(
+    length: tabs.tabs.length,
+    child: compact
+        ? Dialog.fullscreen(child: body)
+        : Dialog(
+            insetPadding: const EdgeInsets.all(24),
+            child: SizedBox(
+              width: math.min(600, media.size.width - 48),
+              height: math.min(840, height - 48),
+              child: body,
+            ),
+          ),
+  );
 }
 
 Map<String, Map<String, dynamic>> _assistantInheritedParams(
@@ -241,16 +256,45 @@ List<ReasoningParam> _assistantInheritedReasoning(
 }
 
 /// Shows a combined dialog to edit both basic info and model settings
-/// of an assistant. Used from both [AssistantSelectionPage] and
+/// of an assistant. Used from both [chat sidebar assistant list] and
 /// [TopicSelectionPage].
-void showAssistantFullEditDialog(
+Future<void> showAssistantFullEditDialog(
   BuildContext context,
   WidgetRef ref,
   Assistant assistant,
-) {
+) async {
+  var permissions = await CapabilityPermissionStore.instance.read();
+  var skills = [
+    ...await SkillLibrary.instance.list(),
+    ...BuiltinSkills.listings,
+    ...assistant.skills,
+  ];
+  final effectiveSkillIds =
+      await CapabilityPermissionStore.instance.allowedSkillIdsFor(assistant);
+  if (!context.mounted) return;
+  var lockedSkillIds = permissions.skillsEnabled
+      ? Set<String>.from(permissions.disabledSkillIds)
+      : skills.map((skill) => skill.id).toSet();
+  var skillIdsById = {for (final skill in skills) skill.id: skill};
+  final initialSkillInventoryIds = skills.map((skill) => skill.id).toSet();
+  final preservedMissingIds = assistant.skillIds.where(
+    (id) => !skillIdsById.containsKey(id),
+  );
+  final initialSkillIds = <String>{
+    ...effectiveSkillIds,
+    for (final skill in BuiltinSkills.listings)
+      if (!assistant.deniedSkillIds.contains(skill.id)) skill.id,
+    for (final skill in skills)
+      if (skill.defaultAllAssistants &&
+          !assistant.deniedSkillIds.contains(skill.id))
+        skill.id,
+    ...assistant.skillIds.where(lockedSkillIds.contains),
+    ...preservedMissingIds,
+  }.toList();
   final nameController = TextEditingController(text: assistant.name);
   final promptController = TextEditingController(text: assistant.prompt);
   String selectedEmoji = assistant.emoji;
+  List<String> selectedSkillIds = List<String>.from(initialSkillIds);
   final descriptionController = TextEditingController(
     text: assistant.description,
   );
@@ -330,235 +374,427 @@ void showAssistantFullEditDialog(
         ? null
         : Set<String>.from(assistant.defaultToolNames!),
   );
+  final initialOverrides = <String, Map<String, dynamic>>{
+    for (final entry in vars.llmParamOverrides.entries)
+      entry.key: Map<String, dynamic>.from(entry.value),
+  };
   final seedController = TextEditingController(
     text: vars.seedText,
   );
+  bool isSaving = false;
+  bool allowPop = false;
+  String? nameError;
 
-  showDialog(
+  AssistantSettings settingsFor({
+    required Map<String, Map<String, dynamic>> overrides,
+    required List<ReasoningParam> reasoningParams,
+  }) =>
+      assistant.settings.copyWith(
+        temperature: vars.temperature,
+        enableTemperature: overrides['temperature']?['enabled'] == true,
+        topP: vars.topP,
+        enableTopP: overrides['top_p']?['enabled'] == true,
+        maxTokens: vars.maxTokens,
+        enableMaxTokens: overrides['max_tokens']?['enabled'] == true,
+        maxToolCalls: vars.maxToolCalls,
+        enableMaxToolCalls: vars.enableMaxToolCalls,
+        maxToolOutputChars: vars.maxToolOutputChars,
+        enableMaxToolOutputChars: vars.enableMaxToolOutputChars,
+        streamOutput: vars.streamOutput,
+        enableWebSearch: vars.enableWebSearch,
+        frequencyPenalty: vars.frequencyPenalty,
+        enableFrequencyPenalty:
+            overrides['frequency_penalty']?['enabled'] == true,
+        presencePenalty: vars.presencePenalty,
+        enablePresencePenalty:
+            overrides['presence_penalty']?['enabled'] == true,
+        seed: vars.seed,
+        clearSeed: seedController.text.trim().isEmpty,
+        enableSeed: overrides['seed']?['enabled'] == true,
+        customParameters: vars.customParameters,
+        reasoningParams: reasoningParams,
+        llmParamOverrides: overrides,
+      );
+
+  bool hasChanges() {
+    final settings = settingsFor(
+      overrides: vars.llmParamOverrides,
+      reasoningParams: vars.reasoningParams,
+    );
+    final baseline = settingsFor(
+      overrides: initialOverrides,
+      reasoningParams: assistant.settings.reasoningParams,
+    );
+    return nameController.text.trim() != assistant.name ||
+        promptController.text.trim() != assistant.prompt ||
+        descriptionController.text.trim() != assistant.description ||
+        selectedEmoji != assistant.emoji ||
+        !listEquals(selectedSkillIds, initialSkillIds) ||
+        jsonEncode(settings.toMap()) != jsonEncode(baseline.toMap()) ||
+        vars.defaultModelName != assistant.defaultModelName ||
+        vars.defaultModelId != assistant.defaultModelId ||
+        vars.defaultProviderName != assistant.defaultProviderName ||
+        !setEquals(vars.defaultToolNames, assistant.defaultToolNames);
+  }
+
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<void>(
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDlgState) => _assistantFormDialog(
-        context: ctx,
-        title: AppLocalizations.of(context)!.assistantEditTitle,
-        tabs: TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.center,
-          labelPadding: EdgeInsets.symmetric(
-            horizontal: MediaQuery.sizeOf(ctx).width < 600 ? 8 : 24,
-          ),
-          indicatorSize: TabBarIndicatorSize.label,
-          tabs: [
-            Tab(
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.assistantBasicTab,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Tab(
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.assistantParametersTab,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            Tab(
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.assistantDefaultsTab,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        content: TabBarView(
-          children: [
-            // ============ Tab 1: 基本设置 ============
-            // Emoji is picked through a small square that opens a
-            // picker panel, and the prompt editor fills all the
-            // remaining height (see [AssistantEditorFields]).
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AssistantEditorFields(
-                nameController: nameController,
-                descriptionController: descriptionController,
-                promptController: promptController,
-                selectedEmoji: selectedEmoji,
-                onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
-              ),
-            ),
+      builder: (ctx, setDlgState) {
+        Future<Set<String>> openGlobalSkillSettings() async {
+          await Navigator.of(ctx).push<void>(
+            MaterialPageRoute(builder: (_) => const CapabilitiesPage()),
+          );
+          permissions = await CapabilityPermissionStore.instance.read();
+          final currentSkills = await SkillLibrary.instance.list();
+          skills = [
+            ...currentSkills,
+            ...BuiltinSkills.listings,
+            ...assistant.skills
+          ];
+          skillIdsById = {for (final skill in skills) skill.id: skill};
+          lockedSkillIds = permissions.skillsEnabled
+              ? Set<String>.from(permissions.disabledSkillIds)
+              : skills.map((skill) => skill.id).toSet();
+          if (ctx.mounted) setDlgState(() {});
+          return lockedSkillIds;
+        }
 
-            // ============ Tab 2: 参数设置 ============
-            _buildEditParamsTab(
-              context: context,
-              setDlgState: setDlgState,
-              vars: vars,
-              seedController: seedController,
+        Future<void> openDefaults() {
+          var draftModelName = vars.defaultModelName;
+          var draftModelId = vars.defaultModelId;
+          var draftProviderName = vars.defaultProviderName;
+          var draftModel = vars.defaultsModelEngaged
+              ? resolveModelRef(
+                  models: ref
+                      .read(chatStreamManagerProvider)
+                      .adapter
+                      .availableModels(ref.read(providerEntriesProvider)),
+                  modelId: vars.defaultModelId,
+                  providerName: vars.defaultProviderName,
+                  displayName: vars.defaultModelName,
+                )
+              : null;
+          var draftToolNames = vars.defaultToolNames == null
+              ? null
+              : Set<String>.from(vars.defaultToolNames!);
+          var draftModelEngaged = vars.defaultsModelEngaged;
+          var draftToolsEngaged = vars.defaultsToolsEngaged;
+          var draftMaxToolOutputChars = vars.maxToolOutputChars;
+          var draftEnableMaxToolOutputChars = vars.enableMaxToolOutputChars;
+          return showDialog<void>(
+            context: ctx,
+            builder: (dialogContext) => StatefulBuilder(
+              builder: (dialogContext, setDefaultsState) => AlertDialog(
+                constraints: const BoxConstraints(
+                  maxWidth: 600,
+                  maxHeight: 680,
+                ),
+                title: Text(
+                    AppLocalizations.of(dialogContext)!.assistantDefaultsTab),
+                content: SizedBox(
+                  width: 560,
+                  height: math.min(
+                    520,
+                    MediaQuery.sizeOf(dialogContext).height * 0.65,
+                  ),
+                  child: AssistantDefaultsTab(
+                    defaultModelName: draftModelName,
+                    defaultModelId: draftModelId,
+                    defaultProviderName: draftProviderName,
+                    defaultToolNames: draftToolNames,
+                    maxToolOutputChars: draftMaxToolOutputChars,
+                    enableMaxToolOutputChars: draftEnableMaxToolOutputChars,
+                    onDefaultModelChanged: (model) => setDefaultsState(() {
+                      draftModelName = model?.displayName;
+                      draftModelId = model?.modelId;
+                      draftProviderName = model?.providerName;
+                      draftModel = model;
+                      draftModelEngaged = true;
+                    }),
+                    onDefaultToolsChanged: (next) => setDefaultsState(() {
+                      draftToolNames =
+                          next == null ? null : Set<String>.from(next);
+                      draftToolsEngaged = true;
+                    }),
+                    onEnableMaxToolOutputCharsChanged: (value) =>
+                        setDefaultsState(
+                      () => draftEnableMaxToolOutputChars = value,
+                    ),
+                    onMaxToolOutputCharsChanged: (value) => setDefaultsState(
+                      () => draftMaxToolOutputChars = value,
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: Text(
+                      AppLocalizations.of(dialogContext)!.batchDlgCancel,
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      setDlgState(() {
+                        vars.defaultModelName = draftModelName;
+                        vars.defaultModelId = draftModelId;
+                        vars.defaultProviderName = draftProviderName;
+                        vars.defaultToolNames = draftToolNames;
+                        vars.defaultsModelEngaged = draftModelEngaged;
+                        vars.defaultsToolsEngaged = draftToolsEngaged;
+                        vars.maxToolOutputChars = draftMaxToolOutputChars;
+                        vars.enableMaxToolOutputChars =
+                            draftEnableMaxToolOutputChars;
+                        if (draftModelEngaged) {
+                          vars.inheritedReasoningParams =
+                              _assistantInheritedReasoning(ref, draftModel);
+                          vars.inheritedParameterDefaults =
+                              _assistantInheritedParams(ref, draftModel);
+                          seedController.text = vars.seedText;
+                        }
+                      });
+                      Navigator.pop(dialogContext);
+                    },
+                    child: Text(
+                      AppLocalizations.of(dialogContext)!.batchDlgSave,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          );
+        }
 
-            // ============ Tab 3: 默认设置 ============
-            AssistantDefaultsTab(
-              defaultModelName: vars.defaultModelName,
-              defaultModelId: vars.defaultModelId,
-              defaultProviderName: vars.defaultProviderName,
-              defaultToolNames: vars.defaultToolNames,
-              maxToolOutputChars: vars.maxToolOutputChars,
-              enableMaxToolOutputChars: vars.enableMaxToolOutputChars,
-              onDefaultModelChanged: (model) => setDlgState(() {
-                // 记录显示名 + 绝对身份（模型ID + 供应商名），
-                // 重命名后默认模型仍可解析。
-                vars.defaultModelName = model?.displayName;
-                vars.defaultModelId = model?.modelId;
-                vars.defaultProviderName = model?.providerName;
-                vars.inheritedReasoningParams = _assistantInheritedReasoning(
-                  ref,
-                  model,
-                );
-                vars.inheritedParameterDefaults = _assistantInheritedParams(
-                  ref,
-                  model,
-                );
-                seedController.text = vars.seedText;
-                vars.defaultsModelEngaged = true;
-              }),
-              onDefaultToolsChanged: (next) => setDlgState(() {
-                // null = 恢复"未配置"（新话题重新自动启用全部工具）。
-                vars.defaultToolNames =
-                    next == null ? null : Set<String>.from(next);
-                vars.defaultsToolsEngaged = true;
-              }),
-              onEnableMaxToolOutputCharsChanged: (v) =>
-                  setDlgState(() => vars.enableMaxToolOutputChars = v),
-              onMaxToolOutputCharsChanged: (v) =>
-                  setDlgState(() => vars.maxToolOutputChars = v),
-            ),
-          ],
-        ),
-        onRestore: assistant.previousPrompt == null
-            ? null
-            : () async {
-                final saved = await ref
-                    .read(assistantProvider.notifier)
-                    .restoreRemoteAssistant(assistant.id);
+        return _assistantFormDialog(
+          context: ctx,
+          title: AppLocalizations.of(ctx)!.assistantEditTitle,
+          allowPop: allowPop,
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: AssistantEditorFields(
+              nameController: nameController,
+              descriptionController: descriptionController,
+              promptController: promptController,
+              selectedEmoji: selectedEmoji,
+              onEmojiSelected: (e) => setDlgState(() => selectedEmoji = e),
+              skillIds: selectedSkillIds,
+              assistantSkills: assistant.skills,
+              lockedSkillIds: lockedSkillIds,
+              effectiveSkillCount: selectedSkillIds
+                  .where((id) =>
+                      !lockedSkillIds.contains(id) &&
+                      skillIdsById.containsKey(id))
+                  .length,
+              onOpenGlobalSkillSettings: openGlobalSkillSettings,
+              assistantName: nameController.text.trim(),
+              onSkillIdsChanged: (ids) async {
+                final currentSkills = await SkillLibrary.instance.list();
+                skills = [
+                  ...currentSkills,
+                  ...BuiltinSkills.listings,
+                  ...assistant.skills
+                ];
+                skillIdsById = {for (final skill in skills) skill.id: skill};
+                permissions = await CapabilityPermissionStore.instance.read();
                 if (!ctx.mounted) return;
-                if (!saved) {
-                  StroomFeedback.showText(
-                    ctx,
-                    'Could not restore prompt.',
-                    kind: IslandFeedbackKind.error,
-                  );
-                  return;
-                }
-                Navigator.pop(ctx);
+                lockedSkillIds = permissions.skillsEnabled
+                    ? Set<String>.from(permissions.disabledSkillIds)
+                    : skills.map((skill) => skill.id).toSet();
+                initialSkillIds.addAll(
+                  currentSkills
+                      .where((skill) =>
+                          skill.defaultAllAssistants &&
+                          ids.contains(skill.id) &&
+                          !initialSkillInventoryIds.contains(skill.id))
+                      .map((skill) => skill.id),
+                );
+                initialSkillInventoryIds.addAll(
+                  currentSkills.map((skill) => skill.id),
+                );
+                setDlgState(() => selectedSkillIds = ids);
               },
-        onCancel: () => Navigator.pop(ctx),
-        submit: FilledButton(
-          onPressed: () {
-            final name = nameController.text.trim();
-            if (name.isEmpty) return;
-
-            // Update basic info
-            ref.read(assistantProvider.notifier).updateAssistant(
-                  id: assistant.id,
-                  name: name,
-                  prompt: promptController.text.trim(),
-                  emoji: selectedEmoji,
-                  description: descriptionController.text.trim(),
-                );
-
-            // Update settings
-            ref.read(assistantProvider.notifier).updateAssistantSettings(
-                  assistantId: assistant.id,
-                  temperature: vars.temperature,
-                  enableTemperature:
-                      vars.llmParamOverrides['temperature']?['enabled'] == true,
-                  topP: vars.topP,
-                  enableTopP:
-                      vars.llmParamOverrides['top_p']?['enabled'] == true,
-                  maxTokens: vars.maxTokens,
-                  enableMaxTokens:
-                      vars.llmParamOverrides['max_tokens']?['enabled'] == true,
-                  maxToolCalls: vars.maxToolCalls,
-                  enableMaxToolCalls: vars.enableMaxToolCalls,
-                  maxToolOutputChars: vars.maxToolOutputChars,
-                  enableMaxToolOutputChars: vars.enableMaxToolOutputChars,
-                  streamOutput: vars.streamOutput,
-                  enableWebSearch: vars.enableWebSearch,
-                  frequencyPenalty: vars.frequencyPenalty,
-                  enableFrequencyPenalty:
-                      vars.llmParamOverrides['frequency_penalty']?['enabled'] ==
-                          true,
-                  presencePenalty: vars.presencePenalty,
-                  enablePresencePenalty:
-                      vars.llmParamOverrides['presence_penalty']?['enabled'] ==
-                          true,
-                  seed: vars.seed,
-                  clearSeed: seedController.text.trim().isEmpty,
-                  enableSeed:
-                      vars.llmParamOverrides['seed']?['enabled'] == true,
-                  customParameters: vars.customParameters,
-                  reasoningParams: vars.reasoningParams,
-                  llmParamOverrides: vars.llmParamOverrides,
-                );
-
-            // Update conversation defaults (default model + default tools).
-            // Only parts the user actually engaged in the 默认设置 tab are
-            // written back: a save that never touched that tab (e.g. a
-            // rename) must not silently convert an unconfigured assistant
-            // into "configured-empty" (which would switch new topics from
-            // auto-enable-all to all-tools-OFF).
-            //
-            // 记录的默认模型已失效（从供应商配置中删除）时，保存自动清空：
-            // 与 tab 的"暂不设置"退化显示保持一致，避免同名模型
-            // 重新添加后旧的默认值悄悄复活。
-            final adapter = ref.read(chatStreamManagerProvider).adapter;
-            final availableModels = adapter.availableModels(
-              ref.read(providerEntriesProvider),
-            );
-            final defaultRef = resolveModelRef(
-              models: availableModels,
-              modelId: assistant.defaultModelId,
-              providerName: assistant.defaultProviderName,
-              displayName: assistant.defaultModelName,
-            );
-            final modelStale = (assistant.defaultModelName != null ||
-                    assistant.defaultModelId != null) &&
-                defaultRef == null;
-            ref.read(assistantProvider.notifier).updateAssistantDefaults(
-                  id: assistant.id,
-                  defaultModelName: vars.defaultsModelEngaged
-                      ? vars.defaultModelName
-                      : modelStale
-                          ? null
-                          : assistant.defaultModelName,
-                  defaultModelId: vars.defaultsModelEngaged
-                      ? vars.defaultModelId
-                      : modelStale
-                          ? null
-                          : assistant.defaultModelId,
-                  defaultProviderName: vars.defaultsModelEngaged
-                      ? vars.defaultProviderName
-                      : modelStale
-                          ? null
-                          : assistant.defaultProviderName,
-                  // 默认工具集合：仅在用户改过（engaged）时写入；
-                  // 从未配置的助手保持 null（新话题自动启用全部工具）。
-                  // "恢复未配置"入口（clearDefaultToolNames）已随
-                  // 取消配置按钮移除，UI 不再产生 null 回调。
-                  defaultToolNames: vars.defaultsToolsEngaged
-                      ? vars.defaultToolNames
-                      : assistant.defaultToolNames,
-                );
-
-            Navigator.pop(ctx);
-          },
-          child: ConstrainedText(
-            AppLocalizations.of(context)!.mermaidSaveButton,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+              nameError: nameError,
+              onNameChanged: (_) {
+                if (nameError != null) setDlgState(() => nameError = null);
+              },
+              defaultModelSummary: vars.defaultModelName ??
+                  AppLocalizations.of(ctx)!.assistantNoDefault,
+              toolsSummary: vars.defaultToolNames == null
+                  ? AppLocalizations.of(ctx)!.assistantUnconfiguredToolsHelp
+                  : AppLocalizations.of(ctx)!.assistantEnabledToolCount(
+                      '${vars.defaultToolNames!.length}',
+                      '${vars.defaultToolNames!.length}',
+                    ),
+              onDefaultsTap: openDefaults,
+              advancedContent: SizedBox(
+                height: math.min(
+                  520,
+                  MediaQuery.sizeOf(ctx).height * 0.65,
+                ),
+                child: _buildEditParamsTab(
+                  context: ctx,
+                  setDlgState: setDlgState,
+                  vars: vars,
+                  seedController: seedController,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+          onRestore: assistant.previousPrompt == null
+              ? null
+              : () async {
+                  final saved = await ref
+                      .read(assistantProvider.notifier)
+                      .restoreRemoteAssistant(assistant.id);
+                  if (!ctx.mounted) return;
+                  if (!saved) {
+                    StroomFeedback.showText(
+                      ctx,
+                      'Could not restore prompt.',
+                      kind: IslandFeedbackKind.error,
+                    );
+                    return;
+                  }
+                  setDlgState(() => allowPop = true);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  });
+                },
+          onCancel: () async {
+            final confirmed = await _confirmAssistantEditorExit(
+              ctx,
+              dirty: hasChanges(),
+            );
+            if (!confirmed || !ctx.mounted) return;
+            setDlgState(() => allowPop = true);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (ctx.mounted) Navigator.pop(ctx);
+            });
+          },
+          submit: FilledButton(
+            onPressed: isSaving
+                ? null
+                : () async {
+                    final name = nameController.text.trim();
+                    if (name.isEmpty) {
+                      setDlgState(() => nameError =
+                          AppLocalizations.of(ctx)!.chatFilenameRequired);
+                      return;
+                    }
+
+                    final adapter = ref.read(chatStreamManagerProvider).adapter;
+                    final availableModels = adapter.availableModels(
+                      ref.read(providerEntriesProvider),
+                    );
+                    final defaultRef = resolveModelRef(
+                      models: availableModels,
+                      modelId: assistant.defaultModelId,
+                      providerName: assistant.defaultProviderName,
+                      displayName: assistant.defaultModelName,
+                    );
+                    final modelStale = (assistant.defaultModelName != null ||
+                            assistant.defaultModelId != null) &&
+                        defaultRef == null;
+                    skills = [
+                      ...await SkillLibrary.instance.list(),
+                      ...BuiltinSkills.listings,
+                      ...assistant.skills,
+                    ];
+                    permissions =
+                        await CapabilityPermissionStore.instance.read();
+                    skillIdsById = {
+                      for (final skill in skills) skill.id: skill
+                    };
+                    lockedSkillIds = permissions.skillsEnabled
+                        ? Set<String>.from(permissions.disabledSkillIds)
+                        : skills.map((skill) => skill.id).toSet();
+                    final skillSelection = reconcileAssistantSkillSelection(
+                      assistant: assistant,
+                      skills: skills,
+                      selectedSkillIds: selectedSkillIds,
+                      lockedSkillIds: lockedSkillIds,
+                    );
+                    final draft = assistant.copyWith(
+                      name: name,
+                      prompt: promptController.text.trim(),
+                      emoji: selectedEmoji,
+                      description: descriptionController.text.trim(),
+                      skillIds: skillSelection.skillIds,
+                      deniedSkillIds: skillSelection.deniedSkillIds,
+                      settings: settingsFor(
+                        overrides: vars.llmParamOverrides,
+                        reasoningParams: vars.reasoningParams,
+                      ),
+                      defaultModelName: vars.defaultsModelEngaged
+                          ? vars.defaultModelName
+                          : modelStale
+                              ? null
+                              : assistant.defaultModelName,
+                      clearDefaultModelName:
+                          !vars.defaultsModelEngaged && modelStale,
+                      defaultModelId: vars.defaultsModelEngaged
+                          ? vars.defaultModelId
+                          : modelStale
+                              ? null
+                              : assistant.defaultModelId,
+                      clearDefaultModelId:
+                          !vars.defaultsModelEngaged && modelStale,
+                      defaultProviderName: vars.defaultsModelEngaged
+                          ? vars.defaultProviderName
+                          : modelStale
+                              ? null
+                              : assistant.defaultProviderName,
+                      clearDefaultProviderName:
+                          !vars.defaultsModelEngaged && modelStale,
+                      defaultToolNames: vars.defaultsToolsEngaged
+                          ? vars.defaultToolNames
+                          : assistant.defaultToolNames,
+                      updatedAt: DateTime.now(),
+                    );
+                    setDlgState(() => isSaving = true);
+                    final saved = await ref
+                        .read(assistantProvider.notifier)
+                        .saveAssistantDraft(draft,
+                            expectedUpdatedAt: assistant.updatedAt,
+                            expectedAssistant: assistant);
+                    if (!ctx.mounted) return;
+                    if (!saved) {
+                      setDlgState(() => isSaving = false);
+                      StroomFeedback.showText(
+                        ctx,
+                        AppLocalizations.of(ctx)!.batchDlgSaveFailed(''),
+                        kind: IslandFeedbackKind.error,
+                      );
+                      return;
+                    }
+                    setDlgState(() => allowPop = true);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    });
+                  },
+            child: isSaving
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : ConstrainedText(
+                    AppLocalizations.of(context)!.mermaidSaveButton,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+          ),
+        );
+      },
     ),
   );
+  navigator.push(route);
+  route.completed.whenComplete(() {
+    nameController.dispose();
+    promptController.dispose();
+    descriptionController.dispose();
+    seedController.dispose();
+    vars.seedHintStates.dispose();
+  });
 }

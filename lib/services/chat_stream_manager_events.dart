@@ -1,6 +1,38 @@
 part of 'chat_stream_manager.dart';
 
 extension _ChatStreamManagerEventsExt on ChatStreamManager {
+  void _flushTextDelta(_ConversationStreamState state, String convId) {
+    state.textFlushTimer?.cancel();
+    state.textFlushTimer = null;
+    final textDelta = state.takeTextDelta();
+    if (textDelta.isEmpty) return;
+    state.lastTextUpdate = DateTime.now();
+    _pushToProvider(
+      convId,
+      streamingTextAppendProvider,
+      StreamingTextAppend(
+        sequence: state.nextTextUpdateSequence,
+        chunkIndex: state.currentTextChunkIndex,
+        text: textDelta,
+        hasMarkdownSyntax: state.currentChunkHasMarkdownSyntax,
+      ),
+    );
+  }
+
+  void _scheduleTextFlush(_ConversationStreamState state, String convId) {
+    if (state.textFlushTimer != null) return;
+    final remaining = ChatStreamManager._textThrottle -
+        DateTime.now().difference(state.lastTextUpdate);
+    state.textFlushTimer = Timer(
+      remaining.isNegative ? Duration.zero : remaining,
+      () {
+        state.textFlushTimer = null;
+        if (!identical(_streams[convId], state)) return;
+        _flushTextDelta(state, convId);
+      },
+    );
+  }
+
   /// Dispatches a single stream [event] into [state], updating the
   /// per-conversation accumulators and pushing throttled provider updates.
   void _handleStreamEvent(
@@ -9,42 +41,53 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
     String convId,
   ) {
     switch (event) {
+      case InputTranscriptEvent e:
+        final target = state.historyOnSuccess ?? state.history;
+        final index =
+            target.lastIndexWhere((message) => message.role == 'user');
+        if (index >= 0) {
+          final updated = target[index].withInputTranscript(e.text);
+          target[index] = updated;
+          final historyIndex = state.history.indexWhere(
+            (message) => message.id == updated.id,
+          );
+          if (historyIndex >= 0) state.history[historyIndex] = updated;
+        }
+        break;
+      case MediaAttachmentsEvent e:
+        state.mediaAttachments.addAll(
+          e.attachments.map((item) => item.copyWith(conversationId: convId)),
+        );
+        break;
       case TextEvent e:
         if (!state.hasReceivedFirstToken) {
           state.hasReceivedFirstToken = true;
           _pushToProvider(convId, streamingHasFirstTokenProvider, true);
         }
         if (!e.alreadyAccumulated) state.appendText(e.text);
-        // 节流：最长200ms更新一次 provider
+        // Flush the first text immediately, then coalesce with a short
+        // cadence and a trailing timer so a quiet tail is still visible.
         final now = DateTime.now();
-        if (now.difference(state.lastTextUpdate) >=
-            ChatStreamManager._textThrottle) {
-          state.lastTextUpdate = now;
-          final hasMarkdownSyntax = state.currentChunkHasMarkdownSyntax;
-          final textDelta = state.takeTextDelta();
-          if (textDelta.isNotEmpty) {
-            _pushToProvider(
-              convId,
-              streamingTextAppendProvider,
-              StreamingTextAppend(
-                sequence: state.nextTextUpdateSequence,
-                chunkIndex: state.currentTextChunkIndex,
-                text: textDelta,
-                hasMarkdownSyntax: hasMarkdownSyntax,
-              ),
-            );
-          }
+        if (state._currentTextAppendCount == 0 ||
+            now.difference(state.lastTextUpdate) >=
+                ChatStreamManager._textThrottle) {
+          _flushTextDelta(state, convId);
+        } else {
+          _scheduleTextFlush(state, convId);
         }
 
       case GeneratedImageEvent e:
         state.generatedImages.add(e);
 
       case ReasoningEvent e:
+        // Mount each thought before its first answer token or a stop.
+        // Throttle subsequent deltas, including the final buffered tail.
+        final first = state._reasoningBuffer.isEmpty;
         state.appendReasoning(e.text);
-        // 节流
         final now = DateTime.now();
-        if (now.difference(state.lastReasoningUpdate) >=
-            ChatStreamManager._reasoningThrottle) {
+        if (first ||
+            now.difference(state.lastReasoningUpdate) >=
+                ChatStreamManager._reasoningThrottle) {
           state.lastReasoningUpdate = now;
           final append = state.takeReasoningAppend();
           if (append != null) {
@@ -56,20 +99,11 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         // Drain the last visible text delta before sealing this round. The
         // service waits for this event before building the tool-chain message
         // or requesting the next round.
-        final pendingText = state.takeTextDelta();
-        if (pendingText.isNotEmpty) {
-          final hasMarkdownSyntax = state.currentChunkHasMarkdownSyntax;
-          _pushToProvider(
-            convId,
-            streamingTextAppendProvider,
-            StreamingTextAppend(
-              sequence: state.nextTextUpdateSequence,
-              chunkIndex: state.currentTextChunkIndex,
-              text: pendingText,
-              hasMarkdownSyntax: hasMarkdownSyntax,
-            ),
-          );
-          if (hasMarkdownSyntax) {
+        final hadPendingText = state._pendingTextDelta.isNotEmpty;
+        final pendingHadMarkdown = state.currentChunkHasMarkdownSyntax;
+        _flushTextDelta(state, convId);
+        if (hadPendingText) {
+          if (pendingHadMarkdown) {
             // The text-section snapshot includes this drained tail. Publish
             // the delta first so the live segment cannot append it twice.
             _pushToProvider(
@@ -103,6 +137,7 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         e.onDelivered?.call();
 
       case ToolCallStartEvent e:
+        _flushTextDelta(state, convId);
         final toolCallData = ToolCallData(
           id: e.toolCall.id,
           name: e.toolCall.name,
@@ -160,17 +195,27 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
         for (var i = 0; i < state.toolCalls.length; i++) {
           if (state.toolCalls[i].id == e.toolCallId) {
             state.toolCalls[i] = state.toolCalls[i].copyWith(
-              status: ToolCallStatus.completed,
+              status:
+                  e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
               result: e.result,
+              loadedSkillId: e.loadedSkillId,
+              loadedSkillName: e.loadedSkillName,
+              skillContentSnapshot: e.skillContentSnapshot,
             );
             break;
           }
         }
         state.updateAccumulatedToolCall(
           e.toolCallId,
-          (call) =>
-              call.copyWith(status: ToolCallStatus.completed, result: e.result),
+          (call) => call.copyWith(
+            status: e.isError ? ToolCallStatus.error : ToolCallStatus.completed,
+            result: e.result,
+            loadedSkillId: e.loadedSkillId,
+            loadedSkillName: e.loadedSkillName,
+            skillContentSnapshot: e.skillContentSnapshot,
+          ),
         );
+        if (e.loadedSkillId != null) state.loadedSkillIds.add(e.loadedSkillId!);
         _pushToProvider(
           convId,
           streamingToolCallsProvider,

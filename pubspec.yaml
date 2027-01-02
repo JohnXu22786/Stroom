@@ -19,6 +19,7 @@ dependencies:
   intl: ^0.20.3
 
   # Camera/Photo Functionality Dependencies
+  camera: ^0.11.3+3
   image_picker: ^1.2.4
   wechat_assets_picker: ^10.1.3
   path_provider: ^2.1.6
@@ -28,6 +29,7 @@ dependencies:
   # TTS Functionality Dependencies
   dio: ^5.11.1
   shared_preferences: ^2.5.6
+  shared_preferences_platform_interface: ^2.4.2
   # 2.5.2+ includes the R8 keep rules needed by the Android JNI implementation.
   shared_preferences_android: ^2.5.3
   flutter_secure_storage: ^11.2.0
@@ -51,12 +53,19 @@ dependencies:
   get_thumbnail_video: ^0.7.3
   mime: ^2.1.0
   sqflite: ^2.4.5
+  sqflite_common_ffi: ^2.4.4
   audio_waveforms: ^2.0.2
+
+  # Sharing chat attachments
+  share_plus: ^13.3.1
 
   # Chat UI
   flutter_chat_ui: ^2.12.0
   flutter_chat_core: ^2.9.1
   markdown_widget: ^2.3.2+8
+  cross_cache: ^1.1.1
+  gpt_markdown: 1.4.0
+  val_latex_flutter: 0.1.3
   flutter_highlight: ^0.7.0
 
   flutter_inappwebview: ^6.1.5
@@ -102,6 +111,13 @@ dependencies:
   flutter_math_fork: ^0.7.4
   markdown: ^7.3.1
   protobuf: ^6.1.0
+  http2: ^3.1.0
+  googleapis_auth: ^2.3.4
+  jose: ^0.3.5+2
+  pointycastle: ^4.0.0
+  web_socket_channel: ^3.0.3
+  ai_sdk_openui: 4.0.0
+  open_intelligent_ui_core: 4.0.0
   web: ^1.1.2
 
 dev_dependencies:
@@ -115,22 +131,24 @@ dev_dependencies:
   mocktail: ^1.0.5
   flutter_background_service_platform_interface: ^5.1.2
   fake_async: ^1.3.3
-  # Simulate a rejected on-disk conversation write in flow recovery tests.
-  shared_preferences_platform_interface: ^2.4.2
   cross_file: ^0.3.5+5
   file_picker_platform_interface: ^4.2.0
-  # Run collection sync integration tests against real SQLite transactions.
-  sqflite_common_ffi: ^2.4.4
 
-# sqflite_common_ffi is used only by tests. Use Ubuntu's SQLite library there
-# so Linux CI does not depend on downloading sqlite3's GitHub release asset.
+# Linux bundles the system SQLite library. Other targets keep their native
+# plugins and should not download additional SQLite binaries for this hook.
 hooks:
   user_defines:
     sqlite3:
-      source:
-        linux: system
+      source: system
+      name:
+        windows: winsqlite3
 
 dependency_overrides:
+  # Local camera plugin patches separate viewfinder from full-resolution stills.
+  camera_android_camerax:
+    path: packages/camera-plugins/camera_android_camerax
+  camera_avfoundation:
+    path: packages/camera-plugins/camera_avfoundation
   # Project-maintained 6.3.1 Android plugin patch: do not hold a CPU wake lock
   # for the lifetime of Stroom's idle foreground service. See package README.
   flutter_background_service_android:
@@ -150,7 +168,9 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/providers/
     - assets/icons/phosphor/
+    - assets/icons/mingcute/
     # Official prompts are versioned and loaded through this explicit
     # integration point; filenames are declared by catalog.json.
     - assets/official_assistants/
@@ -160,6 +180,7 @@ flutter:
     - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/flutter_math_fork-katex-fonts-LICENSE.txt
     - assets/vendor/native/
+    - assets/vendor/science/
     - path: web/data_integrity_json_worker.js
       platforms: [web]
 

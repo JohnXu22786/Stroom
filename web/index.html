@@ -60,5 +60,11 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+  <!-- Load local drawing assets alongside the app, before going offline.
+       Keep a layout box for SVG metrics, but never intercept focus or input. -->
+  <iframe id="stroom-science" name="stroom-science"
+          src="assets/assets/vendor/science/render.html"
+          aria-hidden="true" tabindex="-1"
+          style="position:fixed;visibility:hidden;pointer-events:none;border:0"></iframe>
 </body>
 </html>

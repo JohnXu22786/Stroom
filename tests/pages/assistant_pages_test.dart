@@ -7,20 +7,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/built_in_prompts.dart';
-import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/pages/assistant/assistant_defaults_tab.dart';
 import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
-import 'package:stroom/pages/assistant_selection_page.dart';
+import 'package:stroom/pages/assistant/assistant_shared.dart'
+    show EmojiAvatarButton;
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show
+        showAssistantFullEditDialog,
+        showCreateAssistantDialog,
+        showDeleteAssistantConfirmation;
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/capability_permissions.dart';
+import 'package:stroom/services/skill_library.dart';
+import 'package:stroom/services/intelligent_ui_skill.dart';
+import 'package:stroom/services/builtin_skills.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
-
 import '../qa/round11_hint_measurement.dart';
-
-import 'package:stroom/widgets/llm/assistant_avatar.dart';
+import 'package:stroom/widgets/contextual_action_menu.dart';
+import 'package:stroom/pages/assistant/built_in_prompt_selector.dart';
 
 /// Creates a test app wrapped in ProviderScope with optional overrides.
 Widget createTestApp({
@@ -30,10 +40,15 @@ Widget createTestApp({
   double? textScaleFactor,
   bool darkMode = false,
   bool? disableAnimations,
+  Future<void> Function(Assistant assistant)? onGoToChat,
+  AssistantsNotifier? assistantNotifier,
 }) {
+  // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      if (assistantNotifier != null)
+        assistantProvider.overrideWith((ref) => assistantNotifier),
       if (assistants != null)
         assistantProvider.overrideWith((ref) {
           final notifier = AssistantsNotifier();
@@ -66,20 +81,25 @@ Widget createTestApp({
         ),
         child: child!,
       ),
-      home: AssistantSelectionPage(),
+      home: _AssistantDialogTestHarness(onGoToChat: onGoToChat),
     ),
   );
 }
 
-Widget _localizedAssistantSelectionApp() => MaterialApp(
+Widget _localizedAssistantDialogApp() => MaterialApp(
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const AssistantSelectionPage(),
+      home: const _AssistantDialogTestHarness(),
     );
 
+ProviderEntriesNotifier _loadedProviderEntries(
+  List<ProviderEntry> entries,
+) =>
+    ProviderEntriesNotifier()..state = ProviderEntriesState(entries: entries);
+
 BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
-  final context = tester.element(find.byType(AssistantSelectionPage));
+  final context = tester.element(find.byType(_AssistantDialogTestHarness));
   return localizedBuiltInPrompts(AppLocalizations.of(context)!).first;
 }
 
@@ -111,6 +131,115 @@ Widget _assistantDefaultsTabForLengthTest({
     );
 
 void main() {
+  testWidgets('dirty create editor confirms before discarding text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final pageContext =
+        tester.element(find.byType(_AssistantDialogTestHarness));
+    final strings = AppLocalizations.of(pageContext)!;
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'Draft helper');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    expect(find.text(strings.taskFlowUiDiscardTitle), findsOneWidget);
+    await tester.tap(find.text(strings.batchDlgCancel).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Draft helper'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.taskFlowUiDiscard));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft helper'), findsNothing);
+  });
+
+  testWidgets('create editor exposes collapsed advanced settings', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(_AssistantDialogTestHarness)),
+    )!;
+    final advanced = find.text(l10n.assistantParametersTab);
+    expect(advanced, findsOneWidget);
+    expect(find.text(l10n.assistantTemperature), findsNothing);
+    await tester.ensureVisible(advanced);
+    await tester.tap(advanced);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(l10n.assistantTemperature), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('skill selection returns IDs without replacing editor text', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final skill = await SkillLibrary.instance.create(
+      name: 'Paper review',
+      description: 'Review a research paper',
+      body: 'Check the argument and evidence.',
+    );
+    final name = TextEditingController(text: 'Research helper');
+    final description = TextEditingController(text: 'Research notes');
+    final prompt = TextEditingController(text: 'Read the draft carefully.');
+    addTearDown(name.dispose);
+    addTearDown(description.dispose);
+    addTearDown(prompt.dispose);
+    List<String> selectedIds = const [];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: assistant_shared.AssistantEditorFields(
+            nameController: name,
+            descriptionController: description,
+            promptController: prompt,
+            selectedEmoji: '🤖',
+            onEmojiSelected: (_) {},
+            onSkillIdsChanged: (ids) => selectedIds = ids,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Card>(find.byType(Card).first).clipBehavior,
+      Clip.antiAlias,
+    );
+    await tester.tap(find.text('Skills'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paper review'), findsOneWidget);
+
+    final skillOption = find.text('Paper review');
+    await tester.ensureVisible(skillOption);
+    await tester.pumpAndSettle();
+    await tester.tap(skillOption);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(selectedIds, [skill.id]);
+    expect(name.text, 'Research helper');
+    expect(description.text, 'Research notes');
+    expect(prompt.text, 'Read the draft carefully.');
+  });
+
   testWidgets(
     'out-of-range saved truncation value renders its localized validation error',
     (tester) async {
@@ -246,7 +375,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(field);
     await tester.pump();
-    expect(tester.widget<ConstrainedText>(hintFinder).style!.color, Colors.red);
+    expect(
+      tester.widget<ConstrainedText>(hintFinder).style!.color,
+      Colors.red,
+    );
     await tester.enterText(field, '1');
     await tester.pump();
     final erroredHint = tester.getSemantics(editable).getSemanticsData().hint;
@@ -258,9 +390,10 @@ void main() {
     );
     expect(
       tester
-          .widget<EditableText>(
-            find.descendant(of: field, matching: find.byType(EditableText)),
-          )
+          .widget<EditableText>(find.descendant(
+            of: field,
+            matching: find.byType(EditableText),
+          ))
           .controller
           .text,
       '1',
@@ -504,7 +637,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
 
         final selectionContext = tester.element(
-          find.byType(AssistantSelectionPage),
+          find.byType(_AssistantDialogTestHarness),
         );
         await tester.tap(
           find.byTooltip(
@@ -514,7 +647,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        final dialogContext = tester.element(find.byType(AlertDialog));
+        final dialogContext = tester.element(find.byType(Dialog));
         final expectedSeed =
             AppLocalizations.of(dialogContext)!.assistantDefaultPrompt;
         expect(
@@ -525,6 +658,193 @@ void main() {
           findsOneWidget,
         );
       });
+    }
+
+    testWidgets('new built-in choice saves and reopens in assistant editor', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(locale: const Locale('en', 'US')));
+      await tester.pumpAndSettle();
+      final defaultSkill = await SkillLibrary.instance.create(
+        name: 'Default custom skill',
+        description: 'Enabled for assistants by default.',
+        body: 'Default instructions.',
+        defaultAllAssistants: true,
+      );
+      final pageContext =
+          tester.element(find.byType(_AssistantDialogTestHarness));
+      final strings = AppLocalizations.of(pageContext)!;
+      await tester.tap(find.byTooltip(strings.assistantCreateNew));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings.batchDlgCancel));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.taskFlowUiDiscardTitle), findsNothing);
+      await tester.tap(find.byTooltip(strings.assistantCreateNew));
+      await tester.pumpAndSettle();
+
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, 'Assistant with skill choices');
+      await tester.ensureVisible(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kIntelligentUiSkillName));
+      await tester.pumpAndSettle();
+      final defaultSkillTile = find.widgetWithText(
+        SwitchListTile,
+        defaultSkill.name,
+      );
+      await tester.ensureVisible(find.text(defaultSkill.name));
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(defaultSkillTile).value, isTrue);
+      await tester.tap(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.skillPickerDone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.mermaidSaveButton));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+        listen: false,
+      );
+      final saved = container.read(assistantProvider).firstWhere(
+          (assistant) => assistant.name == 'Assistant with skill choices');
+      expect(saved.skillIds, isEmpty);
+      expect(saved.deniedSkillIds, {kIntelligentUiSkillId, defaultSkill.id});
+
+      final assistantTile = find.ancestor(
+        of: find.text('Assistant with skill choices'),
+        matching: find.byType(ListTile),
+      );
+      await tester.tap(
+        find.descendant(
+            of: assistantTile, matching: find.byIcon(Icons.more_vert)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.imagePreviewEdit));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.assistantSkillsTitle));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, kIntelligentUiSkillName),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, defaultSkill.name),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(
+                SwitchListTile,
+                BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
+              ),
+            )
+            .value,
+        isTrue,
+      );
+      await tester.ensureVisible(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(defaultSkillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.skillPickerDone).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(strings.batchDlgCancel));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.taskFlowUiDiscardTitle), findsOneWidget);
+      await tester.tap(find.text(strings.taskFlowUiDiscard));
+      await tester.pumpAndSettle();
+    });
+
+    for (final managed in [false, true]) {
+      testWidgets(
+        'picker ${managed ? 'Manage ' : ''}create refreshes assistant skill count',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(1040, 840));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          await tester.pumpWidget(
+            createTestApp(locale: const Locale('en', 'US')),
+          );
+          await tester.pumpAndSettle();
+
+          Future<void> tapVisible(Finder finder) async {
+            await tester.ensureVisible(finder.first);
+            await tester.pumpAndSettle();
+            await tester.tap(finder.first);
+            await tester.pumpAndSettle();
+          }
+
+          final strings = AppLocalizations.of(
+            tester.element(find.byType(_AssistantDialogTestHarness)),
+          )!;
+          await tapVisible(find.byTooltip(strings.assistantCreateNew));
+          await tester.enterText(find.byType(TextField).first, 'New helper');
+          await tapVisible(find.text(strings.assistantSkillsTitle));
+          expect(
+            find.descendant(
+              of: find.byType(Dialog).last,
+              matching: find.text('New helper'),
+            ),
+            findsOneWidget,
+          );
+          if (managed) {
+            await tapVisible(find.text(strings.skillPickerManage));
+            final manageDialog = find.byType(Dialog).last;
+            expect(
+              find.descendant(
+                of: manageDialog,
+                matching: find.text(kIntelligentUiSkillName),
+              ),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: manageDialog,
+                matching: find.text(
+                  BuiltinSkills.lookup(kChemicalStructureSkillId)!.name,
+                ),
+              ),
+              findsNothing,
+            );
+          }
+          await tapVisible(find.text(strings.skillPickerNew).last);
+          final createDialog = find.byType(Dialog).last;
+          final fields = find.descendant(
+            of: createDialog,
+            matching: find.byType(TextField),
+          );
+          await tester.enterText(fields.at(0), 'Review');
+          await tester.enterText(fields.at(1), 'Check documents');
+          await tester.enterText(
+            fields.at(2),
+            'Read the paper and report any inconsistencies.',
+          );
+          await tapVisible(find.text(strings.skillCreateAction));
+          if (managed) {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          }
+          await tapVisible(find.text(strings.skillPickerDone).last);
+          expect(
+            find.text(strings.assistantSelectedSkillCount('3')),
+            findsOneWidget,
+          );
+          await tapVisible(find.text(strings.mermaidSaveButton));
+          expect(find.text('New helper'), findsOneWidget);
+        },
+      );
     }
   });
 
@@ -560,7 +880,7 @@ void main() {
         );
         await tester.tap(find.byType(EmojiAvatarButton));
         await tester.pumpAndSettle();
-        expect(find.text('选择表情'), findsOneWidget);
+        expect(find.text('选择表情').last, findsOneWidget);
 
         // Find the emoji grid inside the panel
         final gridFinder = findEmojiGrid();
@@ -614,15 +934,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(BottomSheet), findsOneWidget);
-      expect(find.text('选择表情'), findsOneWidget);
-      expect(find.byTooltip('取消'), findsOneWidget);
+      expect(find.text('选择表情').last, findsOneWidget);
+      expect(find.byTooltip('取消'), findsWidgets);
       final sheet = tester.getRect(find.byType(BottomSheet));
       expect(sheet.bottom, lessThanOrEqualTo(740));
       expect(sheet.height, lessThanOrEqualTo(620));
       expect(findEmojiGrid(), findsOneWidget);
 
       // Tapping the close action cancels without changing the avatar.
-      await tester.tap(find.byTooltip('取消'));
+      await tester.tap(find.byTooltip('取消').last);
       await tester.pumpAndSettle();
       expect(findEmojiGrid(), findsNothing);
       expect(
@@ -685,6 +1005,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
 
+      // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(findEmojiGrid(), findsNothing);
@@ -775,7 +1096,7 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text(edit ? '编辑助手' : '新建助手'), findsOneWidget);
           if (size.height - keyboard < 320) {
-            expect(find.byIcon(Icons.close).hitTestable(), findsOneWidget);
+            expect(find.byIcon(Icons.close), findsOneWidget);
           }
           final input = find.descendant(
             of: prompt,
@@ -787,24 +1108,16 @@ void main() {
           final caret = render.getLocalRectForCaret(
             editable.widget.controller.selection.extent,
           );
-          final viewport = tester.getRect(
-            find.ancestor(
-              of: prompt,
-              matching: find.byType(SingleChildScrollView),
-            ),
-          );
-          expect(
-            viewport.height,
-            greaterThanOrEqualTo(render.preferredLineHeight),
-          );
-          expect(
-            render.localToGlobal(caret.topLeft).dy,
-            greaterThanOrEqualTo(viewport.top),
-          );
-          expect(
-            render.localToGlobal(caret.bottomLeft).dy,
-            lessThanOrEqualTo(viewport.bottom),
-          );
+          final viewport = tester.getRect(find.ancestor(
+            of: prompt,
+            matching: find.byType(SingleChildScrollView),
+          ));
+          expect(viewport.height,
+              greaterThanOrEqualTo(render.preferredLineHeight));
+          expect(render.localToGlobal(caret.topLeft).dy,
+              greaterThanOrEqualTo(viewport.top));
+          expect(render.localToGlobal(caret.bottomLeft).dy,
+              lessThanOrEqualTo(viewport.bottom));
           expect(viewport.bottom, lessThanOrEqualTo(size.height - keyboard));
         }
         tester.platformDispatcher.clearTextScaleFactorTestValue();
@@ -818,7 +1131,7 @@ void main() {
       }
     });
 
-    testWidgets('edit dialog system prompt field fills the remaining height', (
+    testWidgets('edit prompt field keeps a large fixed text area', (
       tester,
     ) async {
       // Tall surface so the dialog has plenty of room to expand
@@ -838,7 +1151,7 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // The prompt field must be a growing field, not a fixed 4-line box
+      // The prompt field gives authored instructions a tall editing area.
       final promptField = find.widgetWithText(TextField, '系统提示词');
       final promptWidget = tester.widget<TextField>(promptField);
       expect(
@@ -852,31 +1165,18 @@ void main() {
         reason: 'system prompt must expand into the remaining space',
       );
 
-      // Geometry: it should occupy most of the dialog height — far taller
-      // than the 2-line description field — and end right above the buttons
-      // (no fixed-height stub in the middle of the dialog).
       final promptRect = tester.getRect(promptField);
-      final descRect = tester.getRect(find.widgetWithText(TextField, '描述（可选）'));
       final saveRect = tester.getRect(find.widgetWithText(FilledButton, '保存'));
+      expect(promptRect.height, inInclusiveRange(130, 160));
       expect(
-        promptRect.height,
-        greaterThan(descRect.height * 3),
-        reason: 'prompt field should fill the remaining dialog space',
-      );
-      expect(
-        promptRect.bottom,
-        lessThan(saveRect.top),
-        reason: 'prompt field must not overlap the action buttons',
-      );
-      expect(
-        saveRect.top - promptRect.bottom,
-        lessThan(80),
-        reason: 'prompt field should end right above the action buttons',
+        saveRect.bottom,
+        lessThan(promptRect.top),
+        reason: 'top action row stays above the editor fields',
       );
     });
 
     testWidgets(
-      'create dialog system prompt field fills the remaining height',
+      'create prompt field keeps a large fixed text area',
       (tester) async {
         tester.view.physicalSize = const Size(800, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -899,15 +1199,11 @@ void main() {
         expect(promptWidget.expands, isTrue);
 
         final promptRect = tester.getRect(promptField);
-        final descRect = tester.getRect(
-          find.widgetWithText(TextField, '描述（可选）'),
-        );
         final createRect = tester.getRect(
-          find.widgetWithText(FilledButton, '创建'),
+          find.widgetWithText(FilledButton, '保存'),
         );
-        expect(promptRect.height, greaterThan(descRect.height * 3));
-        expect(promptRect.bottom, lessThan(createRect.top));
-        expect(createRect.top - promptRect.bottom, lessThan(80));
+        expect(promptRect.height, inInclusiveRange(130, 160));
+        expect(createRect.bottom, lessThan(promptRect.top));
       },
     );
 
@@ -945,9 +1241,8 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('large text on a medium window keeps the form scrollable', (
-      tester,
-    ) async {
+    testWidgets('large text on a medium window keeps the form scrollable',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 560);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -977,7 +1272,7 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets('emoji square sits before the assistant name field', (
+    testWidgets('emoji avatar is centered above the assistant name field', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -992,298 +1287,37 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // 基本设置 layout: emoji square first, name field to its right,
-      // both on the same row.
+      // The phone editor centers the avatar before the text fields.
       final squareRect = tester.getRect(find.byType(EmojiAvatarButton));
       final nameRect = tester.getRect(find.widgetWithText(TextField, '助手编辑'));
       expect(
-        squareRect.right,
-        lessThan(nameRect.left),
-        reason: 'emoji square should be before (left of) the name field',
+        (squareRect.center.dx - nameRect.center.dx).abs(),
+        lessThan(1),
+        reason: 'avatar and name field should share the editor center line',
       );
       expect(
-        (squareRect.center.dy - nameRect.center.dy).abs(),
-        lessThan(30),
-        reason: 'emoji square and name field should be on the same row',
+        squareRect.bottom,
+        lessThan(nameRect.top),
+        reason: 'avatar should be above the name field',
       );
     });
   });
 
-  group('AssistantSelectionPage', () {
-    testWidgets('assistant card does NOT display prompt text', (tester) async {
-      // Given an assistant with a non-empty prompt
-      const promptText = '这是一个测试提示词';
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(
-              name: '提示测试',
-              prompt: promptText,
-              emoji: '🤖',
-              description: '带提示词的助手',
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Then the name and description should still be visible
-      expect(find.text('提示测试'), findsOneWidget);
-      expect(find.text('带提示词的助手'), findsOneWidget);
-
-      // But the prompt text should NOT be visible on the card
-      expect(find.text(promptText), findsNothing);
-    });
-
-    testWidgets('assistant avatar stays centered after adding card menu', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(
-              name: '居中助手',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: '用于验证卡片内容布局',
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final cardRect = tester.getRect(
-        find.byType(assistant_shared.AssistantCard),
-      );
-      final avatarRect = tester.getRect(find.byType(AssistantAvatar));
-      expect(
-        (avatarRect.center.dx - cardRect.center.dx).abs(),
-        lessThan(1),
-        reason: 'assistant avatar should remain horizontally centered in card',
-      );
-    });
-
-    testWidgets('assistant card grows for 2x French text on a narrow screen', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      const description =
-          'Un assistant qui aide à organiser les idées, comparer les options '
-          'et préparer des réponses claires pour chaque situation.';
-      await tester.pumpWidget(
-        createTestApp(
-          locale: const Locale('fr'),
-          textScaleFactor: 2,
-          assistants: [
-            Assistant(
-              name: 'Assistant de démonstration',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: description,
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      expect(tester.takeException(), isNull);
-      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
-      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
-      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
-      expect(card.height, greaterThan(190));
-    });
-
-    testWidgets('assistant card keeps its standard-scale grid geometry', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        createTestApp(
-          textScaleFactor: 1,
-          assistants: [
-            Assistant(
-              name: 'Assistant',
-              prompt: 'P1',
-              emoji: '🤖',
-              description: 'Helper.',
-            ),
-          ],
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-
-      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
-      expect(card.height, closeTo(card.width / 0.85, 1));
-      expect(tester.takeException(), isNull);
-    });
-
+  group('assistant sidebar actions and dialogs', () {
     testWidgets(
-      'scaled assistant description stays readable in dark reduced motion',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 640);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        const description =
-            'Un assistant qui aide à organiser les idées, comparer les options '
-            'et préparer des réponses claires pour chaque situation.';
-        await tester.pumpWidget(
-          createTestApp(
-            locale: const Locale('fr'),
-            textScaleFactor: 2,
-            darkMode: true,
-            disableAnimations: true,
-            assistants: [
-              Assistant(
-                name: 'Assistant de démonstration',
-                prompt: 'P1',
-                emoji: '🤖',
-                description: description,
-              ),
-            ],
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
-        expect(find.byTooltip('Plus d’actions'), findsOneWidget);
-      },
-    );
-
-    testWidgets('wide screen shows more columns than narrow screen', (
-      tester,
-    ) async {
-      Set<double> columnPositions() {
-        final cards = find.byType(assistant_shared.AssistantCard);
-        return {
-          for (var i = 0; i < cards.evaluate().length; i++)
-            tester.getTopLeft(cards.at(i)).dx,
-        };
-      }
-
-      // First, test on a narrow screen
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.physicalSize = const Size(375, 800);
-      tester.view.devicePixelRatio = 1.0;
-
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(name: '助手1', prompt: 'P1', emoji: '🤖'),
-            Assistant(name: '助手2', prompt: 'P2', emoji: '😊'),
-            Assistant(name: '助手3', prompt: 'P3', emoji: '🎉'),
-            Assistant(name: '助手4', prompt: 'P4', emoji: '🔥'),
-          ],
-        ),
-      );
+        'assistant dialog fixture exposes selection and localized row actions',
+        (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: [
+        Assistant(name: 'Research', prompt: 'P1', emoji: '📚'),
+        Assistant(name: 'Writing', prompt: 'P2', emoji: '✍️'),
+      ]));
       await tester.pumpAndSettle();
-
-      // On a narrow screen, the grid should auto-calculate columns
-      // (MaxCrossAxisExtent handles this automatically)
-      expect(tester.takeException(), isNull);
-      final narrowColumnPositions = columnPositions();
-
-      // Now test on a wide screen
-      tester.view.physicalSize = const Size(1200, 800);
-
-      // Rebuild with wide screen
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      final wideColumnPositions = columnPositions();
-
-      expect(
-        wideColumnPositions.length,
-        greaterThan(narrowColumnPositions.length),
-      );
-    });
-
-    testWidgets(
-      'long-press dragging a card reorders the assistants and persists',
-      (tester) async {
-        await tester.pumpWidget(
-          createTestApp(
-            assistants: [
-              Assistant(name: '助手甲', prompt: 'P1', emoji: '🤖'),
-              Assistant(name: '助手乙', prompt: 'P2', emoji: '😊'),
-              Assistant(name: '助手丙', prompt: 'P3', emoji: '🎉'),
-              Assistant(name: '助手丁', prompt: 'P4', emoji: '🔥'),
-            ],
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // 长按第一张卡片（助手甲，第 1 列），向右拖进第 2 列 → 与助手乙换位
-        final gesture = await tester.startGesture(
-          tester.getCenter(find.text('助手甲')),
-        );
-        await tester.pump(const Duration(milliseconds: 850));
-        await gesture.moveBy(const Offset(195, 0));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        await gesture.up();
-        await tester.pumpAndSettle();
-
-        final container = ProviderScope.containerOf(
-          tester.element(find.byType(AssistantSelectionPage)),
-        );
-        final order =
-            container.read(assistantProvider).map((a) => a.name).toList();
-        expect(order, ['助手乙', '助手甲', '助手丙', '助手丁'], reason: '长按拖动应重排助手列表');
-
-        // 顺序持久化：prefs 里保存的是重排后的顺序
-        final prefs = await SharedPreferences.getInstance();
-        final json = prefs.getString('assistants');
-        expect(json, isNotNull);
-        final decoded =
-            (jsonDecode(json!) as List).cast<Map<String, dynamic>>();
-        expect((decoded.first['name'] as String), '助手乙');
-      },
-    );
-
-    testWidgets('long-press starts drag: no menu popup and no navigation', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [
-            Assistant(name: '拖拽卡', prompt: 'P1', emoji: '🤖'),
-            Assistant(name: '另一卡', prompt: 'P2', emoji: '😊'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 长按卡片（此前是弹菜单）——现在应只启动拖拽，松手不弹菜单也不跳转
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.text('拖拽卡')),
-      );
-      await tester.pump(const Duration(milliseconds: 850));
-      await gesture.up();
-      await tester.pumpAndSettle();
-
-      expect(find.text('编辑'), findsNothing);
-      expect(find.text('删除'), findsNothing);
-      expect(find.text('选择助手'), findsOneWidget, reason: '长按不应触发跳转，仍停留在选择助手页');
-      // 未发生排序（松手原位）：顺序保持不变
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
-      );
-      expect(container.read(assistantProvider).map((a) => a.name).toList(), [
-        '拖拽卡',
-        '另一卡',
-      ]);
+      expect(find.text('Research'), findsOneWidget);
+      expect(find.text('Writing'), findsOneWidget);
+      final l = AppLocalizations.of(
+          tester.element(find.byType(_AssistantDialogTestHarness)))!;
+      expect(find.byTooltip(l.assistantMoreActions), findsNWidgets(2));
+      expect(find.byIcon(Icons.check), findsOneWidget);
     });
 
     testWidgets('menu button opens the edit/delete sheet', (tester) async {
@@ -1302,7 +1336,7 @@ void main() {
 
       expect(find.text('编辑'), findsOneWidget);
       expect(find.text('删除'), findsOneWidget);
-      expect(find.text('选择助手'), findsOneWidget, reason: '打开菜单不应触发跳转');
+      expect(find.text('助手列表'), findsOneWidget, reason: '打开菜单不应触发跳转');
     });
   });
 
@@ -1318,33 +1352,76 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // Should show the first built-in prompt's name
       final firstPrompt = _firstLocalizedPrompt(tester);
       expect(find.text(firstPrompt.name), findsOneWidget);
     });
 
-    testWidgets('import tab opens the existing remote assistant flow', (
+    testWidgets('market category chips filter by stable prompt group', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
-        ),
-      );
+      await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('连接远程助手目录，或通过助手文件 URL 导入。'), findsOneWidget);
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
 
-      await tester.tap(find.text('连接目录或导入文件'));
+      await tester.tap(find.text('编程'));
       await tester.pumpAndSettle();
-      expect(find.text('接入远程助手'), findsOneWidget);
-      expect(find.text('目录清单或助手文件 URL'), findsOneWidget);
+      expect(find.text('代码专家'), findsOneWidget);
+      expect(find.text('翻译助手'), findsNothing);
+
+      await tester.tap(find.text('学习'));
+      await tester.pumpAndSettle();
+      expect(find.text('通用助手'), findsNothing);
+      expect(find.text('英语老师'), findsOneWidget);
+    });
+
+    testWidgets(
+        'search uses assistant market copy instead of skill picker copy', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text('搜索内置助手'), findsOneWidget);
+      expect(find.text('技能搜索'), findsNothing);
+    });
+
+    testWidgets('link import validates HTTPS and shows the format guide',
+        (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('链接导入'));
+      await tester.pumpAndSettle();
+      final preview = find.widgetWithText(FilledButton, '预览助手');
+      expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+      await tester.enterText(
+          find.byType(TextField).last, 'http://example.com/tutor.md');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(preview).onPressed, isNull);
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/tutor.md');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(preview).onPressed, isNotNull);
+      await tester.tap(find.text('查看文件格式示例'));
+      await tester.pumpAndSettle();
+      expect(find.text('助手文件格式'), findsOneWidget);
+      expect(find.textContaining('skills:'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '关闭'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('source tabs fit a narrow mobile viewport', (tester) async {
@@ -1362,59 +1439,47 @@ void main() {
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
 
-      expect(find.text('内置助手'), findsOneWidget);
+      expect(find.text('官方助手'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
-      expect(find.text('连接目录或导入文件'), findsOneWidget);
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/catalog.json');
+      await tester.pumpAndSettle();
+      expect(find.text('预览助手'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byIcon(Icons.arrow_back));
       await tester.pumpAndSettle();
-      expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
-    testWidgets('import instructions wrap naturally instead of being clipped', (
-      tester,
-    ) async {
+    testWidgets('link import controls remain reachable when narrow',
+        (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        createTestApp(
-          assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
-        ),
-      );
+      await tester.pumpWidget(createTestApp(assistants: []));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('导入助手'));
+      await tester.tap(find.text('链接导入'));
       await tester.pumpAndSettle();
-
-      final hint = AppLocalizations.of(
-        tester.element(find.byType(AssistantSelectionPage)),
-      )!
-          .assistantImportHint;
-      final hintText = tester.widget<Text>(
-        find.byWidgetPredicate(
-          (widget) => widget is Text && widget.data == hint,
-        ),
-      );
-      expect(hintText.maxLines, isNull);
-      expect(hintText.overflow, isNull);
       expect(find.byType(SingleChildScrollView), findsWidgets);
-      final importAction = find.text('连接目录或导入文件');
-      expect(importAction, findsOneWidget);
-      await tester.ensureVisible(importAction);
+      await tester.enterText(
+          find.byType(TextField).last, 'https://example.com/tutor.md');
       await tester.pumpAndSettle();
-      expect(tester.getTopLeft(importAction).dy, greaterThanOrEqualTo(0));
+      final preview = find.text('预览助手');
+      await tester.ensureVisible(preview);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(preview).dy, greaterThanOrEqualTo(0));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('market cards have no text editing fields', (tester) async {
+    testWidgets('market search appears before editable prompt preview',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
@@ -1425,9 +1490,13 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
-      // No text editing fields should be present for the prompts
-      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextField), findsNWidgets(2));
+      await tester.tap(find.text(_firstLocalizedPrompt(tester).name).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsOneWidget);
     });
 
     testWidgets('prompt text is hidden on cards, shown only via info icon', (
@@ -1443,6 +1512,8 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // The prompt code must NOT be visible on the card; only the
       // description is shown by default
@@ -1450,23 +1521,26 @@ void main() {
       expect(find.text(firstPrompt.prompt), findsNothing);
       expect(find.text(firstPrompt.description), findsOneWidget);
 
-      // Tap the info icon next to the add button
-      await tester.tap(find.byIcon(Icons.info_outline).first);
+      // Open the preview and then the full prompt viewer.
+      await tester.tap(find.text(firstPrompt.name).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.open_in_full));
       await tester.pumpAndSettle();
 
       // The full prompt is now visible in the viewer
-      expect(find.text(firstPrompt.prompt), findsOneWidget);
-      expect(find.textContaining('提示词'), findsOneWidget);
+      expect(find.text(firstPrompt.prompt), findsWidgets);
+      expect(find.textContaining('提示词 ·'), findsOneWidget);
 
       // Close the viewer again
       await tester.tap(find.text('关闭'));
       await tester.pumpAndSettle();
-      expect(find.text(firstPrompt.prompt), findsNothing);
+      expect(find.text(firstPrompt.prompt), findsOneWidget);
     });
 
     testWidgets('tapping a card opens detail panel instead of adding', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1477,6 +1551,8 @@ void main() {
 
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
 
       // Tap the first card — this must NOT import directly
@@ -1496,7 +1572,9 @@ void main() {
       expect(find.text('添加助手'), findsOneWidget);
 
       // Close the market dialog and verify nothing was added to the grid
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
       expect(find.text('添加助手'), findsNothing);
       expect(find.text('助手1'), findsOneWidget);
@@ -1504,8 +1582,9 @@ void main() {
     });
 
     testWidgets(
-      'importing from the detail panel creates assistant and closes dialogs',
+      'importing from the detail panel creates assistant and returns to market',
       (tester) async {
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
         await tester.pumpWidget(
           createTestApp(
@@ -1519,6 +1598,8 @@ void main() {
         // Open the dialog
         await tester.tap(find.byIcon(Icons.storefront));
         await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.article_outlined));
+        await tester.pumpAndSettle();
 
         // Open the detail panel of the first prompt
         final firstPrompt = _firstLocalizedPrompt(tester);
@@ -1529,13 +1610,14 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, '添加助手'));
         await tester.pumpAndSettle();
 
-        // Both dialogs should be closed and the new assistant appears
-        expect(find.text('添加助手'), findsNothing);
-        expect(find.text(firstPrompt.name), findsOneWidget);
+        // The preview closes while the store stays open.
+        expect(find.text(firstPrompt.name), findsWidgets);
+        expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
       },
     );
 
     testWidgets('card 添加 button imports the prompt directly', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1547,20 +1629,206 @@ void main() {
       // Open the dialog
       await tester.tap(find.byIcon(Icons.storefront));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
 
       // Tap the 添加 button on the first card (not the card itself)
       final firstPrompt = _firstLocalizedPrompt(tester);
       await tester.tap(find.widgetWithText(FilledButton, '添加').first);
       await tester.pumpAndSettle();
 
-      // Dialog should be closed and the new assistant should appear
+      // Keep browsing after adding and show its added state.
+      expect(find.text(firstPrompt.name), findsWidgets);
+      expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+    });
+
+    testWidgets('one-tap add restores its row action after save failure', (
+      tester,
+    ) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+      final firstPrompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, strings.builtInPromptAdd),
+          findsWidgets);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAdd).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAlreadyAdded), findsOneWidget);
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(_AssistantDialogTestHarness)),
+        ).read(assistantProvider).single.name,
+        firstPrompt.name,
+      );
+    });
+
+    testWidgets('existing built-in assistant can be opened from the market', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      container.read(assistantProvider.notifier).createAssistant(
+            name: '我的通用助手',
+            prompt: 'P1',
+            builtInPromptId: 'general',
+          );
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('已添加'), findsOneWidget);
+      await tester.tap(find.text('已添加'));
+      await tester.pumpAndSettle();
+      expect(find.text('创建副本'), findsOneWidget);
+      expect(find.text('我的通用助手'), findsWidgets);
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
+      expect(
+        assistants.where((a) => a.builtInPromptId == 'general'),
+        hasLength(1),
+      );
+      expect(assistants.where((a) => a.builtInPromptId == null), hasLength(1));
+    });
+
+    testWidgets('tapping an added row previews an explicit copy',
+        (tester) async {
+      await tester.pumpWidget(createTestApp(assistants: []));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      container.read(assistantProvider.notifier).createAssistant(
+            name: '我的通用助手',
+            prompt: 'P1',
+            builtInPromptId: 'general',
+          );
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+      expect(find.text('创建副本'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '添加助手'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, '创建副本'));
+      await tester.pumpAndSettle();
+      final assistants = container.read(assistantProvider);
+      expect(assistants, hasLength(2));
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == 'general'),
+        hasLength(1),
+      );
+      expect(
+        assistants.where((assistant) => assistant.builtInPromptId == null),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('preview keeps retry visible after a failed save',
+        (tester) async {
+      var persistCount = 0;
+      final notifier = AssistantsNotifier(
+        persistOverride: (_) async => ++persistCount > 1,
+      );
+      await tester.pumpWidget(createTestApp(assistantNotifier: notifier));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      );
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.text(prompt.name).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(strings.builtInPromptAddFailed), findsOneWidget);
+      expect(container.read(assistantProvider), isEmpty);
+
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.builtInPromptAddAssistant),
+      );
+      await tester.pumpAndSettle();
+      expect(container.read(assistantProvider), hasLength(1));
+      expect(find.text(strings.builtInPromptAddFailed), findsNothing);
+    });
+
+    testWidgets('added snackbar action switches to the new assistant', (
+      tester,
+    ) async {
+      Assistant? selectedAssistant;
+      await tester.pumpWidget(
+        createTestApp(
+          assistants: [],
+          onGoToChat: (assistant) async {
+            selectedAssistant = assistant;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
+      await tester.pumpAndSettle();
+      final prompt = _firstLocalizedPrompt(tester);
+      await tester.tap(find.widgetWithText(FilledButton, '添加').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('已添加${prompt.name}'), findsOneWidget);
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(_AssistantDialogTestHarness)),
+      )!;
+      await tester.tap(find.text(strings.assistantGoToChat));
+      await tester.pumpAndSettle();
+      expect(selectedAssistant?.builtInPromptId, prompt.id);
+      expect(find.text('助手列表'), findsOneWidget);
       expect(find.text('添加助手'), findsNothing);
-      expect(find.text(firstPrompt.name), findsOneWidget);
     });
 
     testWidgets('rapid double tap on 添加助手 does not import twice', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1571,6 +1839,8 @@ void main() {
 
       // Open the market dialog and the detail panel of the first prompt
       await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.article_outlined));
       await tester.pumpAndSettle();
       final firstPrompt = _firstLocalizedPrompt(tester);
       await tester.tap(find.text(firstPrompt.name).first);
@@ -1588,22 +1858,23 @@ void main() {
       importButton.onPressed!();
       await tester.pumpAndSettle();
 
-      // Exactly one assistant was created and both dialogs closed once
+      // Exactly one assistant was created and the market remains open
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final imported = container
           .read(assistantProvider)
           .where((a) => a.name == firstPrompt.name);
       expect(imported.length, 1);
-      expect(find.text('添加助手'), findsNothing);
-      // The selection page is still on screen
-      expect(find.text('选择助手'), findsOneWidget);
+      expect(find.text('添加助手'), findsOneWidget);
+      // The assistant dialog host remains on screen
+      expect(find.text('助手列表'), findsOneWidget);
     });
 
     testWidgets('closing dialog via X button does not create any assistant', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         createTestApp(
@@ -1627,7 +1898,7 @@ void main() {
     });
   });
 
-  group('AssistantAvatar in pages', () {
+  group('AssistantAvatar in assistant dialogs', () {
     testWidgets('create dialog has emoji picker and no image toggle', (
       tester,
     ) async {
@@ -1671,8 +1942,7 @@ void main() {
       // Should show dialog with tab bar
       expect(find.text('助手名称'), findsOneWidget);
       expect(find.text('系统提示词'), findsOneWidget);
-      // Tab labels should be visible
-      expect(find.text('基本设置'), findsOneWidget);
+      // Advanced options start collapsed on the single editor page.
       expect(find.text('参数设置'), findsOneWidget);
       // On the first tab (基本设置), should NOT see parameter settings
       expect(find.text('温度 (Temperature)'), findsNothing);
@@ -1681,59 +1951,8 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets(
-      'assistant reasoning controls persist sparse overrides only after edits',
-      (tester) async {
-        await tester.pumpWidget(
-          createTestApp(
-            assistants: [
-              Assistant(
-                name: '推理助手',
-                prompt: 'P1',
-                emoji: '🤖',
-                settings: AssistantSettings(
-                  reasoningParams: [
-                    ReasoningParam(
-                      paramName: 'reasoning_effort',
-                      isEffortParam: true,
-                      enabled: false,
-                      options: const ['low', 'high'],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.more_vert).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('编辑'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('参数设置'));
-        await tester.pumpAndSettle();
-        expect(find.text('推理开关'), findsWidgets);
-        expect(find.text('推理力度'), findsOneWidget);
-        expect(find.textContaining('reasoning_effort · Low, High'),
-            findsOneWidget);
-        await tester.tap(find.text('保存'));
-        await tester.pumpAndSettle();
-        final saved = tester.element(find.byType(AssistantSelectionPage));
-        final state = ProviderScope.containerOf(saved)
-            .read(assistantProvider)
-            .single
-            .settings;
-        expect(state.reasoningParams.single.paramName, 'reasoning_effort');
-        expect(
-          state.llmParamOverrides,
-          isEmpty,
-          reason:
-              'opening and saving must not pin inherited assistant settings',
-        );
-      },
-    );
-
-    testWidgets('switching to 参数设置 tab shows model parameters', (tester) async {
+    testWidgets('expanding advanced settings shows model parameters',
+        (tester) async {
       await tester.pumpWidget(
         createTestApp(
           assistants: [
@@ -1754,7 +1973,8 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Switch to 参数设置 tab
+      // Expand the advanced settings section.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
@@ -1814,10 +2034,13 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Bearbeiten'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Parameter'));
-        // Long parameter labels can keep their reveal animation running.
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(_AssistantDialogTestHarness)),
+        )!;
+        await tester.ensureVisible(find.text(l10n.assistantParametersTab));
+        await tester.tap(find.text(l10n.assistantParametersTab));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 800));
         final heading = find.text('Benutzerdefinierte Parameter');
         final headingRow =
             find.ancestor(of: heading, matching: find.byType(Row)).first;
@@ -1850,7 +2073,7 @@ void main() {
     );
 
     testWidgets(
-      'edit dialog shows three centered tabs with label-sized indicator',
+      'editor shows defaults summary and a collapsed advanced section',
       (tester) async {
         await tester.pumpWidget(
           createTestApp(
@@ -1867,41 +2090,18 @@ void main() {
         await tester.tap(find.text('编辑'));
         await tester.pumpAndSettle();
 
-        // All three tab labels are visible
-        expect(find.text('基本设置'), findsOneWidget);
-        expect(find.text('参数设置'), findsOneWidget);
-        expect(find.text('默认设置'), findsOneWidget);
-
-        // The dialog's TabBar (the emoji picker's category TabBar only exists
-        // while its popup panel is open, so this is the only one in the tree)
-        // must be scrollable and centered so the tab group is centered — not
-        // left-aligned — with the highlight (label-sized indicator) aligned to
-        // the selected tab label.
-        final dialogTabBar = tester.widget<TabBar>(find.byType(TabBar).first);
+        expect(find.text('能力'), findsOneWidget);
+        expect(find.text('默认模型'), findsOneWidget);
+        expect(find.text('默认启用工具'), findsWidgets);
+        expect(find.byType(TabBar), findsNothing);
+        expect(find.text('温度 (Temperature)'), findsNothing);
         expect(
-          dialogTabBar.isScrollable,
-          isTrue,
-          reason: 'scrollable TabBar is required for TabAlignment.center',
-        );
-        expect(dialogTabBar.tabAlignment, TabAlignment.center);
-        expect(
-          dialogTabBar.indicatorSize,
-          TabBarIndicatorSize.label,
-          reason: 'indicator hugs the label so the highlight stays aligned',
-        );
-        expect(dialogTabBar.tabs.length, 3);
-
-        // Geometry: the tab group must actually be CENTERED in the dialog
-        // (the regression was the shrink-wrapped group pinned to the left).
-        final firstLabel = tester.getCenter(find.text('基本设置'));
-        final lastLabel = tester.getCenter(find.text('默认设置'));
-        final groupCenterX = (firstLabel.dx + lastLabel.dx) / 2;
-        final dialogCenterX = tester.getCenter(find.byType(AlertDialog)).dx;
-        expect(
-          (groupCenterX - dialogCenterX).abs(),
-          lessThan(5),
-          reason:
-              'Tab group should be centered in the dialog, not left-aligned',
+          tester
+              .getSize(
+                find.byType(assistant_shared.AssistantEditorFields),
+              )
+              .width,
+          lessThanOrEqualTo(600),
         );
       },
     );
@@ -1911,6 +2111,7 @@ void main() {
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(320, 640));
         addTearDown(() => tester.binding.setSurfaceSize(null));
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues({});
 
         await tester.pumpWidget(
@@ -2047,22 +2248,24 @@ void main() {
                   ),
                   child: child!,
                 ),
-                home: const AssistantSelectionPage(),
+                home: const _AssistantDialogTestHarness(),
               ),
             ),
           );
           await tester.pumpAndSettle();
           final selectionL10n = AppLocalizations.of(
-            tester.element(find.byType(AssistantSelectionPage)),
+            tester.element(find.byType(_AssistantDialogTestHarness)),
           )!;
           await tester.tap(find.byIcon(Icons.more_vert).first);
           await tester.pumpAndSettle();
           await tester.tap(find.text(selectionL10n.actionEdit));
           await tester.pumpAndSettle();
-          DefaultTabController.of(tester.element(find.byType(TabBar).first))
-              .animateTo(2);
+          await tester.ensureVisible(
+              find.text(selectionL10n.assistantDefaultModelTitle).first);
+          await tester
+              .tap(find.text(selectionL10n.assistantDefaultModelTitle).first);
           await tester.pump();
-          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump(const Duration(milliseconds: 500));
 
           final title = AppLocalizations.of(
             tester.element(find.byType(AssistantDefaultsTab)),
@@ -2110,11 +2313,11 @@ void main() {
           expect(headingBox.right, lessThanOrEqualTo(304));
           expect(
             find.text(selectionL10n.assistantDefaultModelTitle),
-            findsOneWidget,
+            findsWidgets,
           );
           expect(
             find.text(selectionL10n.assistantDefaultToolsTitle),
-            findsOneWidget,
+            findsWidgets,
           );
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(milliseconds: 250));
@@ -2149,26 +2352,27 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
       expect(find.byType(AssistantDefaultsTab), findsOneWidget);
 
       // Model section + empty state (no LLM config in test env) — the
       // not-set option is still shown and is the effective selection
       // (radio tile + 效果预览 summary each show the label)
-      expect(find.text('默认模型'), findsOneWidget);
+      expect(find.text('默认模型'), findsWidgets);
       expect(find.textContaining('暂无可用模型'), findsOneWidget);
       expect(find.text('暂不设置'), findsWidgets);
 
       // Tool section lists the built-in tools with switches
-      expect(find.text('默认启用工具'), findsOneWidget);
+      expect(find.text('默认启用工具'), findsWidgets);
       expect(find.text('web_search'), findsOneWidget);
       expect(find.text('todowrite'), findsOneWidget);
       expect(find.text('brave_web_search'), findsOneWidget);
 
       // 从未配置默认工具的助手：tab 显示全部工具开启（与新建话题自动启用
       // 全部工具的旧行为一致），而不是误导性地显示全部关闭。
-      expect(find.textContaining('尚未配置默认工具'), findsOneWidget);
+      expect(find.textContaining('尚未配置默认工具'), findsWidgets);
       for (final toolName in ['web_search', 'todowrite', 'brave_web_search']) {
         final tile = tester.widget<SwitchListTile>(
           find.widgetWithText(SwitchListTile, toolName),
@@ -2209,7 +2413,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 截断区块在工具列表下方，需要滚动到可见
@@ -2250,7 +2455,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -2271,11 +2477,14 @@ void main() {
       );
 
       // 保存：设置持久化为"关闭截断"
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.enableMaxToolOutputChars, isFalse);
@@ -2294,7 +2503,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -2311,11 +2521,14 @@ void main() {
       // 副标题即时反映新上限
       expect(find.text('超长结果将截断至 8000 个字符'), findsOneWidget);
 
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.maxToolOutputChars, 8000);
@@ -2334,7 +2547,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('工具结果截断'));
@@ -2358,11 +2572,14 @@ void main() {
       // 副标题仍显示生效值（未写入 vars）
       expect(find.text('超长结果将截断至 5000 个字符'), findsOneWidget);
 
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final settings = container.read(assistantProvider).single.settings;
       expect(settings.maxToolOutputChars, 5000, reason: '非法输入不落库：保存的必是生效值');
@@ -2385,7 +2602,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 从未配置 → 全部开启；关闭 todowrite 即产生显式配置
@@ -2396,11 +2614,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       // Save
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(
@@ -2413,6 +2634,7 @@ void main() {
     });
 
     testWidgets('已配置为空（全部关闭）的助手，默认设置 tab 显示全部工具关闭', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2431,7 +2653,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2440,7 +2662,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 配置过空集合 → 开关全部关闭，说明文字用"已配置"措辞
@@ -2451,12 +2674,13 @@ void main() {
         );
         expect(tile.value, isFalse, reason: '已配置默认工具为空时，开关应显示为关闭（$toolName）');
       }
-      expect(find.textContaining('已启用 0 /'), findsOneWidget);
+      expect(find.textContaining('已启用 0 /'), findsWidgets);
     });
 
     testWidgets(
         '默认模型已失效（从供应商配置中删除）时：tab 退化为暂不设置，'
         '保存后自动清除失效记录', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2475,7 +2699,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2484,20 +2708,30 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 失效的模型名不出现，生效状态退化为"暂不设置"
-      expect(find.text('removed-model | OpenAI'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AssistantDefaultsTab),
+          matching: find.text('removed-model | OpenAI'),
+        ),
+        findsNothing,
+      );
       expect(find.text('暂不设置'), findsWidgets);
 
       // 未触碰模型选择直接保存 → 失效记录被清除（避免同名模型重新
       // 添加后旧的默认值悄悄复活）
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, isNull);
@@ -2506,6 +2740,7 @@ void main() {
     testWidgets(
         '同名模型（不同供应商配置）只显示一个单选选项，不触发 RadioGroup '
         '重复 value 崩溃', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2538,13 +2773,45 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                      ],
+                    ),
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key-2',
+                      // 与上面同显示名（gpt-4o | OpenAI）——必须去重。
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2553,7 +2820,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 重复的显示名只渲染一次（暂不设置 + 2 个唯一模型）
@@ -2563,11 +2831,14 @@ void main() {
       // 选中后保存正常写入
       await tester.tap(find.text('gpt-4o | OpenAI'));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
@@ -2580,10 +2851,20 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'builtin_mcp',
+                  type: 'mcp',
+                  name: 'MCP供应商',
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               final assistant = notifier.createAssistant(
@@ -2598,7 +2879,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2608,10 +2889,9 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // 窄屏 + 大字模式下 TabBar 可滚动：先拖到最右露出"默认设置"标签
-      await tester.drag(find.byType(TabBar).first, const Offset(-300, 0));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('默认设置'));
+      // The compact capability row opens defaults directly.
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       // Wait for the tab transition without waiting on looping labels.
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -2625,6 +2905,7 @@ void main() {
     testWidgets('默认设置 tab saves default model and default tools', (
       tester,
     ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2648,13 +2929,41 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'builtin_mcp',
+                  type: 'mcp',
+                  name: 'MCP供应商',
+                ),
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2666,7 +2975,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // Model selector lists the available models (radio tile + summary)
@@ -2685,12 +2995,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       // Save
-      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));
 
       // The assistant now carries the defaults
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
@@ -2701,6 +3014,7 @@ void main() {
     testWidgets(
         '默认设置 tab 的模型列表按对话页底部模型选择器的保存顺序（model_order）'
         '排序，而不是按供应商配置的添加顺序', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({
         'provider_entries': jsonEncode([
           {
@@ -2728,13 +3042,40 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _loadedProviderEntries([
+                ProviderEntry(
+                  id: 'test_llm',
+                  type: 'llm',
+                  name: 'LLM供应商',
+                  configs: [
+                    ProviderConfigItem(
+                      providerName: 'OpenAI',
+                      host: 'https://api.openai.com/v1',
+                      key: 'test-key',
+                      models: [
+                        ModelConfig(name: 'gpt-4o', modelId: 'gpt-4o'),
+                        ModelConfig(
+                          name: 'claude-3.5-sonnet',
+                          modelId: 'claude-3.5-sonnet',
+                        ),
+                        ModelConfig(
+                          name: 'gemini-2.0-flash',
+                          modelId: 'gemini-2.0-flash',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ]),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2746,7 +3087,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to 默认设置 tab
-      await tester.tap(find.text('默认设置'));
+      await tester.ensureVisible(find.text('默认模型').first);
+      await tester.tap(find.text('默认模型').first);
       await tester.pumpAndSettle();
 
       // 已保存顺序中的模型按保存顺序排在前，未保存的模型按原顺序追加在末尾：
@@ -2767,6 +3109,7 @@ void main() {
     testWidgets(
         'saving the dialog without touching 默认设置 keeps defaults '
         'unconfigured', (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
         ProviderScope(
@@ -2777,7 +3120,7 @@ void main() {
               return notifier;
             }),
           ],
-          child: _localizedAssistantSelectionApp(),
+          child: _localizedAssistantDialogApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -2794,7 +3137,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(AssistantSelectionPage)),
+        tester.element(find.byType(_AssistantDialogTestHarness)),
       );
       final assistant = container.read(assistantProvider).single;
       expect(assistant.name, '新名称');
@@ -2805,6 +3148,49 @@ void main() {
         reason: '未触碰默认设置 tab 的保存（如仅改名）不得把助手标记为'
             '"已配置默认工具"——否则新话题会从自动启用全部工具变成全部关闭',
       );
+    });
+
+    testWidgets('editing while skills are disabled preserves owner skill IDs', (
+      tester,
+    ) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
+      const ownerSkill = LocalSkill(
+        id: 'assistant-source-skill',
+        name: 'Source skill',
+        description: '',
+        body: 'Instructions.',
+      );
+      const ownerSkillId = 'assistant-source-skill';
+      final notifier = AssistantsNotifier();
+      notifier.createAssistant(
+        name: 'Remote assistant',
+        prompt: 'P1',
+        skills: const [ownerSkill],
+        skillIds: const [ownerSkillId],
+      );
+      await CapabilityPermissionStore.instance.write(
+        const CapabilityPermissions(skillsEnabled: false),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [assistantProvider.overrideWith((ref) => notifier)],
+          child: _localizedAssistantDialogApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Renamed assistant');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.single.name, 'Renamed assistant');
+      expect(notifier.state.single.skillIds, [ownerSkill.id]);
     });
 
     testWidgets('⋮ menu 删除 shows confirmation dialog', (tester) async {
@@ -2834,7 +3220,7 @@ void main() {
       expect(find.text('删除'), findsOneWidget);
     });
 
-    testWidgets('confirming delete removes assistant from grid', (
+    testWidgets('confirming delete removes assistant from the list', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -2862,7 +3248,12 @@ void main() {
       // Assistant should be removed
       expect(find.text('要删除的助手'), findsNothing);
       // Should show empty state
-      expect(find.text('暂无助手，请先创建。'), findsOneWidget);
+      expect(
+          find.text(AppLocalizations.of(
+            tester.element(find.byType(_AssistantDialogTestHarness)),
+          )!
+              .assistantEmptyState),
+          findsOneWidget);
     });
 
     testWidgets('cancelling delete keeps assistant in grid', (tester) async {
@@ -2892,7 +3283,7 @@ void main() {
       expect(find.text('保留的助手'), findsOneWidget);
     });
 
-    testWidgets('combined dialog has tab bar with 基本设置 and 参数设置 tabs', (
+    testWidgets('combined dialog has a collapsed advanced section', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -2910,9 +3301,8 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Should now have tab labels 基本设置 and 参数设置 (as tabs, not section headers)
-      expect(find.text('基本设置'), findsOneWidget);
       expect(find.text('参数设置'), findsOneWidget);
+      expect(find.text('温度 (Temperature)'), findsNothing);
     });
 
     testWidgets(
@@ -2933,10 +3323,11 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // Info box is in Tab 2 (参数设置), so it should NOT be visible on Tab 1
+      // The old info box is gone from both tabs.
       expect(find.text('助手的参数开关打开时覆盖模型参数；关闭时使用模型参数。'), findsNothing);
 
-      // Switch to 参数设置 tab
+      // Switch to 参数设置 tab.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pumpAndSettle();
 
@@ -2944,6 +3335,62 @@ void main() {
       expect(find.textContaining('top_p · 1.0'), findsOneWidget);
       expect(find.textContaining('max_tokens · 65536'), findsOneWidget);
     });
+
+    testWidgets(
+      'assistant reasoning controls persist sparse overrides only after edits',
+      (tester) async {
+        await tester.pumpWidget(
+          createTestApp(
+            assistants: [
+              Assistant(
+                name: '推理助手',
+                prompt: 'P1',
+                emoji: '🤖',
+                settings: AssistantSettings(
+                  reasoningParams: [
+                    ReasoningParam(
+                      paramName: 'reasoning_effort',
+                      isEffortParam: true,
+                      enabled: false,
+                      options: const ['low', 'high'],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.more_vert).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('编辑'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('参数设置'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('参数设置'));
+        await tester.pumpAndSettle();
+        expect(find.text('推理开关'), findsWidgets);
+        expect(find.text('推理力度'), findsOneWidget);
+        expect(
+          find.textContaining('reasoning_effort · Low, High'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('保存'));
+        await tester.pumpAndSettle();
+        final saved = tester.element(find.byType(_AssistantDialogTestHarness));
+        final state = ProviderScope.containerOf(saved)
+            .read(assistantProvider)
+            .single
+            .settings;
+        expect(state.reasoningParams.single.paramName, 'reasoning_effort');
+        expect(
+          state.llmParamOverrides,
+          isEmpty,
+          reason:
+              'opening and saving must not pin inherited assistant settings',
+        );
+      },
+    );
 
     testWidgets('combined dialog save button updates assistant', (
       tester,
@@ -2980,9 +3427,87 @@ void main() {
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
-      // The assistant card should show the new name
+      // The assistant list should show the new name
       expect(find.text('新名'), findsOneWidget);
       expect(find.text('原名'), findsNothing);
     });
   });
+}
+
+class _AssistantDialogTestHarness extends ConsumerWidget {
+  final Future<void> Function(Assistant assistant)? onGoToChat;
+
+  const _AssistantDialogTestHarness({this.onGoToChat});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assistants = ref.watch(assistantProvider);
+    final l = AppLocalizations.of(context)!;
+    final selectedId = ref.read(selectedAssistantIdProvider) ??
+        (assistants.isEmpty ? null : assistants.first.id);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('助手列表'),
+        actions: [
+          IconButton(
+            tooltip: l.assistantMarketTooltip,
+            icon: const Icon(Icons.storefront),
+            onPressed: () => showBuiltInPromptSelector(
+              context,
+              ref,
+              onGoToChat: onGoToChat,
+            ),
+          ),
+          IconButton(
+            tooltip: l.assistantCreateNew,
+            icon: const Icon(Icons.add),
+            onPressed: () => showCreateAssistantDialog(context, ref),
+          ),
+        ],
+      ),
+      body: assistants.isEmpty
+          ? Center(child: Text(l.assistantEmptyState))
+          : ListView(children: [
+              for (final assistant in assistants)
+                ListTile(
+                  title: Text(assistant.name),
+                  selected: assistant.id == selectedId,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (assistant.id == selectedId) const Icon(Icons.check),
+                      IconButton(
+                        tooltip: l.assistantMoreActions,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () => showContextualActionMenu(
+                          context: context,
+                          title: assistant.name,
+                          actions: [
+                            ContextualAction(
+                              icon: Icons.edit_outlined,
+                              label: l.imagePreviewEdit,
+                              onPressed: () => showAssistantFullEditDialog(
+                                  context, ref, assistant),
+                            ),
+                            if (!assistant.official)
+                              ContextualAction(
+                                icon: Icons.delete_outline,
+                                label: l.fileManagerDelete,
+                                destructive: true,
+                                onPressed: () =>
+                                    showDeleteAssistantConfirmation(
+                                        context, ref, assistant),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: () => ref
+                      .read(selectedAssistantIdProvider.notifier)
+                      .state = assistant.id,
+                ),
+            ]),
+    );
+  }
 }

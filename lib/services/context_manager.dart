@@ -2,6 +2,7 @@ import '../models/chat_message.dart';
 import '../models/message_block.dart';
 import '../models/tool_call.dart';
 import '../utils/token_estimator.dart';
+
 // ============================================================================
 // ContextManager — 上下文管理（工具 prune / 估算）
 // ============================================================================
@@ -180,13 +181,22 @@ class ContextManager {
 /// 工具结果发送渲染（对齐协议层 rebuildToolResultText）：
 /// compacted → 占位；completed → [kToolOutputMaxChars] 字符截断
 /// （[toolOutputMaxChars] 为 0/负数时不截断，与协议层一致）；
+/// 已保存的 load_skill 快照始终按原始完整载荷估算；
 /// 其余 → 中断占位。
 String _renderToolResult(ToolCallData tc, [int? toolOutputMaxChars]) {
+  if (tc.status == ToolCallStatus.completed &&
+      tc.name == 'load_skill' &&
+      tc.loadedSkillId != null &&
+      tc.skillContentSnapshot != null) {
+    return tc.skillContentSnapshot!;
+  }
   if (tc.compactedAt != null) {
     return kCompactedToolResultPlaceholder;
   }
   if (tc.status == ToolCallStatus.completed && tc.result != null) {
-    final r = tc.result!;
+    final r = tc.name == 'load_skill' && tc.loadedSkillId != null
+        ? tc.skillContentSnapshot ?? tc.result!
+        : tc.result!;
     final limit = toolOutputMaxChars ?? kToolOutputMaxChars;
     if (limit <= 0) return r;
     return r.runes.length > limit
@@ -233,10 +243,7 @@ List<_PruneTarget>? _collectMessageToolResults(ChatMessage msg) {
     if (kPruneProtectedTools.contains(name)) return;
     if (result == null || result.isEmpty) return;
     if (!seenIds.add(id)) return; // 双写去重
-    targets.add(_PruneTarget(
-      '${msg.id}:$id',
-      estimateTokens(result),
-    ));
+    targets.add(_PruneTarget('${msg.id}:$id', estimateTokens(result)));
   }
 
   // toolCalls 与 blocks 可能同时存在（双写），统一收集（按 id 去重）。

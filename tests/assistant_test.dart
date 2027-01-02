@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/tts_models.dart';
 import 'package:stroom/models/built_in_prompts.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
@@ -27,6 +28,16 @@ class _FailingAssistantCorruptBackupStore
   }
 }
 
+class _FailingAssistantWriteStore extends InMemorySharedPreferencesStore {
+  _FailingAssistantWriteStore(Map<String, Object> data) : super.withData(data);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (key == 'flutter.assistants') return Future<bool>.value(false);
+    return super.setValue(valueType, key, value);
+  }
+}
+
 void main() {
   group('AssistantModel', () {
     test('official catalog identity survives persistence', () {
@@ -41,6 +52,33 @@ void main() {
       expect(restored.official, isTrue);
       expect(restored.officialCatalogId, 'stroom.official');
       expect(restored.remoteVersion, '2.0.0');
+    });
+    test('built-in prompt identity survives persistence and edits', () {
+      final assistant = Assistant(
+        name: 'Translated name',
+        prompt: 'Prompt',
+        builtInPromptId: 'english_teacher',
+      );
+      final restored = Assistant.fromMap(assistant.toMap());
+
+      expect(restored.builtInPromptId, 'english_teacher');
+      expect(restored.copyWith(name: 'Renamed').builtInPromptId,
+          'english_teacher');
+    });
+    test('assistant capability exceptions survive save and reload', () {
+      final original = Assistant(
+        name: 'Capability test',
+        prompt: 'Prompt',
+        skillIds: const ['legacy-skill'],
+        deniedSkillIds: const {'skill-a'},
+        deniedToolNames: const {'write_file'},
+        deniedMcpServiceIds: const {'service-a'},
+      );
+      final restored = Assistant.fromMap(original.toMap());
+      expect(restored.skillIds, ['legacy-skill']);
+      expect(restored.deniedSkillIds, {'skill-a'});
+      expect(restored.deniedToolNames, {'write_file'});
+      expect(restored.deniedMcpServiceIds, {'service-a'});
     });
     test('settings serialization round-trip', () {
       final original = AssistantSettings(
@@ -440,8 +478,123 @@ void main() {
   });
 
   group('AssistantProvider', () {
+    test('saving an editor draft rejects a stale assistant revision', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final created = notifier.createAssistant(
+        name: 'Original',
+        prompt: 'Original prompt',
+      );
+      final current = created.copyWith(
+        name: 'Changed elsewhere',
+        updatedAt: DateTime.utc(2025),
+      );
+      notifier.state = [current];
+
+      final saved = await notifier.saveAssistantDraft(
+        current.copyWith(name: 'Stale editor'),
+        expectedUpdatedAt: created.updatedAt,
+      );
+
+      expect(saved, isFalse);
+      expect(notifier.state.single.name, 'Changed elsewhere');
+    });
+
+    test('failed editor writes restore the previous assistant', () async {
+      SharedPreferences.setMockInitialValues({});
+      final original = Assistant(
+        id: 'editor-write-failure',
+        name: 'Original',
+        prompt: 'Saved prompt',
+      );
+      final store = _FailingAssistantWriteStore({
+        'flutter.assistants': jsonEncode([original.toMap()]),
+      });
+      final previousStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = store;
+      try {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final notifier = container.read(assistantProvider.notifier);
+        await notifier.ready;
+        final current = notifier.state.single;
+        final saved = await notifier.saveAssistantDraft(
+          current.copyWith(
+            name: 'Unsaved name',
+            updatedAt: DateTime.utc(2025),
+          ),
+          expectedUpdatedAt: current.updatedAt,
+          expectedAssistant: current,
+        );
+
+        expect(saved, isFalse);
+        expect(notifier.state.single.name, 'Original');
+      } finally {
+        SharedPreferencesStorePlatform.instance = previousStore;
+      }
+    });
+
+    test('capability updates persist skill bindings and roll back on failure',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final original = Assistant(
+        id: 'capability-update',
+        name: 'Capabilities',
+        prompt: '',
+        skillIds: const ['legacy-skill'],
+        deniedToolNames: const {'write_file'},
+      );
+      final notifier = AssistantsNotifier()..state = [original];
+
+      final saved = await notifier.updateAssistantCapabilities(
+        id: original.id,
+        skillIds: const ['legacy-skill', 'another-legacy-skill'],
+        deniedSkillIds: const {'private-skill'},
+        deniedToolNames: const {'write_file', 'delete_file'},
+        deniedMcpServiceIds: const {'mcp-config-id'},
+      );
+
+      expect(saved, isTrue);
+      expect(notifier.state.single.skillIds, [
+        'legacy-skill',
+        'another-legacy-skill',
+      ]);
+      expect(notifier.state.single.deniedSkillIds, {'private-skill'});
+      expect(
+          notifier.state.single.deniedToolNames, {'write_file', 'delete_file'});
+      expect(notifier.state.single.deniedMcpServiceIds, {'mcp-config-id'});
+      final persisted = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('assistants')!,
+      ) as List;
+      expect(
+        Assistant.fromMap(Map<String, dynamic>.from(persisted.single)).skillIds,
+        ['legacy-skill', 'another-legacy-skill'],
+      );
+
+      final failedStore = _FailingAssistantWriteStore({
+        'flutter.assistants': jsonEncode([original.toMap()]),
+      });
+      final previousStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = failedStore;
+      try {
+        final failingNotifier = AssistantsNotifier()..state = [original];
+        final failed = await failingNotifier.updateAssistantCapabilities(
+          id: original.id,
+          skillIds: const ['lost-update'],
+          deniedSkillIds: const {'new-deny'},
+          deniedToolNames: const {},
+          deniedMcpServiceIds: const {},
+        );
+
+        expect(failed, isFalse);
+        expect(identical(failingNotifier.state.single, original), isTrue);
+      } finally {
+        SharedPreferencesStorePlatform.instance = previousStore;
+      }
+    });
+
     test(
-      'cannot delete official assistants but can delete custom assistants',
+      'deletes official and custom assistants',
       () async {
         SharedPreferences.setMockInitialValues({});
         final notifier = AssistantsNotifier();
@@ -462,15 +615,19 @@ void main() {
           ]),
         );
 
-        notifier.deleteAssistant('official-local-id');
+        expect(await notifier.deleteAssistant('official-local-id'), isTrue);
         expect(notifier.state.map((assistant) => assistant.id), [
-          'official-local-id',
           'custom-id',
         ]);
-        notifier.deleteAssistant('custom-id');
-        expect(notifier.state.map((assistant) => assistant.id), [
-          'official-local-id',
-        ]);
+        final persisted = jsonDecode(
+          (await SharedPreferences.getInstance()).getString('assistants')!,
+        ) as List;
+        expect(
+          Assistant.fromMap(Map<String, dynamic>.from(persisted.single)).id,
+          'custom-id',
+        );
+        expect(await notifier.deleteAssistant('custom-id'), isTrue);
+        expect(notifier.state, isEmpty);
       },
     );
     test('recovers valid rows and backs up malformed assistant data', () async {
@@ -615,11 +772,20 @@ void main() {
       expect(prefs.getString('assistants'), originalJson);
     });
 
-    test('updateAssistantDefaults can clear model and tool defaults', () {
+    test('updateAssistantDefaults preserves assistant-owned skills', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
       final a1 = notifier.createAssistant(name: '助手1', prompt: 'P1');
+      final skill = LocalSkill(
+        id: 'assistant:local:one',
+        name: 'Owned skill',
+        description: '',
+        body: 'Private instructions',
+      );
+      notifier.state = [
+        a1.copyWith(skills: [skill], previousRemoteSkills: [skill])
+      ];
       notifier.updateAssistantDefaults(
         id: a1.id,
         defaultModelName: 'gpt-4o | OpenAI',
@@ -640,6 +806,8 @@ void main() {
       expect(updated.defaultModelId, isNull);
       expect(updated.defaultProviderName, isNull);
       expect(updated.defaultToolNames, isEmpty);
+      expect(updated.skills.single.id, skill.id);
+      expect(updated.previousRemoteSkills!.single.id, skill.id);
     });
 
     test(
@@ -657,18 +825,24 @@ void main() {
           remoteUpdatePolicy: 'manual',
           remoteSecurityReview: true,
         );
+        notifier.state = [
+          local.copyWith(remoteMetadata: {'author': 'Old'})
+        ];
         final definition = RemoteAssistantDefinition.parse('''
         {
           "schemaVersion": 1,
           "id": "remote-assistant",
           "name": "Updated remote assistant",
           "version": "2.0.0",
-          "prompt": "Updated prompt"
+          "prompt": "Updated prompt",
+          "settings": {"temperature": 0.2},
+          "defaultModelName": "remote-model",
+          "defaultToolNames": [],
+          "author": "New"
         }
       ''');
         final replacement = AssistantUpdateService.replacementFromDefinition(
           definition,
-          resolvedModel: null,
         );
 
         await notifier.updateRemoteAssistant(
@@ -688,11 +862,14 @@ void main() {
         expect(updated.defaultModelId, 'gpt-4o');
         expect(updated.defaultProviderName, 'OpenAI');
         expect(updated.defaultToolNames, {'web_search'});
+        expect(updated.settings.temperature, 1.0);
         expect(updated.previousPrompt, 'Old prompt');
         expect(updated.previousRemoteVersion, isNull);
         expect(updated.remoteSha256, 'abc123');
         expect(updated.remoteUpdatePolicy, 'manual');
         expect(updated.remoteSecurityReview, isTrue);
+        expect(updated.remoteMetadata, {'author': 'New'});
+        expect(updated.previousRemoteMetadata, {'author': 'Old'});
 
         expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
         final restored = notifier.state.single;
@@ -704,8 +881,92 @@ void main() {
         expect(restored.remoteFormat, isNull);
         expect(restored.defaultModelId, 'gpt-4o');
         expect(restored.defaultToolNames, {'web_search'});
+        expect(restored.remoteMetadata, {'author': 'Old'});
       },
     );
+
+    test('update subscription persists and rolls back failed writes', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final assistant = notifier.createAssistant(
+        name: 'Remote',
+        prompt: 'Prompt',
+        remoteUpdatePolicy: 'off',
+      );
+
+      expect(
+          await notifier.setRemoteUpdatePolicy(assistant.id, 'notify'), isTrue);
+      expect(notifier.state.single.remoteUpdatePolicy, 'notify');
+      final stored = (jsonDecode(
+        (await SharedPreferences.getInstance()).getString('assistants')!,
+      ) as List)
+          .single as Map<String, dynamic>;
+      expect(stored['remoteUpdatePolicy'], 'notify');
+
+      final failing = AssistantsNotifier(persistOverride: (_) async => false);
+      failing.state = [assistant];
+      expect(
+          await failing.setRemoteUpdatePolicy(assistant.id, 'notify'), isFalse);
+      expect(failing.state.single.remoteUpdatePolicy, 'off');
+    });
+
+    test('catalog skill IDs keep enabled and disabled selections on update',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      const oldEnabled = LocalSkill(
+        id: 'old-version-enabled',
+        name: 'Research',
+        description: 'Research sources',
+        body: 'Old body',
+      );
+      const oldDisabled = LocalSkill(
+        id: 'old-version-disabled',
+        name: 'Writing',
+        description: 'Writing style',
+        body: 'Old writing body',
+      );
+      const nextEnabled = LocalSkill(
+        id: 'stable-enabled',
+        name: 'Research',
+        description: 'Research sources',
+        body: 'Updated body',
+      );
+      const nextDisabled = LocalSkill(
+        id: 'old-version-disabled',
+        name: 'Writing v2',
+        description: 'Writing style',
+        body: 'Updated writing body',
+      );
+      final local = notifier.createAssistant(
+        name: 'Remote',
+        prompt: 'Old prompt',
+        skills: [oldEnabled, oldDisabled],
+        skillIds: [oldEnabled.id],
+        remoteCatalogUrl: 'https://example.com/catalog.json',
+        remoteAssistantId: 'remote',
+        remoteVersion: '1.0.0',
+        remoteFileUrl: 'https://example.com/v1/assistant.json',
+      );
+
+      expect(
+        await notifier.updateRemoteAssistant(
+          localId: local.id,
+          replacement: Assistant(
+            name: 'Remote',
+            prompt: 'New prompt',
+            skills: [nextEnabled, nextDisabled],
+          ),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/v2/assistant.json',
+          remoteFormat: 'json',
+          remoteSha256: 'sha-new',
+        ),
+        isTrue,
+      );
+
+      expect(notifier.state.single.skillIds, ['stable-enabled']);
+    });
 
     test('confirmed bundled update applies candidate metadata', () async {
       SharedPreferences.setMockInitialValues({});
@@ -716,14 +977,31 @@ void main() {
         emoji: '🤖',
         prompt: 'Old prompt',
       );
+      const oldSkill = LocalSkill(
+        id: 'assistant:local:old',
+        name: 'Old',
+        description: '',
+        body: 'Old body',
+      );
+      const newSkill = LocalSkill(
+        id: 'assistant:local:new',
+        name: 'New',
+        description: '',
+        body: 'New body',
+      );
       notifier.state = [
         local.copyWith(
+          skills: [oldSkill],
+          skillIds: [],
+          remoteMetadata: {'author': 'Old'},
           official: true,
           pendingOfficialName: 'New name',
           pendingOfficialDescription: 'New description',
           pendingOfficialEmoji: '🧭',
           pendingOfficialSha256: 'digest-2',
           pendingOfficialPrompt: 'New prompt',
+          pendingOfficialSkills: [newSkill],
+          pendingOfficialMetadata: {'author': 'New'},
           pendingOfficialVersion: '2.0.0',
         ),
       ];
@@ -737,6 +1015,16 @@ void main() {
       expect(updated.remoteVersion, '2.0.0');
       expect(updated.remoteSha256, 'digest-2');
       expect(updated.pendingOfficialPrompt, isNull);
+      expect(updated.skills.single.id, newSkill.id);
+      expect(updated.skillIds, [newSkill.id]);
+      expect(updated.remoteMetadata, {'author': 'New'});
+      expect(updated.previousRemoteSkills!.single.id, oldSkill.id);
+      expect(updated.previousRemoteSkillIds, isEmpty);
+      expect(updated.previousRemoteMetadata, {'author': 'Old'});
+      expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+      expect(notifier.state.single.skills.single.id, oldSkill.id);
+      expect(notifier.state.single.skillIds, isEmpty);
+      expect(notifier.state.single.remoteMetadata, {'author': 'Old'});
     });
 
     test('bundled update can apply without a published digest', () async {
@@ -805,6 +1093,31 @@ void main() {
         remoteSha256: 'sha-old',
         remoteExtensions: {'owner': 'old'},
       );
+      const oldSkill = LocalSkill(
+        id: 'assistant:source:old',
+        name: 'Old',
+        description: '',
+        body: 'Old body',
+      );
+      const disabledSkill = LocalSkill(
+        id: 'assistant:source:disabled',
+        name: 'Disabled',
+        description: '',
+        body: 'Disabled body',
+      );
+      const newSkill = LocalSkill(
+        id: 'assistant:source:new',
+        name: 'New',
+        description: '',
+        body: 'New body',
+      );
+      notifier.state = [
+        local.copyWith(
+          skills: [oldSkill, disabledSkill],
+          skillIds: [oldSkill.id],
+          remoteMetadata: {'author': 'Old publisher'},
+        ),
+      ];
       expect(
         await notifier.refreshRemoteAssistantSource(
           localId: local.id,
@@ -813,6 +1126,8 @@ void main() {
             description: 'New description',
             emoji: '🧭',
             prompt: 'New prompt',
+            skills: [oldSkill, disabledSkill, newSkill],
+            remoteMetadata: {'author': 'New publisher'},
           ),
           remoteVersion: '2.0.0',
           remoteFileUrl: 'https://example.com/new.md',
@@ -822,6 +1137,10 @@ void main() {
         ),
         isTrue,
       );
+      final refreshed = notifier.state.single;
+      expect(refreshed.remoteMetadata, {'author': 'New publisher'});
+      expect(refreshed.skillIds, [oldSkill.id, newSkill.id]);
+      expect(refreshed.skillIds, isNot(contains(disabledSkill.id)));
       notifier.updateAssistantDefaults(
         id: local.id,
         defaultModelName: 'new local model',
@@ -838,6 +1157,10 @@ void main() {
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
+      expect(restored.skills.map((skill) => skill.id).toList(),
+          [oldSkill.id, disabledSkill.id]);
+      expect(restored.skillIds, [oldSkill.id]);
+      expect(restored.remoteMetadata, {'author': 'Old publisher'});
       expect(restored.defaultModelName, 'new local model');
       expect(Assistant.fromMap(restored.toMap()).remoteExtensions, {
         'owner': 'old',

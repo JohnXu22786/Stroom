@@ -58,16 +58,6 @@ void _sanitizeFallbackRawPayloads(Map<String, dynamic> conversation) {
   }).toList();
 }
 
-void _resetTemporaryExpiryOnMap(
-  Map<String, dynamic> conversationMap,
-  DateTime startedAt,
-) {
-  final conversation = Conversation.fromMap(conversationMap)
-    ..isTemporary = true;
-  conversation.resetTemporaryExpiry(startedAt);
-  conversationMap.addAll(conversation.toMap());
-}
-
 @visibleForTesting
 bool? applyTemporaryCountdownFallback(
   Map<String, dynamic> conversationMap, {
@@ -87,7 +77,7 @@ bool? applyTemporaryCountdownFallback(
   if (wasTemporary == true) {
     if (conversationMap['isTemporary'] == true) return true;
     if (!persistedStateIsAuthoritative) {
-      _resetTemporaryExpiryOnMap(conversationMap, startedAt);
+      conversationMap['isTemporary'] = true;
       return true;
     }
 
@@ -138,55 +128,6 @@ void _copyTemporaryCountdownState(
 }
 
 extension _ChatPagePersistenceExt on _ChatPageState {
-  /// Saves the currently enabled tool names to the active conversation.
-  /// This ensures per-conversation tool preferences persist across sessions.
-  void _saveEnabledToolsToConversation() {
-    final convId = ref.read(activeConversationIdProvider);
-    if (convId == null) return;
-    final enabledTools = ref.read(enabledToolNamesProvider);
-    final convs = ref.read(conversationsProvider);
-    final conv = convs.where((c) => c.id == convId).firstOrNull;
-    if (conv == null) return;
-    // Keep preferences for tools temporarily hidden by an MCP ancestor. They
-    // reappear with the same selection when that ancestor is enabled again.
-    final entriesState = ref.read(providerEntriesProvider);
-    final mcpEntry =
-        entriesState.entries.where((entry) => entry.type == 'mcp').firstOrNull;
-    final configuredMcpNames = mcpPlaceholderToolNamesByConfigId(
-      mcpEntry?.configs ?? const <ProviderConfigItem>[],
-    ).values.toSet();
-    final currentTools = _adapter.getAllToolDefinitions();
-    final hiddenSavedNames = conv.enabledMcpToolNames.where((name) =>
-        !enabledTools.contains(name) &&
-        !currentTools.any((tool) => tool.name == name) &&
-        (configuredMcpNames.contains(name) ||
-            kMcpSearchToolNames.contains(name)));
-    final savedEnabledTools = {...enabledTools, ...hiddenSavedNames};
-    // 从未配置过偏好的对话：运行时集与当前自动启用基线一致（用户没有
-    // 手动偏离过）时不写入——保持"未配置"状态，MCP 总开关重新开启后
-    // 下次解析会自动重新启用 MCP 工具；用户手动开关过（集合偏离基线，
-    // 含全部关闭）才冻结为显式偏好。否则第一次发送就会把"当时可选择"
-    // 的集合永久固化，被总开关隐藏过的 MCP 工具再也不会回来。
-    if (!conv.hasExplicitEnabledMcpTools &&
-        setEquals(
-          enabledTools,
-          _adapter.getAllToolDefinitions().map((t) => t.name).toSet(),
-        )) {
-      return;
-    }
-    // Only persist if the set actually changed to avoid unnecessary writes
-    if (conv.enabledMcpToolNames.length != savedEnabledTools.length ||
-        !conv.enabledMcpToolNames.containsAll(savedEnabledTools)) {
-      // We need to update the conversation's enabledMcpToolNames.
-      // Since Conversation is mutable, we update it in-place and let
-      // the existing _persist mechanism handle the save.
-      // Access the notifier to trigger persistence.
-      ref
-          .read(conversationsProvider.notifier)
-          .updateEnabledTools(convId, savedEnabledTools);
-    }
-  }
-
   /// 保存当前 `_history` 到对话；临时计时器状态由生成生命周期单独管理。
   Future<bool> _saveMessages({
     String? capturedConvId,
@@ -198,11 +139,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     try {
       final convId = capturedConvId ?? ref.read(activeConversationIdProvider);
       if (convId == null) return false;
-      final persisted =
-          await ref.read(conversationsProvider.notifier).updateMessages(
-        convId,
-        [...historySnapshot],
-      );
+      final persisted = await ref
+          .read(conversationsProvider.notifier)
+          .updateMessages(convId, [...historySnapshot]);
       return persisted;
     } catch (e, s) {
       // Fallback: save directly to SharedPreferences if the notifier is
@@ -256,7 +195,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
                 'title': '',
                 'createdAt': savedAt.toIso8601String(),
                 'updatedAt': savedAt.toIso8601String(),
-                'messages': historySnapshot.map((m) => m.toMap()).toList(),
+                'messages': historySnapshot
+                    .map((m) => m.toMap(includeSkillContentSnapshots: true))
+                    .toList(),
                 'isPinned': false,
                 'sortOrder': 0,
                 'draftText': '',
@@ -321,7 +262,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             'title': '',
             'createdAt': savedAt.toIso8601String(),
             'updatedAt': savedAt.toIso8601String(),
-            'messages': historySnapshot.map((m) => m.toMap()).toList(),
+            'messages': historySnapshot
+                .map((m) => m.toMap(includeSkillContentSnapshots: true))
+                .toList(),
             'isPinned': false,
             'sortOrder': 0,
             'draftText': '',
@@ -360,10 +303,16 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     String text,
     List<Attachment> attachments, {
     List<ChatMessage>? historyForRequestPrefix,
+    List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillContentSnapshots = const {},
+    Map<String, String> preservedManualSkillNames = const {},
+    List<String> referencedToolNames = const [],
+    List<InlineMessageReference> inlineReferences = const [],
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
-    if (_isModifyingHistory && !allowDuringHistoryModification) return null;
+    if (_viewingArchive ||
+        (_isModifyingHistory && !allowDuringHistoryModification)) return null;
     // Guard: only block sending if THIS conversation is streaming,
     // not if another conversation happens to be streaming elsewhere.
     String? convId = ref.read(activeConversationIdProvider);
@@ -379,6 +328,106 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     // during the async gap between the guard above and the synchronous
     // _streams insertion inside manager.startStreaming.
     if (convId != null && _pendingSendConvIds.contains(convId)) return null;
+    if (_savingUserMessage != null) return null;
+    var manualSkillPrompt = '';
+    final manualSkillNames = <String, String>{};
+    final skillContentSnapshots = Map<String, String>.from(
+      manualSkillContentSnapshots,
+    );
+    if (manualSkillIds.isNotEmpty) {
+      final assistants = ref.read(assistantProvider);
+      final conversation = convId == null
+          ? null
+          : ref
+              .read(conversationsProvider)
+              .where((item) => item.id == convId)
+              .firstOrNull;
+      final assistant = resolveAssistantForSend(
+        conversationAssistantId: conversation?.assistantId,
+        sessionAssistant: ref.read(selectedAssistantProvider),
+        assistants: assistants,
+      );
+      final allowedIds = assistant == null
+          ? const <String>{}
+          : await CapabilityPermissionStore.instance.allowedSkillIdsFor(
+              assistant,
+            );
+      if (!manualSkillIds.every(allowedIds.contains)) {
+        if (mounted) {
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsUnavailable,
+            kind: IslandFeedbackKind.warning,
+          );
+        }
+        return null;
+      }
+      try {
+        for (final id in manualSkillIds.toSet()) {
+          final preserved = skillContentSnapshots[id];
+          if (preserved != null && preserved.isNotEmpty) {
+            manualSkillNames[id] = preservedManualSkillNames[id] ?? id;
+            continue;
+          }
+          final skill = await SkillToolService.skillById(
+            id,
+            assistantSkills: assistant?.skills ?? const [],
+          );
+          if (skill == null) {
+            if (mounted) {
+              StroomFeedback.showText(
+                context,
+                AppLocalizations.of(context)!.chatSkillsUnavailable,
+                kind: IslandFeedbackKind.warning,
+              );
+            }
+            return null;
+          }
+          manualSkillNames[id] = skill.name;
+          skillContentSnapshots[id] = formatSkillContent(
+            skill.id,
+            skill.name,
+            SkillToolService.bodyFor(skill),
+          );
+        }
+        manualSkillPrompt = manualSkillIds
+            .toSet()
+            .map((id) => skillContentSnapshots[id] ?? '')
+            .where((snapshot) => snapshot.isNotEmpty)
+            .join('\n\n');
+        if (manualSkillPrompt.length > SkillToolService.maxManualPromptChars) {
+          throw ArgumentError('Selected skills exceed the request size limit.');
+        }
+      } on ArgumentError catch (error) {
+        await AppLogService.warning('ChatPage', '本次技能内容超过请求限制：$error');
+        if (mounted) {
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsTooLong,
+            kind: IslandFeedbackKind.warning,
+          );
+        }
+        return null;
+      } catch (error) {
+        await AppLogService.warning('ChatPage', '本次技能读取失败，保留输入与技能选择：$error');
+        if (mounted) {
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.chatSkillsFailed,
+            kind: IslandFeedbackKind.error,
+          );
+        }
+        return null;
+      }
+    }
+
+    final admission = _savingUserMessage = Completer<void>();
+    void releaseNavigation() {
+      if (!identical(admission, _savingUserMessage)) return;
+      _savingUserMessage = null;
+      admission.complete();
+    }
+
     try {
       if (convId != null) {
         _pendingSendConvIds.add(convId);
@@ -404,7 +453,11 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       );
       if (convId == null) {
         await AppLogService.info('ChatPage', '无活跃对话，创建新对话');
-        ref.read(conversationsProvider.notifier).createConversation();
+        ref.read(conversationsProvider.notifier).createConversation(
+              assistantId: (ref.read(selectedAssistantProvider) ??
+                      ref.read(assistantProvider).firstOrNull)
+                  ?.id,
+            );
         convId = ref.read(activeConversationIdProvider);
         if (convId != null) {
           _parameterEdits.bindDraft(convId);
@@ -452,10 +505,6 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         return null;
       }
 
-      // Save the current enabled tools to the conversation before sending.
-      // This ensures the tool preferences are persisted even if the user
-      // switches conversations or navigates away during streaming.
-      _saveEnabledToolsToConversation();
       final activeTemporaryConversation = ref
           .read(conversationsProvider)
           .where(
@@ -476,6 +525,15 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           content: text,
           id: userMsgId,
           attachments: attachments,
+          referencedSkillIds: manualSkillIds,
+          referencedSkillNames: manualSkillNames,
+          referencedToolNames: referencedToolNames,
+          inlineReferences: inlineReferences,
+          manualSkillContentSnapshots: {
+            for (final id in manualSkillIds)
+              if (skillContentSnapshots[id] case final String snapshot)
+                id: snapshot,
+          },
         ),
       );
       await _controller?.insertMessage(
@@ -494,10 +552,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       final historyForStream = List<ChatMessage>.from(_history);
       final requestHistory = historyForRequestPrefix == null
           ? null
-          : <ChatMessage>[
-              ...historyForRequestPrefix,
-              historyForStream.last,
-            ];
+          : <ChatMessage>[...historyForRequestPrefix, historyForStream.last];
       final saveFuture = _saveMessages(
         capturedConvId: convId,
         capturedTemporaryState: capturedTemporaryState,
@@ -508,10 +563,15 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       try {
         result = await _startStreaming(
           text,
+          onRegistered: releaseNavigation,
           capturedConvId: convId,
           historyOverride: historyForStream,
           requestHistoryOverride: requestHistory,
           historyOnSuccess: requestHistory,
+          manualSkillIds: manualSkillIds,
+          manualSkillContentSnapshots: skillContentSnapshots,
+          manualSkillNames: manualSkillNames,
+          manualSkillPrompt: manualSkillPrompt,
         );
         await saveFuture;
         successful = result != null &&
@@ -542,6 +602,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       } catch (_) {}
       return result;
     } finally {
+      releaseNavigation();
       if (countdownPaused && !countdownResolved) {
         countdownResolved = true;
         await temporaryCountdownNotifier?.finishTemporaryCountdown(
@@ -549,7 +610,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           successful: false,
         );
       }
-      if (convId != null) _pendingSendConvIds.remove(convId);
+      _releasePendingSend(convId);
     }
   }
 }

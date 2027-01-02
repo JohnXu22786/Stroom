@@ -9,23 +9,23 @@ import '../models/assistant.dart' show AssistantSettings, CustomParameter;
 import '../models/ai_stream_event.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
-import '../models/mcp.dart' show McpServerConfig;
 import '../models/tool_call.dart';
 import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../providers/chat_api_provider.dart';
+import '../providers/llm_routed_chat_provider.dart';
 import '../providers/provider_config.dart';
 import 'chat_protocol.dart';
 import 'provider_file_reference_cache.dart';
 import 'context_manager.dart'
-    show
-        kInterruptedToolResultPlaceholder,
-        kToolOutputMaxChars,
-        kToolOutputTruncatedSuffix;
+    show kInterruptedToolResultPlaceholder, kToolOutputMaxChars;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'llm_parameter_resolution.dart';
 import 'mcp_client.dart';
 import 'app_log_service.dart';
+import 'skill_tool_service.dart';
+import 'capability_permissions.dart';
+import 'skill_library.dart';
 
 part 'chat_service_tools.dart';
 part 'chat_service_streaming.dart';
@@ -108,6 +108,16 @@ void _ensureRequestSize(
 class ChatService {
   // ── Instance fields (used when constructed with a provider) ─────
   final BaseChatProvider? _provider;
+
+  /// Applies a one request account choice to the routed provider instance.
+  /// Direct provider services ignore this selector.
+  void selectRoutedAccountForNextRequest(String? accountId) {
+    final provider = _provider;
+    if (provider is LlmRoutedChatProvider) {
+      provider.selectedAccountId = accountId;
+    }
+  }
+
   final ModelConfig? _modelConfig;
   final Locale? Function()? _localeOverride;
   final String? conversationId;
@@ -203,6 +213,9 @@ class ChatService {
   /// (in ChatPage) receives a done event and can clean up the streaming
   /// placeholder message — otherwise the spinner animation never disappears.
   StreamController<ChatEvent>? _chatEventController;
+  final List<Attachment> _lastMediaAttachments = [];
+  List<Attachment> get lastMediaAttachments =>
+      List<Attachment>.unmodifiable(_lastMediaAttachments);
 
   /// 当前工具轮次的等待 completer（sendStreamWithTools 内部）。
   ///
@@ -220,7 +233,6 @@ class ChatService {
 
   /// Tracks how much of [_reasoningBuffer] was accumulated in previous rounds,
   /// so we can extract only the current round's reasoning for the assistant message.
-  int _lastReasoningLength = 0;
 
   /// Anthropic extended thinking 签名（当前轮）。
   /// 由 provider 在流结束时产出，用于下一轮链重建时续接 thinking 块。
@@ -387,7 +399,7 @@ class ChatService {
       if (token.isCancelled) return '';
 
       final chunks = <String>[];
-      await for (final event in _provider!.chatStream(
+      await for (final event in _provider.chatStream(
         req.messages,
         model: _modelConfig!.modelId,
         maxTokens: maxTokens,
@@ -469,6 +481,45 @@ class ChatService {
   /// request body alongside model-level custom params.
   void setAssistantCustomParams(List<CustomParameter>? params) {
     _assistantCustomParams = params;
+  }
+
+  /// IDs allowed for this assistant during the current request.
+  Set<String> _authorizedSkillIds = const {};
+  Set<String> _manualSkillIds = const {};
+  bool _loadSkillToolEnabled = false;
+  final Set<String> _loadedSkillIds = {};
+  final Set<String> _skillContentsForRedaction = {};
+  SkillToolRequestBudget? _skillRequestBudget;
+  String? _activeAssistantId;
+
+  void setSkillAccess({
+    required Iterable<String> allowedIds,
+    String? assistantId,
+    Iterable<String> manualIds = const [],
+    bool loadToolEnabled = false,
+    int initialChars = 0,
+  }) {
+    _authorizedSkillIds = Set<String>.unmodifiable(allowedIds);
+    _activeAssistantId = assistantId;
+    _manualSkillIds = Set<String>.unmodifiable(manualIds);
+    _loadSkillToolEnabled = loadToolEnabled;
+    _skillRequestBudget = SkillToolRequestBudget(
+      allowedIds: _authorizedSkillIds,
+      manualIds: _manualSkillIds,
+      initialChars: initialChars,
+      maxChars: SkillToolService.maxManualPromptChars,
+      isSkillAllowed: assistantId == null
+          ? null
+          : (id) => CapabilityPermissionStore.instance
+              .allowsSkillForAssistantId(assistantId, id),
+      listSkills: assistantId == null
+          ? null
+          : () async => [
+                ...await SkillLibrary.instance.list(),
+                ...await CapabilityPermissionStore.instance
+                    .skillsForAssistantId(assistantId),
+              ],
+    );
   }
 
   /// Optional assistant system prompt to prepend to API messages.

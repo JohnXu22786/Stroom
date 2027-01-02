@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
+import 'package:stroom/models/local_skill.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/topic_selection_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -163,9 +164,25 @@ void main() {
           official: true,
           officialCatalogId: 'official-reviewed',
           remoteSecurityReview: true,
+          skills: [
+            const LocalSkill(
+              id: 'assistant-review',
+              name: 'Research',
+              description: 'Current research',
+              body: 'Use current sources.',
+            ),
+          ],
           pendingOfficialPrompt: 'Updated prompt',
           pendingOfficialVersion: '2.0.0',
           pendingOfficialSha256: 'catalog-metadata-only',
+          pendingOfficialSkills: [
+            const LocalSkill(
+              id: 'assistant-review',
+              name: 'Research',
+              description: 'Updated research',
+              body: 'Use primary sources.',
+            ),
+          ],
         ),
       ],
       selectedAssistantId: 'reviewed-official',
@@ -176,6 +193,57 @@ void main() {
     expect(find.textContaining('requires a safety review'), findsOneWidget);
     expect(find.textContaining('Current prompt'), findsOneWidget);
     expect(find.textContaining('Updated prompt'), findsOneWidget);
+    expect(find.textContaining('Assistant skills changed'), findsOneWidget);
+    expect(find.textContaining('Use primary sources.'), findsOneWidget);
+  });
+
+  testWidgets('unsubscribed official assistant hides pending update on entry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp(
+      locale: const Locale('en', 'US'),
+      assistants: [
+        Assistant(
+          id: 'unsubscribed-official',
+          name: 'Official assistant',
+          prompt: 'Current prompt',
+          official: true,
+          remoteUpdatePolicy: 'off',
+          pendingOfficialPrompt: 'Updated prompt',
+          pendingOfficialVersion: '2.0.0',
+        ),
+      ],
+      selectedAssistantId: 'unsubscribed-official',
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Official assistant update'), findsNothing);
+  });
+
+  testWidgets('a pending update cannot overwrite an edit made during review',
+      (tester) async {
+    await tester.pumpWidget(createTestApp(
+      locale: const Locale('en', 'US'),
+      assistants: [
+        Assistant(
+            id: 'edited',
+            name: 'Assistant',
+            prompt: 'Original',
+            official: true,
+            pendingOfficialPrompt: 'Replacement',
+            pendingOfficialVersion: '2.0.0')
+      ],
+      selectedAssistantId: 'edited',
+    ));
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+        tester.element(find.byType(TopicSelectionPage)));
+    scope
+        .read(assistantProvider.notifier)
+        .updateAssistant(id: 'edited', prompt: 'New local edit');
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+    expect(scope.read(assistantProvider).single.prompt, 'New local edit');
   });
 
   group('Topic selection localization', () {
@@ -1212,20 +1280,32 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Should open combined edit dialog with tab bar
+      // The editor is a single form now; parameter settings are expanded on
+      // demand instead of being in a separate tab.
+      expect(find.text('编辑助手'), findsOneWidget);
       expect(find.text('助手名称'), findsOneWidget);
-      expect(find.text('基本设置'), findsOneWidget);
       expect(find.text('参数设置'), findsOneWidget);
-      // Temperature is in 参数设置 tab, not visible initially
+      // Parameter fields remain hidden until their section is expanded.
       expect(find.text('温度 (Temperature)'), findsNothing);
 
-      // Switch to 参数设置 tab to verify parameters are there
+      // Expanding 参数设置 exposes the parameter editor.
+      await tester.ensureVisible(find.text('参数设置'));
       await tester.tap(find.text('参数设置'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('温度 (Temperature)'), findsOneWidget);
 
       expect(find.text('保存'), findsOneWidget);
+
+      // The name remains editable in the same dialog while parameter
+      // settings are open.
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, '助手J 更新');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(nameField).controller!.text,
+        '助手J 更新',
+      );
     });
   });
 

@@ -5,17 +5,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
-import 'package:stroom/pages/chat/composer/composer_shared.dart';
 import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 
 /// Behavior tests for the panel ↔ reasoningParamValuesProvider sync:
 /// - Enabling a custom param switch (or the effort toggle) writes the
-///   default option (options.first) into the map, so the chip shows the
+///   default option (options.first) into the map, so the panel shows the
 ///   value and the request actually sends the param.
-/// - Disabling the switch / toggle removes the value, so the chip goes
-///   grey and the param stops being sent.
+/// - Disabling the switch / toggle removes the value, so the switch becomes
+///   inactive and the param stops being sent.
 Widget createComposerTestApp({
   required List<ReasoningParam> reasoningParams,
 }) {
@@ -63,6 +62,8 @@ Future<void> pumpComposer(WidgetTester tester, Widget app) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   tester.takeException();
+  await tester.tap(find.byType(TextField).first);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -85,6 +86,29 @@ void main() {
       ProviderScope.containerOf(
           tester.element(find.byType(ChatComposerWidget)));
 
+  testWidgets('optionless parameter guidance wraps below the name at 3x',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpComposer(
+        tester,
+        createComposerTestApp(reasoningParams: [
+          effortParam(),
+          ReasoningParam(paramName: 'budget_tokens', options: [])
+        ]));
+    await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(tester.takeException(), isNull);
+    final hint =
+        AppLocalizations.of(tester.element(find.byType(ChatComposerWidget)))!
+            .chatNoOptionValues;
+    expect(
+        tester.getRect(find.text(hint)).top,
+        greaterThanOrEqualTo(
+            tester.getRect(find.text('budget_tokens')).bottom));
+  });
+
   group('Custom params panel switch syncs the value map', () {
     testWidgets('switch ON writes the default option into the map',
         (tester) async {
@@ -94,16 +118,16 @@ void main() {
       );
 
       // Open the custom params panel
-      await tester.tap(find.text('自定义参数'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Custom param switch exists (off initially)
-      final sw = tester.widget<Switch>(find.byType(Switch));
+      final sw = tester.widget<Switch>(find.byType(Switch).last);
       expect(sw.value, isFalse);
 
       // Turn the switch on
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -118,30 +142,29 @@ void main() {
         createComposerTestApp(reasoningParams: [effortParam(), customParam()]),
       );
 
-      await tester.tap(find.text('自定义参数'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // Turn on, then off
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       final container = containerOf(tester);
       expect(container.read(reasoningParamValuesProvider),
           {'budget_tokens': '5000'});
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(container.read(reasoningParamValuesProvider), isEmpty);
     });
 
-    testWidgets(
-        'stale value keeps the chip active without config write-through',
+    testWidgets('persisted value activates the inline reasoning switch',
         (tester) async {
       // 已选值即运行时开关状态：即使参数创建时 enabled=false（从未
-      // 在配置页激活），存在已选值就视为激活，chip 点亮且请求发送
+      // 在配置页激活），存在已选值就视为激活，开关显示为开且请求发送
       // （激活状态可跨重启保留，无需写穿共享配置对象）。
       SharedPreferences.setMockInitialValues({});
       final staleApp = ProviderScope(
@@ -183,40 +206,28 @@ void main() {
       );
       await pumpComposer(tester, staleApp);
 
-      // Chip 已点亮（有已选值，参数视为运行时激活）
-      final litChip = find.byWidgetPredicate(
-        (w) => w is SettingsChip && w.label == '自定义参数',
-      );
-      expect(
-        tester.widget<SettingsChip>(litChip).color,
-        const Color(0xFF6366F1),
-      );
-
-      await tester.tap(find.text('自定义参数'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       // 开关显示为开（有已选值）
-      final sw = tester.widget<Switch>(find.byType(Switch));
+      final sw = tester.widget<Switch>(find.byType(Switch).last);
       expect(sw.value, isTrue);
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
       // 先关后开：关闭移除值，重新开启时写入默认选项值
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      // 值被重新写入，chip 保持点亮
+      // 值被重新写入，开关保持开启
       final container = containerOf(tester);
       expect(container.read(reasoningParamValuesProvider),
           {'budget_tokens': '5000'});
-      final chip = find.byWidgetPredicate(
-        (w) => w is SettingsChip && w.label == '自定义参数',
-      );
-      expect(tester.widget<SettingsChip>(chip).color, const Color(0xFF6366F1));
+      expect(tester.widget<Switch>(find.byType(Switch).last).value, isTrue);
     });
   });
 
@@ -238,7 +249,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('推理'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -273,7 +284,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('推理'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
@@ -286,11 +297,12 @@ void main() {
       expect(container.read(reasoningParamValuesProvider), isEmpty);
 
       // Explicitly selecting an effort seeds the active value.
-      await tester.tap(find.text('low'));
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      slider.onChanged!(1);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(container.read(reasoningParamValuesProvider),
-          {'reasoning_effort': 'low'});
+          {'reasoning_effort': 'medium'});
 
       // Toggle off again
       switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
@@ -351,7 +363,7 @@ void main() {
       );
       await pumpComposer(tester, seededApp);
 
-      await tester.tap(find.text('推理'));
+      await tester.tap(find.byKey(const ValueKey('chat-reasoning-chip')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 

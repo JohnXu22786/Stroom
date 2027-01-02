@@ -11,6 +11,7 @@ import 'locale_provider.dart';
 import '../utils/audio_utils.dart';
 import '../utils/audio_chunker.dart';
 import '../utils/http_timeout.dart';
+import '../services/provider_credential_resolution.dart';
 
 /// 合成异常 — 携带原始请求体和原始响应体
 class SynthesisException implements Exception {
@@ -320,6 +321,10 @@ BaseTTSProvider createProviderFromConfig(
     apiKey: config.key,
     name: config.providerName,
     locale: locale,
+    credentialRef: config.credentialRef,
+    credentialOrigin: config.typeConfig['credentialOrigin'] as String?,
+    credentialConnector: config.typeConfig['credentialConnector'] as String?,
+    credentialOwnerType: config.typeConfig['credentialOwnerType'] as String?,
   );
 }
 
@@ -332,6 +337,10 @@ class CustomTTSProvider extends BaseTTSProvider {
   final String _baseUrl;
   final String _name;
   final Locale? _locale;
+  final String? _credentialRef;
+  final String? _credentialOrigin;
+  final String? _credentialConnector;
+  final String? _credentialOwnerType;
   final Dio _dio;
 
   CustomTTSProvider({
@@ -339,11 +348,19 @@ class CustomTTSProvider extends BaseTTSProvider {
     String apiKey = '',
     String name = 'custom',
     Locale? locale,
+    String? credentialRef,
+    String? credentialOrigin,
+    String? credentialConnector,
+    String? credentialOwnerType,
     @visibleForTesting Dio? dio,
   })  : _baseUrl = baseUrl,
         _apiKey = apiKey,
         _name = name,
         _locale = locale,
+        _credentialRef = credentialRef,
+        _credentialOrigin = credentialOrigin,
+        _credentialConnector = credentialConnector,
+        _credentialOwnerType = credentialOwnerType,
         _dio = dio ??
             Dio(
               BaseOptions(
@@ -371,6 +388,24 @@ class CustomTTSProvider extends BaseTTSProvider {
 
   @override
   List<String> get supportedModels => [];
+
+  Future<String> _resolvedApiKey() async {
+    final reference = _credentialRef;
+    if (reference == null) return _apiKey;
+    final connector = _credentialConnector;
+    final ownerType = _credentialOwnerType;
+    final approvedOrigin = _credentialOrigin;
+    if (connector == null || ownerType == null || approvedOrigin == null) {
+      throw StateError('Credential is not approved for this destination.');
+    }
+    return resolveProviderCredential(
+      reference: reference,
+      host: _baseUrl,
+      approvedOrigin: approvedOrigin,
+      connectorType: connector,
+      ownerType: ownerType,
+    );
+  }
 
   /// 内部参数名列表（这些不会发送到 API）
   static const _internalParamKeys = {
@@ -458,7 +493,8 @@ class CustomTTSProvider extends BaseTTSProvider {
     Map<String, dynamic>? params,
     CancelToken? cancelToken,
   }) async {
-    if (_apiKey.isEmpty) throw Exception('API 密钥未配置');
+    final apiKey = await _resolvedApiKey();
+    if (apiKey.isEmpty) throw Exception('API 密钥未配置');
     final validated = validateParams(params ?? {});
     final body = _buildBody(text, validated);
     final requestBodyStr = jsonEncode(body);
@@ -467,7 +503,11 @@ class CustomTTSProvider extends BaseTTSProvider {
     try {
       final response = await _dio.post(
         _baseUrl,
-        options: Options(responseType: ResponseType.bytes),
+        options: Options(
+          headers: {'Authorization': 'Bearer $apiKey'},
+          responseType: ResponseType.bytes,
+          followRedirects: false,
+        ),
         cancelToken: cancelToken,
         data: body,
       );
@@ -511,7 +551,8 @@ class CustomTTSProvider extends BaseTTSProvider {
     String text, {
     Map<String, dynamic>? params,
   }) async* {
-    if (_apiKey.isEmpty) throw Exception('API 密钥未配置');
+    final apiKey = await _resolvedApiKey();
+    if (apiKey.isEmpty) throw Exception('API 密钥未配置');
     final validated = validateParams(params ?? {});
     final body = _buildBody(text, validated);
     body['stream'] = true;
@@ -520,7 +561,11 @@ class CustomTTSProvider extends BaseTTSProvider {
     try {
       final response = await _dio.post(
         _baseUrl,
-        options: Options(responseType: ResponseType.stream),
+        options: Options(
+          headers: {'Authorization': 'Bearer $apiKey'},
+          responseType: ResponseType.stream,
+          followRedirects: false,
+        ),
         data: body,
       );
       final stream = _applyVolumeToPcmStream(

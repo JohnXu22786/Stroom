@@ -508,6 +508,7 @@ class _ApplicationState extends ConsumerState<Application>
     _postStartupTasksStarted = true;
 
     await AppLogService.info('Application', '开始执行启动后任务');
+    if (!mounted) return;
     // 启动时清理过期日志
     unawaited(AppLogService.cleanupOldLogs().catchError((_) {}));
 
@@ -515,6 +516,7 @@ class _ApplicationState extends ConsumerState<Application>
     // 1. 检查更新（含清理残留安装包）
     // 2. 静默创建结构化快照
     await Future.wait([_checkForUpdatesOnStartup(), _createStartupSnapshot()]);
+    if (!mounted) return;
     await AppLogService.info('Application', '启动后任务执行完成');
   }
 
@@ -702,6 +704,7 @@ class _ApplicationState extends ConsumerState<Application>
   }
 
   Future<void> _checkForUpdatesOnStartup() async {
+    if (!mounted) return;
     final notifier = ref.read(updateProvider.notifier);
 
     // Preserve completed packages only while their matching ready event is
@@ -725,13 +728,24 @@ class _ApplicationState extends ConsumerState<Application>
     await notifier.cleanupStaleInstallerFiles(
       resumableAttempts: resumableAttempts,
     );
+    if (!mounted) return;
 
-    // Load persisted pre-release preference before checking
-    await notifier.loadAcceptPreRelease();
+    try {
+      // Load persisted pre-release preference before checking
+      await notifier.loadAcceptPreRelease();
+      if (!mounted) return;
 
-    // 直接请求 GitHub API 检查最新版本
-    // silent=false 表示有更新时必须弹窗通知用户
-    await notifier.checkForUpdate(silent: false, manual: false);
+      // 直接请求 GitHub API 检查最新版本
+      // silent=false 表示有更新时必须弹窗通知用户
+      await notifier.checkForUpdate(silent: false, manual: false);
+    } on StateError {
+      // The startup task may still be awaiting preferences or the network when
+      // the Application and its provider scope are torn down. Writing state to
+      // a disposed UpdateNotifier throws StateError; there is nothing left to
+      // update once the widget is unmounted.
+      if (!mounted) return;
+      rethrow;
+    }
 
     // 如果发现有新版本，弹出更新面板
     if (mounted) {

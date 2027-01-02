@@ -68,6 +68,10 @@ class _Manager extends ChatStreamManager {
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillNames = const {},
+    Set<String>? authorizedSkillIds,
+    String skillPrompt = '',
     bool reasoning = false,
     String reasoningEffort = 'medium',
     Map<String, String> reasoningParamValues = const {},
@@ -75,6 +79,7 @@ class _Manager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
     bool userInitiated = false,
   }) async {
     starts++;

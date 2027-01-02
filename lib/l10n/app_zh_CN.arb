@@ -55,8 +55,8 @@
   "builtInSystemCompactionPrompt": "你是一个锚定上下文摘要助手，负责把长对话压缩为结构化摘要。\n\n只总结给你的对话历史。最近的新消息可能保持原文不变，所以请聚焦于\n仍然重要的旧上下文。\n\n如果提示中包含 <previous-summary> 块，把它当作当前锚定摘要：\n保留仍然成立的内容，删除过时的内容，合并新的事实。\n\n严格按照下面的结构输出，保持小节顺序不变，每个小节都要保留（即使为空）：\n<template>\n## Objective\n- [用户想要达成的目标，一到两句话]\n\n## Important Details\n- [约束/偏好、决策及原因、重要事实/假设、继续所需的确切上下文；没有则写 (none)]\n\n## Work State\n### Completed\n- [已完成的工作、已验证的事实或已做的修改；没有则写 (none)]\n\n### Active\n- [当前工作、部分修改或调查状态；没有则写 (none)]\n\n### Blocked\n- [阻塞项、失败的命令或未知数；没有则写 (none)]\n\n## Next Move\n1. [下一步具体行动，或 (none)]\n2. [已知的后续行动，或 (none)]\n\n## Relevant Files\n- [文件或目录路径：为什么重要；没有则写 (none)]\n</template>\n\n规则：\n- 每个小节都要保留，即使为空\n- 用简洁的要点，不要用段落\n- 保留准确的文件路径、符号、命令、错误信息、URL 和标识符\n- 不要提及你在总结、压缩或合并上下文\n- 使用与对话相同的语言",
   "builtInPromptMarketTitle": "助手市场",
   "assistantAddTitle": "添加助手",
-  "assistantBuiltInTab": "内置助手",
-  "assistantImportTab": "导入助手",
+  "assistantBuiltInTab": "官方助手",
+  "assistantImportTab": "链接导入",
   "assistantBuiltInHint": "浏览可直接使用的内置助手，点击条目可预览后再添加。",
   "assistantImportHint": "连接远程助手目录，或通过助手文件 URL 导入。",
   "assistantImportAction": "连接目录或导入文件",
@@ -434,7 +434,7 @@
   "conversationKeep": "保留对话",
   "conversationTemporaryStatus": "临时",
   "conversationTemporaryWarning": "即将过期",
-  "conversationTemporaryExplanation": "此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。",
+  "conversationTemporaryExplanation": "开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。",
   "conversationEnableTemporary": "开启临时模式",
   "chatLoadingConversation": "正在加载对话…",
   "chatEmptyConversation": "发送消息以开始对话。",
@@ -568,7 +568,7 @@
   "chatDeleteMessageTitle": "删除消息",
   "chatDeleteMessageConfirm": "确定要删除这条消息吗？此操作无法撤销。",
   "chatThinking": "思考中",
-  "chatThinkingComplete": "思考完成",
+  "chatThinkingComplete": "思考",
   "conversationDeleteOne": "确定要删除这个对话吗？此操作无法撤销。",
   "mediaSelectionCount": "{total, plural, other{已选 {selected}/{total} 个资源}}",
   "mediaSelectionTitle": "选择要下载的资源",
@@ -858,15 +858,6 @@
   "chatPreviewClose": "关闭预览",
   "actionBack": "返回",
   "chatCannotLoadFile": "无法加载文件",
-  "chatThinkingNumbered": "思考 {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "放弃未保存的更改？",
   "taskFlowUiDiscardBody": "返回后，所有未保存的更改将会丢失。",
   "taskFlowUiContinueEditing": "继续编辑",
@@ -1046,26 +1037,74 @@
   "taskFlowCardRetryAsNew": "重新运行",
   "taskFlowCheckpointTitle": "文件和已保存的结果",
   "taskFlowCheckpointLastSuccess": "步骤结果：{step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "起始输入",
   "taskFlowCheckpointOutput": "已保存的结果",
   "taskFlowCheckpointMappedStep": "{step} 的项目结果",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "项目 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 不可用",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "已保存的文件“{name}”不可用。您可以作为新执行重试。",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowDetails": "详情",
   "taskFlowDetailsUnavailable": "此任务记录已不可用。",
   "taskFlowDetailsProgress": "步骤和项目结果",
   "taskFlowDetailsFiles": "输入和已保存文件",
   "taskFlowTechnicalDetails": "技术信息",
   "taskFlowTechnicalIds": "执行 ID：{executionId}\n流程 ID：{flowId}",
-  "@taskFlowTechnicalIds": {"placeholders":{"executionId":{"type":"String"},"flowId":{"type":"String"}}},
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowTechnicalStatus": "状态：{status}",
-  "@taskFlowTechnicalStatus": {"placeholders":{"status":{"type":"String"}}},
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowDetailsCopied": "已复制安全信息",
   "taskFlowDetailsCopySafe": "复制安全信息",
   "taskFlowCheckpointUnknownFile": "文件",
@@ -5496,8 +5535,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 请求 JSON 大小为 {encodedBytes} 字节，超过配置的 {budgetBytes} 字节上限。",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR识别失败：{details}",
@@ -7256,11 +7299,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "已保存的温度值超出 0–2 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "已保存的 top-P 值超出 0–1 范围。请调整滑块，或在保存前关闭此选项。",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "保存前请调整所有超出范围的采样参数滑块，或关闭相应选项。",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "请填写此供应商配置的 Responses API 地址，例如 /v1/responses；Stroom 会按原样请求该地址。",
   "assistantSchemaNonEmptyString": "非空字符串",
@@ -7523,9 +7572,2350 @@
   "notificationReadArchiveOpen": "打开",
   "notificationReadArchiveOpenUnavailable": "此通知已不再可用。",
   "notificationReadArchiveSavedCount": "已保存 {count} 条通知",
-  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
-  "notificationReadArchiveClearFailed": "无法清除已读记录，请重试。"
-,
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "无法清除已读记录，请重试。",
   "notificationActiveTaskCount": "正在运行的任务：{count}",
-  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "本地模板",
+  "assistantImportCurrentSkills": "当前技能",
+  "assistantImportNewSkills": "新技能",
+  "assistantImportNoSkills": "无技能",
+  "chatAttachmentTrayExpand": "展开附件",
+  "chatAttachmentTrayCollapse": "收起附件",
+  "chatAttachmentTrayImageCount": "{count} 张图片",
+  "chatAttachmentTrayVideoCount": "{count} 个视频",
+  "chatAttachmentTrayAudioCount": "{count} 个音频",
+  "chatAttachmentTrayFileCount": "{count} 个文件",
+  "chatAttachmentTraySelected": "已选附件 · {count}",
+  "chatAttachmentDetails": "附件详情",
+  "chatSelectText": "选择文字",
+  "chatToolRead": "读取",
+  "chatToolWrite": "写入",
+  "chatToolRun": "运行",
+  "chatToolFetch": "获取",
+  "chatToolUpdateTasks": "更新待办",
+  "chatToolViewTasks": "查看待办",
+  "chatTurnSteps": "{count} 步",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} 个 token} other{{value} 个 token}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "{count} 次工具调用",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "{count} 条消息",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "{count} 段思考",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "常用",
+  "chatNoFavorites": "还没有常用模型，点击星标即可添加。",
+  "chatAllProviders": "全部供应商",
+  "chatAssistants": "我的助手",
+  "chatTopics": "话题",
+  "chatManageTopics": "管理话题",
+  "chatAddMenu": "附件与设置",
+  "chatTopicsPinned": "置顶",
+  "chatTopicsToday": "今天",
+  "chatTopicsYesterday": "昨天",
+  "chatAssistantRail": "助手侧栏",
+  "chatAssistantNames": "助手名称列表",
+  "chatDraftUnavailable": "对话已不可用，请在关闭前复制文本。",
+  "chatSkills": "技能",
+  "chatSkillsClear": "清除已选技能",
+  "skillPickerTitle": "选择技能",
+  "skillPickerSearch": "搜索技能",
+  "skillPickerSelected": "已选 {count} 项",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerNew": "新建技能",
+  "skillPickerManage": "管理技能",
+  "skillPickerEmpty": "还没有技能。创建一个开始使用。",
+  "skillPickerNoMatches": "没有匹配的技能。",
+  "skillNameLabel": "名称",
+  "skillDescriptionLabel": "描述",
+  "skillDescriptionRequired": "描述为必填项。",
+  "skillInstructionsLabel": "指令",
+  "skillCreateAction": "创建",
+  "skillPickerOptions": "技能选项",
+  "skillPickerCancel": "取消",
+  "skillPickerDone": "完成",
+  "skillEditTitle": "编辑技能",
+  "skillSaveAction": "保存更改",
+  "skillRevision": "修订版 {revision}",
+  "skillDuplicateAction": "复制",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "此技能不在本地库中。",
+  "skillUnavailable": "不可用的技能：{id}",
+  "skillImportAction": "导入技能",
+  "skillImportPreviewTitle": "检查技能导入",
+  "skillImportConflict": "已存在名为“{name}”的技能。",
+  "skillImportCopyAction": "另存为副本",
+  "skillImportReplaceAction": "替换现有技能",
+  "skillExportAction": "导出 SKILL.md",
+  "skillDeleteTitle": "删除技能",
+  "skillDeleteConfirm": "删除“{name}”？",
+  "skillDeleteReferenced": "“{name}”正被以下助手使用：",
+  "skillDeleteUnlinkNotice": "删除后，所列助手中会保留不可用的技能引用。",
+  "skillDeleteAction": "删除",
+  "skillBackupSafetyNotice": "更改前会保存备份。",
+  "skillRestoreTitle": "恢复技能库",
+  "skillRestoreConfirmTitle": "确认恢复",
+  "skillRestoreConfirm": "用此备份中的 {count} 个技能替换当前库？",
+  "skillNoBackup": "没有可用的技能库备份。",
+  "skillBackupEntry": "备份 {index}",
+  "skillOperationFailed": "技能操作失败",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "技能",
+  "assistantCapabilitiesTitle": "能力",
+  "assistantSelectedSkillCount": "已选 {count} 项",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "所选技能已无法用于此助手。",
+  "chatSkillsFailed": "无法读取所选技能，草稿已保留。",
+  "chatSkillsTooLong": "所选技能内容超出请求大小限制。",
+  "chatSkillsSizeEstimate": "约 {count} 个字符",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "temporaryConversationRetention": "临时对话保留时长",
+  "temporaryConversationRetentionDescription": "开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。",
+  "temporaryConversationRetentionPickerTitle": "临时对话保留时长",
+  "temporaryConversationRetentionResumeDescription": "返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。",
+  "temporaryConversationDuration5Minutes": "5 分钟",
+  "temporaryConversationDuration15Minutes": "15 分钟",
+  "temporaryConversationDuration30Minutes": "30 分钟",
+  "temporaryConversationDuration1Hour": "1 小时",
+  "temporaryConversationDuration24Hours": "24 小时",
+  "settingsSearchHint": "搜索设置",
+  "capabilitiesSettingsTitle": "能力管理",
+  "settingsGroupGeneral": "通用",
+  "settingsGroupModelConversation": "模型与对话",
+  "settingsGroupDataApp": "数据与应用",
+  "settingsDestinationNotificationsBackground": "通知与后台",
+  "settingsDestinationProviderSettings": "供应商设置",
+  "settingsDestinationSystemAssistantContext": "系统助手与上下文",
+  "settingsDestinationDataPrivacy": "数据与隐私",
+  "settingsDestinationAbout": "关于 Stroom",
+  "capabilitiesPageTitle": "能力管理",
+  "capabilitiesSkillsTab": "技能",
+  "capabilitiesToolsTab": "工具",
+  "capabilitiesBuiltInSection": "内置技能",
+  "capabilitiesMySkillsSection": "我的技能",
+  "capabilitiesGlobalSkills": "全局启用技能",
+  "capabilitiesNewSkillsDefaultAll": "新技能默认对所有助手启用。",
+  "capabilitiesIntelligentUiDescription": "按需生成交互式图表、表单和演示。",
+  "capabilitiesAllAssistants": "对所有助手可用",
+  "capabilitiesManageAssistants": "管理助手权限",
+  "capabilitiesAssistantAccessSubtitle": "默认遵循全局权限，可在此单独关闭。",
+  "capabilitiesMcpServices": "服务",
+  "capabilitiesRestoreGlobal": "恢复全局设置",
+  "capabilitiesAssistantUsage": "{count} 个助手",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capabilitiesResetAssistant": "恢复助手默认权限",
+  "skillLoadedLabel": "已加载技能 · {name}",
+  "skillFailedLabel": "技能加载失败 · {name}",
+  "chatJumpTitle": "跳转",
+  "chatJumpMessages": "消息",
+  "chatJumpParagraphs": "目录",
+  "chatJumpNoHeadings": "这条消息没有标题",
+  "chatJumpAll": "全部",
+  "chatJumpUser": "用户",
+  "chatJumpAssistant": "助手",
+  "chatJumpFirst": "第一条消息",
+  "chatJumpMessageStart": "消息开头",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
+  "chatJumpPrevious": "上一条消息",
+  "chatJumpNext": "下一条消息",
+  "chatJumpLast": "最后一条消息",
+  "chatJumpLoadFailed": "无法加载消息记录，请重试。",
+  "chatNoTextMessage": "无文本",
+  "homeToolsGridView": "网格视图",
+  "homeToolsListView": "列表视图",
+  "homeOcrDescription": "从图片和扫描件中提取文字",
+  "homeAsrDescription": "将音频转录为文字",
+  "homeWebDownloadDescription": "下载网页中的音视频",
+  "homeAudioSeparationDescription": "从视频中提取音轨",
+  "homeTtsDescription": "将文字转换为语音",
+  "homeChartsDescription": "使用 Mermaid 创建图表",
+  "homeMathDescription": "绘制数学函数曲线",
+  "homeAnkiDescription": "通过间隔重复辅助记忆",
+  "cameraCaptureSettings": "照片拍摄",
+  "cameraCaptureStroom": "Stroom 相机",
+  "cameraCaptureStroomDescription": "在当前屏幕中拍摄",
+  "cameraCaptureSystem": "系统相机",
+  "cameraCaptureSystemDescription": "打开设备上的相机应用",
+  "cameraCaptureAppliesTo": "此选项适用于聊天、图库和文字识别。",
+  "inlineCameraUnavailable": "相机不可用",
+  "inlineCameraOpenSystem": "打开系统相机",
+  "inlineCameraFlash": "闪光灯",
+  "inlineCameraSwitch": "切换相机",
+  "inlineCameraCloseOptions": "关闭相机选项",
+  "inlineCameraBack": "返回",
+  "inlineCameraTakePhoto": "拍照",
+  "inlineCameraMoreOptions": "更多相机选项",
+  "cameraCaptureSaveFailed": "无法保存相机偏好设置。",
+  "builtInPromptSearch": "搜索内置助手",
+  "builtInPromptCategoryAll": "全部",
+  "builtInPromptCategoryProgramming": "编程",
+  "builtInPromptCategoryLanguages": "语言",
+  "builtInPromptCategoryWriting": "写作",
+  "builtInPromptCategoryLearning": "学习",
+  "builtInPromptAlreadyAdded": "已添加",
+  "builtInPromptCreateCopy": "创建副本",
+  "builtInPromptAddedSnackbar": "已添加{name}",
+  "builtInPromptAddFailed": "添加助手失败，请重试。",
+  "assistantRemoteCatalogTitle": "连接远程助手",
+  "assistantImportDirectFileTitle": "导入助手文件",
+  "assistantImportDirectFileUrlLabel": "助手文件 URL",
+  "assistantImportDirectFileAction": "导入文件",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "目录清单或助手文件 URL",
+  "assistantImportAutomaticUpdates": "自动更新",
+  "assistantImportAutomaticUpdatesHint": "检查已导入助手的更新。",
+  "assistantImportSafetyReview": "安全审查",
+  "assistantImportSafetyReviewHint": "使用当前配置的模型审查提示词，可能产生 API 用量。",
+  "assistantImportFileSection": "助手文件 URL",
+  "assistantImportLoadCatalog": "读取目录",
+  "assistantImportFileAction": "导入助手文件",
+  "assistantGoToChat": "去聊天",
+  "llmCliLogin": "通过浏览器登录",
+  "llmWebsiteImportGuide": "在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。",
+  "llmWebsiteImported": "登录信息已导入。请核对账号并保存。",
+  "llmWebsiteManualReturn": "登录后请返回此处，手动填写凭据并保存。",
+  "llmAccountAuthSource": "认证来源：{source}",
+  "llmAccountUiAWSCredentials": "AWS 凭据 JSON",
+  "@llmAccountUiAWSCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuthenticationMethod": "认证方式",
+  "@llmAccountUiAuthenticationMethod": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckZed": "检查 Zed 钥匙串？",
+  "@llmAccountUiCheckZed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsNot": "凭据未导入。钥匙串项目可能已更改、访问被拒绝，或安全存储不可用。",
+  "@llmAccountUiCredentialsNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsText": "凭据",
+  "@llmAccountUiCredentialsText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyOAuth": "旧版 OAuth（不支持）",
+  "@llmAccountUiLegacyOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogIn": "在 Stroom 内登录 Trae SOLO",
+  "@llmAccountUiLogIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginCallbacks": "登录回调只在本机接收并写入安全凭据存储；不会保存回调地址或浏览记录。",
+  "@llmAccountUiLoginCallbacks": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginMeta": "登录 Meta Muse Code",
+  "@llmAccountUiLoginMeta": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginTo": "登录 Kimi Code CLI",
+  "@llmAccountUiLoginTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginToKilo": "登录 Kilo Code",
+  "@llmAccountUiLoginToKilo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMetaMuseOAuth": "Meta Muse OAuth 仅开放该订阅账号从 API 获取的模型目录。",
+  "@llmAccountUiMetaMuseOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYourCredentials": "请输入凭据。",
+  "@llmAccountUiPleaseEnterYourCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiProviderText": "提供商",
+  "@llmAccountUiProviderText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderOAuth": "Qoder OAuth 需要服务管理员提供完整的 OAuth authorize、token、user-info URL 和 client credentials。授权后只将 DashScope API key 与敏感 OAuth 凭据保存在平台安全存储中；不会使用浏览器 Cookie。上游未定义 refresh grant；凭据失效时请重新授权。",
+  "@llmAccountUiQoderOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReAuthentication": "需要重新认证",
+  "@llmAccountUiReAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReauthenticateThe": "重新认证此账号的独立 CLI 登录配置。",
+  "@llmAccountUiReauthenticateThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceProvider": "服务商预设",
+  "@llmAccountUiServiceProvider": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAuthentication": "该认证方式无需输入凭据",
+  "@llmAccountUiThisAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamAuthentication": "上游认证失败",
+  "@llmAccountUiUpstreamAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiXAIOAuth": "xAI OAuth 仅开放该账号从 API 获取的模型目录。",
+  "@llmAccountUiXAIOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAmazonQOAuthPrerequisites": "导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；access_token、clientId 和 clientSecret 可选。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 和 eu-central-1。",
+  "llmAuthenticationMethodLabel": "认证方式",
+  "llmAuthorizationSource": "授权来源：{source}",
+  "llmCheckZedKeychain": "检查 Zed 钥匙串？",
+  "llmConfirmDeleteAccountWithOAuth": "删除“{account}”、撤销 OAuth 授权并从模型组中移除该账号？",
+  "@llmConfirmDeleteAccountWithOAuth": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDevinReauthSubtitle": "重新认证此账号独立的 CLI 登录。",
+  "llmDevinReauthTitle": "重新登录官方 Devin CLI",
+  "llmGitlabOAuthPrerequisites": "GitLab Duo OAuth 需要先注册 GitLab 应用，并设置回调 http://localhost:20128/callback 和 ai_features read_user 权限。填写 client ID，并按应用类型填写 client secret。令牌会安全保存，并在支持时自动刷新。也可单独选择 PAT。",
+  "llmGoogleOAuthPrerequisites": "此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求按此项目计费，不使用 Code Assist 或 AI Studio 网页登录。",
+  "llmImportCredentialsConfirmTitle": "导入 {provider} 凭据？",
+  "llmImportStoppedAfterCredentialFailure": "已导入 {count} 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。",
+  "@llmImportStoppedAfterCredentialFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportZedCredentials": "从 Zed 导入 API 凭据",
+  "llmKeepOAuthClientSecretHelp": "仅保存在平台安全存储中；留空以保留现有 OAuth client secret。",
+  "llmOAuthBrowserChoiceTitle": "选择登录浏览器",
+  "llmOAuthBrowserInApp": "应用内浏览器",
+  "llmOAuthBrowserSystem": "系统浏览器",
+  "llmGoogleOAuthBilling": "请求按 Google Cloud 项目计费，不使用个人订阅额度。",
+  "llmGoogleOAuthSetup": "如何配置 Google OAuth",
+  "llmOAuthGuideTitle": "连接 {provider}",
+  "llmOAuthGuideStepOne": "打开授权页面。",
+  "llmOAuthGuideStepTwo": "在同一设备上登录并同意授权。请保持 Stroom 打开。",
+  "llmOAuthGuideStepThree": "Stroom 会等待并验证回调，然后自动保存账号。",
+  "llmOAuthGuideWaiting": "正在等待授权…",
+  "llmOAuthSystemOnly": "应用内登录不可用，请使用系统浏览器。",
+  "llmOAuthCopyLink": "复制登录链接",
+  "llmOAuthGuideTroubleshootTitle": "授权后没有自动返回？",
+  "llmOAuthGuideTroubleshoot": "请在同一设备上完成登录，并保持 Stroom 打开。你可以重新打开授权页面。如果仍失败，请取消后从账号编辑器重新发起授权；原有账号会保留。",
+  "llmOAuthGuideOpenAction": "打开授权页面",
+  "llmOAuthGuideOpenAgain": "重新打开",
+  "llmOAuthGuideOpenFailed": "无法打开系统浏览器。请重试或取消。",
+  "llmOAuthGuideInAppSteps": "在 Stroom 内打开授权页面。\n在此设备上登录并同意授权。请保持 Stroom 打开。\nStroom 会检查回调并自动保存账号。",
+  "llmOAuthGuideOpenInApp": "在 Stroom 中打开",
+  "llmOAuthGuideChatGpt": "此连接使用你的 ChatGPT 订阅计划。可用模型和使用限额由该计划决定。",
+  "llmOAuthGuideGoogle": "请使用你管理的 Google Cloud 项目，启用 Generative Language API，并提供 Desktop OAuth 客户端。请求费用计入该项目。",
+  "llmOAuthGuideGitLab": "请注册 GitLab OAuth 应用，并配置回调 http://localhost:20128/callback 和权限 ai_features read_user。填写 Client ID，以及应用要求的 Client Secret。",
+  "llmOAuthGuideQoder": "请向 Qoder 服务管理员获取设置所需的授权、令牌、用户信息 URL、Client ID 和 Client Secret。",
+  "llmOAuthInstructions": "打开 {provider} 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。",
+  "llmOAuthLimitationSaveMessage": "{limitation}\n请选择受支持的认证方式后再保存此账号。",
+  "@llmOAuthLimitationSaveMessage": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "limitation": {
+        "type": "String"
+      }
+    }
+  },
+  "llmOpenProviderAuthorization": "打开 {provider}",
+  "llmProviderAuthorizationFailed": "{provider} 授权失败，请重新开始登录。",
+  "@llmProviderAuthorizationFailed": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderCredential": "{provider} 提供的凭据",
+  "@llmProviderCredential": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderEnterpriseCredentials": "{provider} 企业服务凭据",
+  "@llmProviderEnterpriseCredentials": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderPresetLabel": "服务商预设",
+  "llmProviderSessionToken": "{provider} 用户提供的会话令牌",
+  "@llmProviderSessionToken": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmPublicOauthClientSecretHelp": "仅保存在平台安全存储中；公开客户端可留空。",
+  "llmReauthorize": "重新授权",
+  "llmRouteDecisionRequestAuthentication": "上游拒绝了认证",
+  "@llmRouteDecisionRequestAuthentication": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmSignInProvider": "登录 {provider}",
+  "llmSupportedAuthRequired": "请选择受支持的认证方式后再保存此账号。",
+  "traeAuthorizationLoadError": "登录页面加载失败，请取消后重试。",
+  "traeAuthorizationTitle": "连接 Trae SOLO",
+  "llmAccountUiEditCredentials": "更新 API 凭据",
+  "providerSetupTitle": "添加 AI 供应商",
+  "providerSetupDescription": "选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。",
+  "providerSetupChooseProvider": "选择供应商",
+  "providerSetupSearchProviders": "搜索供应商",
+  "providerSetupFilterAll": "全部",
+  "providerSetupCustomEndpoint": "自定义端点",
+  "providerSetupNoProviders": "没有匹配的供应商。",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic 消息",
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiAuthUnavailable": "不可用",
+  "@llmAccountUiAuthUnavailable": {
+    "description": "Account authentication label."
+  },
+  "llmSearchProvidersAndPresets": "搜索服务商或接入方式",
+  "llmDeviceAuthorizationTitle": "连接 {provider}",
+  "@llmDeviceAuthorizationTitle": {
+    "description": "设备授权引导标题。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCompleteLink": "打开 {provider} 验证链接；如果支持，页面会自动填入代码。",
+  "@llmDeviceAuthorizationCompleteLink": {
+    "description": "供应商返回完整验证链接时的操作说明。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationPasteCode": "打开 {provider} 验证页面并输入此代码。",
+  "@llmDeviceAuthorizationPasteCode": {
+    "description": "供应商未返回完整验证链接时的操作说明。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCopyCode": "复制代码",
+  "@llmDeviceAuthorizationCopyCode": {
+    "description": "复制设备验证码操作。"
+  },
+  "llmDeviceAuthorizationCodeCopied": "验证码已复制。",
+  "@llmDeviceAuthorizationCodeCopied": {
+    "description": "设备验证码复制成功提示。"
+  },
+  "llmDeviceAuthorizationCopyFailed": "无法复制验证码。请选中上方代码并手动复制。",
+  "@llmDeviceAuthorizationCopyFailed": {
+    "description": "无法复制设备验证码时的手动操作说明。"
+  },
+  "llmDeviceAuthorizationExpiresIn": "代码将在 {time} 后过期",
+  "@llmDeviceAuthorizationExpiresIn": {
+    "description": "设备代码的剩余有效时间。",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpiryUnavailable": "供应商未提供代码有效期。请保持此窗口打开；如果授权一直没有响应，可取消后重新开始。",
+  "@llmDeviceAuthorizationExpiryUnavailable": {
+    "description": "供应商未提供有效期时的说明。"
+  },
+  "llmDeviceAuthorizationWaiting": "正在等待 {provider}…",
+  "@llmDeviceAuthorizationWaiting": {
+    "description": "设备授权自动轮询状态。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpired": "此代码已过期。请重新授权以获取新代码。",
+  "@llmDeviceAuthorizationExpired": {
+    "description": "设备验证码过期后的恢复说明。"
+  },
+  "llmDeviceAuthorizationRetry": "获取新代码",
+  "@llmDeviceAuthorizationRetry": {
+    "description": "设备授权失败或过期后重试。"
+  },
+  "llmDeviceAuthorizationOpenFailed": "无法打开验证页面。请尝试另一种浏览器，或复制代码后手动输入。",
+  "@llmDeviceAuthorizationOpenFailed": {
+    "description": "无法打开验证页面时的恢复说明。"
+  },
+  "llmDeviceAuthorizationOpenInApp": "在 Stroom 中打开 {provider}",
+  "@llmDeviceAuthorizationOpenInApp": {
+    "description": "在 Stroom 中打开指定服务商的验证页面。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationOpenSystem": "在系统浏览器中打开 {provider}",
+  "@llmDeviceAuthorizationOpenSystem": {
+    "description": "在系统浏览器中打开指定服务商的验证页面。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationInAppShort": "应用内",
+  "@llmDeviceAuthorizationInAppShort": {
+    "description": "在 Stroom 内打开验证页面的简短按钮标签。"
+  },
+  "llmDeviceAuthorizationSystemBrowserShort": "系统浏览器",
+  "@llmDeviceAuthorizationSystemBrowserShort": {
+    "description": "在系统浏览器中打开验证页面的简短按钮标签。"
+  },
+  "llmDeviceAuthorizationApproveStep": "登录 {provider} 并同意授权；如有提示，请输入代码。",
+  "@llmDeviceAuthorizationApproveStep": {
+    "description": "设备授权的第二步。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationFinishStep": "Stroom 会自动检查授权并保存账号。",
+  "@llmDeviceAuthorizationFinishStep": {
+    "description": "设备授权的最后一步。"
+  },
+  "llmDeviceAuthorizationFinishing": "已收到授权，正在完成 {provider} 账号设置…",
+  "@llmDeviceAuthorizationFinishing": {
+    "description": "服务商已确认授权，Stroom 正在完成账号设置。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationLinuxBrowserFailed": "无法打开 {provider}。请先设置默认系统浏览器，然后重试或复制验证码。",
+  "@llmDeviceAuthorizationLinuxBrowserFailed": {
+    "description": "Linux 无法使用内置浏览器且系统浏览器打开失败时的恢复说明。",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "providerSurfacesBack": "返回",
+  "providerSurfacesAdd": "添加",
+  "providerSurfacesProviders": "供应商",
+  "providerSurfacesModels": "模型",
+  "providerSurfacesClear": "清除搜索",
+  "providerSurfacesSearchProviders": "搜索供应商",
+  "providerSurfacesSearchModels": "搜索模型",
+  "providerSurfacesNoResults": "没有结果",
+  "providerSurfacesAccountCount": "账号数：{count}",
+  "providerSurfacesModelCount": "模型数：{count}",
+  "providerSurfacesAccountActions": "账号操作",
+  "providerSurfacesManageGroups": "管理模型分组",
+  "providerSurfacesReuseAccount": "复用已有账号",
+  "providerSurfacesAvailableAccounts": "可用账号数：{count}",
+  "providerSurfacesChooseAccount": "选择账号",
+  "providerSurfacesClose": "关闭",
+  "providerSurfacesSearchAccounts": "搜索账号名称",
+  "providerSurfacesNoAccountsFound": "没有匹配的账号",
+  "providerSurfacesAccountName": "账号名称",
+  "providerSurfacesApiKey": "API 密钥",
+  "providerSurfacesServiceUrl": "服务地址",
+  "providerSurfacesProtocol": "接口协议",
+  "providerSurfacesHideKey": "隐藏 API 密钥",
+  "providerSurfacesShowKey": "显示 API 密钥",
+  "providerSurfacesAccountNameHint": "例如：我的账号",
+  "providerSurfacesApiKeyHint": "粘贴 API 密钥",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "无法显示 API 密钥",
+  "@providerSurfacesAccountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesAvailableAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerSearchServicesAndTools": "Search services and tools",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "providerClearSearch": "Clear search",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "providerManageGroups": "Manage groups",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "providerSearchGroupSummary": "{count} tools · web search and search services",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerMcpGroupSummary": "{count} services",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerTodoToolTitle": "To-do",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "llmChangeProvider": "Change",
+  "llmAccountGuideGetCredential": "Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.",
+  "@llmAccountGuideGetCredential": {
+    "description": "Where to obtain credentials for a provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "authentication": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideOAuth": "For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.",
+  "@llmAccountGuideOAuth": {
+    "description": "OAuth setup guidance."
+  },
+  "llmAccountGuideNoCredential": "This authentication mode needs no credential. Confirm that the provider allows access without one.",
+  "@llmAccountGuideNoCredential": {
+    "description": "Guidance for routes that do not use a credential."
+  },
+  "llmAccountGuideCustomNoAuth": "Enter the service base URL below. Use this option only if the service accepts requests without an API key.",
+  "@llmAccountGuideCustomNoAuth": {
+    "description": "Guidance for custom endpoints that do not require authentication."
+  },
+  "llmAccountGuideCustomCredential": "Get the API key from the operator of the service at the configured endpoint.",
+  "@llmAccountGuideCustomCredential": {
+    "description": "API key source for custom endpoints."
+  },
+  "mediaProviderAddAccount": "Add {brand} account",
+  "@mediaProviderAddAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderEditAccount": "Edit {brand} account",
+  "@mediaProviderEditAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderAccountService": "Account and {service} service",
+  "@mediaProviderAccountService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderProtocolOcr": "OpenAI Chat Completions",
+  "mediaProviderProtocolAsr": "OpenAI Audio Transcriptions",
+  "mediaProviderProtocolTts": "OpenAI Audio Speech",
+  "mediaProviderAdvancedSettings": "Advanced settings",
+  "mediaProviderReplaceCredential": "Replace API key",
+  "mediaProviderRequiredFields": "Enter an account name and a complete API endpoint.",
+  "mediaProviderSaveFailed": "Could not save the account configuration. Try again.",
+  "mediaProviderConfirmDestinationTitle": "Confirm service destination",
+  "mediaProviderConfirmDestinationMessage": "Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.",
+  "@mediaProviderConfirmDestinationMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderRotateCredentialTitle": "Replace shared API key",
+  "mediaProviderRotateCredentialMessage": "This changes the API key used by {count} linked services: {services}.",
+  "@mediaProviderRotateCredentialMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "services": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderConfirmButton": "Continue",
+  "mediaProviderTestSucceeded": "Connection test succeeded",
+  "mediaProviderTestFailed": "Connection test failed",
+  "mediaProviderNoCredential": "No API key",
+  "llmRouteSignIn": "登录",
+  "llmRouteImport": "导入",
+  "llmRouteGateway": "网关",
+  "llmRouteWorkAccount": "工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。",
+  "llmWebCookieHint": "浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。",
+  "llmNotionRetention": "每次发送都会在 Notion 工作区保存一个新对话。",
+  "llmPersonalSubscription": "个人订阅",
+  "llmPersonalUnavailable": "当前版本暂不支持个人账号登录。API 密钥无法续期此账号。",
+  "llmApiKeyBillingNotice": "此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。",
+  "llmPoeClientId": "Poe Client ID",
+  "llmPoePoints": "Uses your Poe points. You can also enter a key manually.",
+  "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",
+  "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
+  "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
+  "llmSubscriptionGateway": "{name} subscription gateway",
+  "llmSubscriptionGatewayGuide": "Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.",
+  "llmGatewayKey": "Gateway key",
+  "llmGatewaySetup": "Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.",
+  "llmClaudeCliGuide": "请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。",
+  "llmAgyGuide": "请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。",
+  "llmCodeAssistGuide": "Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。",
+  "llmGeminiCookieScope": "这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。",
+  "llmTwinMindRecovery": "请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。",
+  "llmCliWaiting": "请在浏览器中完成登录…",
+  "llmCliDesktop": "本地 CLI 登录仅支持 Windows、macOS 或 Linux。",
+  "llmCliHelp": "查看设置步骤",
+  "llmCliSteps": "1. 将 Node 24 安装到 ~/.local/bin，将 Gemini CLI 0.74.0 安装到 ~/.stroom-gemini（参见 docs/google-cli.md）。\n2. 在项目目录外打开新终端（Windows 使用 PowerShell），粘贴命令。\n3. 选择 Login with Google 并按提示完成登录。关闭终端，检查 CLI 并保存。",
+  "llmCliCopy": "复制登录命令",
+  "llmCliCopied": "命令已复制",
+  "llmCliFailed": "请检查官方程序安装位置和登录状态后重试。",
+  "llmCliCancel": "取消登录",
+  "llmCliSuccess": "已登录。保存账号即可使用。",
+  "llmClaudeCliChecking": "正在检查 Claude Code 登录状态…",
+  "llmClaudeCliCheck": "检查 Claude Code 登录状态",
+  "llmClaudeCliReady": "Claude Code 已登录。",
+  "llmCodingPlan": "Coding Plan",
+  "llmApiRegion": "API region",
+  "llmDomesticRegion": "China",
+  "llmInternationalRegion": "International",
+  "llmAccountAdd": "添加账号",
+  "llmAccountCapabilitySupported": "支持",
+  "@llmAccountCapabilitySupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnknown": "未知",
+  "@llmAccountCapabilityUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnsupported": "不支持",
+  "@llmAccountCapabilityUnsupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountEditTitleEdit": "编辑 LLM 账号",
+  "llmAccountEmpty": "还没有 LLM 账号。",
+  "llmAccountForThisRequest": "本次请求使用账号",
+  "llmAccountOverrideFallbackNotice": "本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。",
+  "llmAccountGroupUsageSummary": "模型组本地累计用量：{usage}",
+  "@llmAccountGroupUsageSummary": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "usage": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountLabel": "账号",
+  "llmAccountMetricUnitUnknown": "单位未知",
+  "@llmAccountMetricUnitUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountName": "账号名称",
+  "llmAccountRecentError": "最近错误：{error}",
+  "llmAccountRemainingQuotaLabel": "剩余额度：",
+  "@llmAccountRemainingQuotaLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUiACPDoes": "ACP 未提供稳定的模型目录；使用官方 CLI 当前默认模型。",
+  "@llmAccountUiACPDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHorde": "AI Horde 使用固定 HTTPS Chat 端点",
+  "@llmAccountUiAIHorde": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeAPI": "AI Horde API Key（可选优先级）",
+  "@llmAccountUiAIHordeAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeS": "AI Horde 的匿名键或优先级 API Key 仅发送到其固定聊天服务端点。",
+  "@llmAccountUiAIHordeS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAPIKeys": "API Key 可添加为多个独立连接并通过模型组轮询。匿名模式只显示并调用已确认的免费模型；不会使用账号目录。",
+  "@llmAccountUiAPIKeys": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSAccess": "AWS Access + Secret Key（Session Token 可选）",
+  "@llmAccountUiAWSAccess": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBedrock": "AWS Bedrock 用户提供的静态凭据",
+  "@llmAccountUiAWSBedrock": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBuilder": "AWS Builder ID OAuth 凭据 JSON",
+  "@llmAccountUiAWSBuilder": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSDefault": "AWS 默认凭据链",
+  "@llmAccountUiAWSDefault": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityUnknown": "能力未知",
+  "@llmAccountUiAbilityUnknown": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityValues": "能力值只能是 true 或 false。",
+  "@llmAccountUiAbilityValues": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountAnd": "账号与上游模型",
+  "@llmAccountUiAccountAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountDeletion": "账号删除失败。",
+  "@llmAccountUiAccountDeletion": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountSaving": "账号保存失败。请检查账号信息和安全存储状态。",
+  "@llmAccountUiAccountSaving": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountsCan": "账号可参与其模型组路由。",
+  "@llmAccountUiAccountsCan": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAddModel": "添加模型组",
+  "@llmAccountUiAddModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAmazonQ": "Amazon Q Developer 区域",
+  "@llmAccountUiAmazonQ": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousFree": "匿名（仅免费模型）",
+  "@llmAccountUiAnonymousFree": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousMode": "匿名模式只允许 openrouter/free。连接账号后可使用该账号目录中的模型。",
+  "@llmAccountUiAnonymousMode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLI": "Auggie CLI model list 未返回目录；已保留固定模型目录。",
+  "@llmAccountUiAuggieCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLIIs": "Auggie CLI 已安装并可运行。",
+  "@llmAccountUiAuggieCLIIs": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAvailableModels": "可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。",
+  "@llmAccountUiAvailableModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarTime": "日历时区",
+  "@llmAccountUiCalendarTime": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarWindow": "日历窗口",
+  "@llmAccountUiCalendarWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoes": "ChatAdapter 暂不支持此连接器。",
+  "@llmAccountUiChatAdapterDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoesNot": "ChatAdapter 暂不支持此连接器；保存后，该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。",
+  "@llmAccountUiChatAdapterDoesNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckLocal": "检查本地 Codex CLI 登录状态",
+  "@llmAccountUiCheckLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiClineUses": "Cline 使用固定服务端点",
+  "@llmAccountUiClineUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCloudflareWorkers": "Cloudflare Workers AI 仅提供已验证的固定模型目录。",
+  "@llmAccountUiCloudflareWorkers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyDomestic": "CodeBuddy 国内设备 OAuth",
+  "@llmAccountUiCodeBuddyDomestic": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyInternational": "CodeBuddy International 设备 OAuth",
+  "@llmAccountUiCodeBuddyInternational": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeReview": "代码审查额度剩余",
+  "@llmAccountUiCodeReview": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodexCLI": "Codex CLI 已登录并可运行。",
+  "@llmAccountUiCodexCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCommandCode": "Command Code 模型能力只能由上游目录声明。",
+  "@llmAccountUiCommandCode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConcurrencyLimit": "并发上限",
+  "@llmAccountUiConcurrencyLimit": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatus": "连接状态未知",
+  "@llmAccountUiConnectionStatus": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatusText": "连接状态",
+  "@llmAccountUiConnectionStatusText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCopyThe": "从 Devin 官方安装位置复制 devin 可执行文件的完整路径。",
+  "@llmAccountUiCopyThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCurrentModel": "当前模型组",
+  "@llmAccountUiCurrentModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCustomOpenAI": "自定义 OpenAI 兼容端点",
+  "@llmAccountUiCustomOpenAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyQuota": "每日额度剩余",
+  "@llmAccountUiDailyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyText": "每日",
+  "@llmAccountUiDailyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDayWindow": "日窗口",
+  "@llmAccountUiDayWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDefaultAPI": "默认 API 协议",
+  "@llmAccountUiDefaultAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDeleteModel": "删除模型组",
+  "@llmAccountUiDeleteModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEachCline": "每个 Cline API Key 需保存为独立账号。模型目录按 Cline 或 ClinePass 分开刷新；目录本身不代表账号拥有订阅授权。",
+  "@llmAccountUiEachCline": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEndpointAddress": "端点地址（连接器需要时填写）",
+  "@llmAccountUiEndpointAddress": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEnterAzure": "输入 Azure OpenAI resource 或 Azure AI Foundry host；部署和版本分别配置。",
+  "@llmAccountUiEnterAzure": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFailedTo": "模型目录读取失败，请检查账号认证和连接设置。",
+  "@llmAccountUiFailedTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountSaved": "Account saved",
+  "llmAccountOptions": "Name, models and connection settings",
+  "llmAccountCatalogRefreshed": "Model catalog refreshed",
+  "llmAccountSyncFailed": "Account saved, but synchronization failed. Check your settings.",
+  "llmAccountUiFindThe": "在 Cloudflare Dashboard 右侧找到 Account ID。",
+  "@llmAccountUiFindThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPS": "使用 Command Code 的固定 HTTPS API 端点。",
+  "@llmAccountUiFixedHTTPS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSChat": "使用 Cline 的固定 HTTPS Chat Completions 端点。",
+  "@llmAccountUiFixedHTTPSChat": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSEndpoint": "使用 Kilo Code 模型网关的固定 HTTPS 端点。",
+  "@llmAccountUiFixedHTTPSEndpoint": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedService": "固定服务端点",
+  "@llmAccountUiFixedService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedValue": "固定值",
+  "@llmAccountUiFixedValue": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiForExample": "例如 Asia/Taipei 或 UTC",
+  "@llmAccountUiForExample": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGetThe": "从 cursor.com/dashboard/api 获取 User API Key（crsr_… 或 grok_…）。不会读取 Cursor IDE 登录。",
+  "@llmAccountUiGetThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitHubEnterprise": "GitHub Enterprise Cloud 或 Server 必须启用 Copilot，并允许 device OAuth。使用 HTTPS 实例地址；OAuth 应用客户端 ID 可由管理员提供，留空时使用公开客户端 ID。",
+  "@llmAccountUiGitHubEnterprise": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitLabUser": "GitLab 用户设置 → Applications",
+  "@llmAccountUiGitLabUser": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleCloud": "Google Cloud 项目 ID",
+  "@llmAccountUiGoogleCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleService": "Google 服务账号",
+  "@llmAccountUiGoogleService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGrokBuild": "Grok Build 仅开放已验证的订阅模型目录。",
+  "@llmAccountUiGrokBuild": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGroupMembers": "同一模型引用下的组成员必须使用相同聊天协议。",
+  "@llmAccountUiGroupMembers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHourWindow": "5 小时窗口",
+  "@llmAccountUiHourWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHoursText": "5 小时",
+  "@llmAccountUiHoursText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiIHave": "我已从 Devin 官方渠道安装并信任此可执行文件",
+  "@llmAccountUiIHave": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportAPI": "从 Zed 导入 API 凭据",
+  "@llmAccountUiImportAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportThis": "导入此账号",
+  "@llmAccountUiImportThis": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInheritAccount": "继承账号默认协议",
+  "@llmAccountUiInheritAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInsufficientUpstream": "上游额度不足",
+  "@llmAccountUiInsufficientUpstream": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKeepChecking": "继续检查",
+  "@llmAccountUiKeepChecking": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeDevice": "Kilo Code 设备 OAuth",
+  "@llmAccountUiKiloCodeDevice": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeUses": "Kilo Code 使用固定服务端点",
+  "@llmAccountUiKiloCodeUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeAccounts": "Kimi Code 账号只能使用已验证的 Coding Plan 模型。",
+  "@llmAccountUiKimiCodeAccounts": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeCLI": "Kimi Code CLI 仅开放已验证的 Coding Plan 模型目录。",
+  "@llmAccountUiKimiCodeCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLLMAccount": "LLM 账号与模型组",
+  "@llmAccountUiLLMAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeastUsed": "最少使用",
+  "@llmAccountUiLeastUsed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlank": "留空以使用此账号类型的官方模型目录和 API 端点。",
+  "@llmAccountUiLeaveBlank": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankTo": "留空以保留当前安全凭据",
+  "@llmAccountUiLeaveBlankTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankToIndicate": "留空表示不限制；账号和模型组分别配置。",
+  "@llmAccountUiLeaveBlankToIndicate": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAI": "旧版 AI Studio relay（已停用）",
+  "@llmAccountUiLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAIStudio": "旧版 AI Studio 网页会话连接已停用，请改用 API Key 或受支持的 OAuth。",
+  "@llmAccountUiLegacyAIStudio": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalModel": "本地模型引用 ID",
+  "@llmAccountUiLocalModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalObservationUsage": "本地观测用量未知（路由记录无法读取）",
+  "@llmAccountUiLocalObservationUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalReferences": "本地引用用于兼容已有会话模型 ID；账号成员只会在这个稳定组内参与选择。",
+  "@llmAccountUiLocalReferences": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalStatistics": "最近 62 天的本地统计，不代表账号余额。",
+  "@llmAccountUiLocalStatistics": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogBack": "重新登录官方 Devin CLI",
+  "@llmAccountUiLogBack": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMacOSDenied": "如果 macOS 拒绝某个钥匙串请求，该条目将被跳过。",
+  "@llmAccountUiMacOSDenied": {
+    "description": "Zed keychain import behavior when macOS denies an item request."
+  },
+  "llmAccountUiMacOSMay": "macOS 可能在生成可导入清单时，逐项询问是否允许 Stroom 检查匹配的钥匙串条目。",
+  "@llmAccountUiMacOSMay": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMainWindow": "主窗口额度剩余",
+  "@llmAccountUiMainWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelAPI": "模型 API 协议",
+  "@llmAccountUiModelAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroup": "模型组删除失败。",
+  "@llmAccountUiModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocal": "模型组本地累计用量：未知",
+  "@llmAccountUiModelGroupLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocalCumulative": "模型组本地累计用量：未知（路由记录无法读取）",
+  "@llmAccountUiModelGroupLocalCumulative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupName": "模型组名称",
+  "@llmAccountUiModelGroupName": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelID": "模型 ID 和上下文长度来自固定目录；其他能力保持未知。",
+  "@llmAccountUiModelID": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelTo": "要配置的模型",
+  "@llmAccountUiModelTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsAndCapabilities": "模型和能力来自上游目录；在上方为每个模型选择其声明支持的 API 协议。",
+  "@llmAccountUiModelsAndCapabilities": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsCome": "模型来自 Kilo Code 目录；API Key 和设备 OAuth 使用各自保存的凭据。",
+  "@llmAccountUiModelsCome": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsComeFrom": "模型来自 Cline 的 Chat Completions 目录；可用性由对应账号和订阅决定。",
+  "@llmAccountUiModelsComeFrom": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthWindow": "月窗口",
+  "@llmAccountUiMonthWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyQuota": "每月额度剩余",
+  "@llmAccountUiMonthlyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyText": "每月",
+  "@llmAccountUiMonthlyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNativeCompatible": "本地兼容端点，无凭据",
+  "@llmAccountUiNativeCompatible": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoAPI": "无需 API key；可选 key 仅用于身份标识。",
+  "@llmAccountUiNoAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoCertification": "无需密钥",
+  "@llmAccountUiNoCertification": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoLocal": "暂无本地记录（最近 62 天）",
+  "@llmAccountUiNoLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoReadable": "没有找到可读取的 Zed OpenAI、Anthropic、Google、Mistral 或 xAI 凭据。",
+  "@llmAccountUiNoReadable": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevin": "官方 Devin CLI 独立登录",
+  "@llmAccountUiOfficialDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevinCLI": "官方 Devin CLI 可执行文件绝对路径",
+  "@llmAccountUiOfficialDevinCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOldSession": "旧会话引用所需成员",
+  "@llmAccountUiOldSession": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnePer": "每行一个：模型 ID,streaming,vision,tools",
+  "@llmAccountUiOnePer": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyLaunch": "仅启动官方 devin CLI。登录配置保存在此账号独立的 Stroom 应用目录；不会读取主机 Devin 登录或 API key。",
+  "@llmAccountUiOnlyLaunch": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlySaved": "仅保存在平台安全存储；公开客户端可留空。",
+  "@llmAccountUiOnlySaved": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyStored": "只保存在平台安全存储中。",
+  "@llmAccountUiOnlyStored": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteCloud": "粘贴 Cloud-IDE-JWT",
+  "@llmAccountUiPasteCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteThe": "粘贴 JWT 本身或完整的 “Cloud-IDE-JWT <token>” 请求头值。导入令牌不会自动刷新；应用内 Trae 登录的凭据会在到期时自动刷新。",
+  "@llmAccountUiPasteThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPercentageText": "百分比",
+  "@llmAccountUiPercentageText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseAdd": "请先在账号中添加模型，再创建模型组。",
+  "@llmAccountUiPleaseAdd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseConfirm": "请确认此可执行文件来自 Devin 官方安装渠道。",
+  "@llmAccountUiPleaseConfirm": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnter": "请输入账号名称。",
+  "@llmAccountUiPleaseEnter": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterA": "请输入有效的 HTTPS Qoder OAuth 管理员端点。",
+  "@llmAccountUiPleaseEnterA": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValid": "请输入有效的 Azure HTTPS resource host、deployment ID 和 API version。",
+  "@llmAccountUiPleaseEnterAValid": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidAmazon": "请输入有效的 Amazon Q OAuth 凭据 JSON 和受支持区域。",
+  "@llmAccountUiPleaseEnterAValidAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidCloudflare": "请输入有效的 Cloudflare Account ID。",
+  "@llmAccountUiPleaseEnterAValidCloudflare": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidGitHub": "请输入有效的 GitHub Enterprise HTTPS 实例地址。",
+  "@llmAccountUiPleaseEnterAValidGitHub": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterQODER": "请输入 QODER_OAUTH_CLIENT_ID 和 client secret。",
+  "@llmAccountUiPleaseEnterQODER": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterThe": "请输入以 crsr_ 开头的 Cursor User API Key。",
+  "@llmAccountUiPleaseEnterThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterTheAmazon": "请输入包含 AWS Builder ID refresh token 的 Amazon Q 凭据 JSON。",
+  "@llmAccountUiPleaseEnterTheAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYour": "请输入 GitLab Duo OAuth client ID。",
+  "@llmAccountUiPleaseEnterYour": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseFill": "请填写官方 Devin CLI 可执行文件的完整路径。",
+  "@llmAccountUiPleaseFill": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseProvide": "请提供 Google OAuth Desktop client ID 和对应的 client secret。",
+  "@llmAccountUiPleaseProvide": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseRefresh": "请先刷新该模型目录，并选择其 supportedApiProtocols 中的协议。",
+  "@llmAccountUiPleaseRefresh": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseSelect": "请选择受支持的认证方式后再保存此账号。",
+  "@llmAccountUiPleaseSelect": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPollingText": "轮询",
+  "@llmAccountUiPollingText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeConsumption": "优先消耗较低余额",
+  "@llmAccountUiPrioritizeConsumption": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeHigher": "优先较高余额",
+  "@llmAccountUiPrioritizeHigher": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderAdministrator": "Qoder 管理员配置 OAuth",
+  "@llmAccountUiQoderAdministrator": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAnd": "额度与并发策略",
+  "@llmAccountUiQuotaAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndFallback": "额度与回退策略",
+  "@llmAccountUiQuotaAndFallback": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndUsage": "额度和使用上限必须是非负数；百分比不能超过 100。",
+  "@llmAccountUiQuotaAndUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQwenCloud": "Qwen Cloud 区域 ID",
+  "@llmAccountUiQwenCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReadyText": "就绪",
+  "@llmAccountUiReadyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRefreshModel": "刷新模型目录",
+  "@llmAccountUiRefreshModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRemoveMember": "移除成员",
+  "@llmAccountUiRemoveMember": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestCanceled": "请求已取消",
+  "@llmAccountUiRequestCanceled": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestText": "请求",
+  "@llmAccountUiRequestText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRetrustCurrent": "重新信任当前 CLI 可执行文件并更新 SHA-256",
+  "@llmAccountUiRetrustCurrent": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRollingWindow": "滚动窗口",
+  "@llmAccountUiRollingWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSOLOUses": "SOLO 使用固定的 Trae 服务端点；仅将 Cloud-IDE-JWT 发送到该端点。粘贴令牌约 14 天后需重新输入。",
+  "@llmAccountUiSOLOUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSameConnector": "同一连接器账号",
+  "@llmAccountUiSameConnector": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSamePriority": "同优先级选择",
+  "@llmAccountUiSamePriority": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSavedIn": "保存在平台安全存储中",
+  "@llmAccountUiSavedIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceAccount": "服务账号 JSON",
+  "@llmAccountUiServiceAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSessionToken": "会话令牌",
+  "@llmAccountUiSessionToken": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomDevin": "Stroom 为此账号单独创建的 Devin CLI 登录配置",
+  "@llmAccountUiStroomDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomFixes": "Stroom 固定当前文件的 SHA-256；文件改变后会拒绝启动。",
+  "@llmAccountUiStroomFixes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubmitTo": "只提交到平台安全存储；留空以保留现有 OAuth client secret。",
+  "@llmAccountUiSubmitTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubscribeTo": "订阅 OAuth",
+  "@llmAccountUiSubscribeTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSuspendedText": "已暂停",
+  "@llmAccountUiSuspendedText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTestThe": "测试本地 Auggie CLI",
+  "@llmAccountUiTestThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAbility": "能力为显式声明；用 vision=false 显式禁用，未填写保持未知。",
+  "@llmAccountUiTheAbility": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccount": "账号已删除，但旧配置清理失败。",
+  "@llmAccountUiTheAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountHas": "账号已暂停，不会参与路由。",
+  "@llmAccountUiTheAccountHas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountNeeds": "账号需要重新认证后才会参与路由。",
+  "@llmAccountUiTheAccountNeeds": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountOr": "账号或模型组无法读取。",
+  "@llmAccountUiTheAccountOr": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountWas": "账号已删除，但 OAuth 撤销失败。请到提供商账户设置中撤销授权。",
+  "@llmAccountUiTheAccountWas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCalendar": "日历窗口需要填写时区。",
+  "@llmAccountUiTheCalendar": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConcurrency": "并发上限必须是正整数，或留空表示不限。",
+  "@llmAccountUiTheConcurrency": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConnection": "连接状态未知；路由仍可尝试请求，请根据请求结果更新状态。",
+  "@llmAccountUiTheConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCorresponding": "需保留旧会话模型引用对应的成员及本地引用 ID。",
+  "@llmAccountUiTheCorresponding": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheDeployment": "部署 ID 会作为该账号唯一的上游模型 ID。",
+  "@llmAccountUiTheDeployment": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheLegacyAI": "旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。",
+  "@llmAccountUiTheLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModel": "模型组保存失败。请确认成员账号中存在对应的上游模型。",
+  "@llmAccountUiTheModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelDirectory": "保存账号和修改后可刷新模型目录。",
+  "@llmAccountUiTheModelDirectory": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelGroup": "模型组当前没有成员。",
+  "@llmAccountUiTheModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheOptional": "可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。",
+  "@llmAccountUiTheOptional": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRemaining": "次窗口额度剩余",
+  "@llmAccountUiTheRemaining": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRouting": "路由策略保存失败。",
+  "@llmAccountUiTheRouting": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheSelected": "所选 CLI 路径无效或不可执行。",
+  "@llmAccountUiTheSelected": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThereAre": "没有可路由的账号成员",
+  "@llmAccountUiThereAre": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAccount": "该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。",
+  "@llmAccountUiThisAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisStep": "这一步不会保存账号；之后你仍需逐个确认要导入的账号。",
+  "@llmAccountUiThisStep": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTraeThe": "Trae 登录未完成，请重试或使用 Cloud-IDE-JWT 手动导入。",
+  "@llmAccountUiTraeThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnableTo": "无法读取系统钥匙串。请检查系统钥匙串访问权限后重试。",
+  "@llmAccountUiUnableTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUncloseAIUses": "UncloseAI 使用固定 OpenAI Chat Completions 端点",
+  "@llmAccountUiUncloseAIUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnitText": "单位",
+  "@llmAccountUiUnitText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamConnection": "上游连接失败",
+  "@llmAccountUiUpstreamConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamModels": "上游模型与能力",
+  "@llmAccountUiUpstreamModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRejects": "上游拒绝请求",
+  "@llmAccountUiUpstreamRejects": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequest": "上游请求失败",
+  "@llmAccountUiUpstreamRequest": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequests": "上游请求受限",
+  "@llmAccountUiUpstreamRequests": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamService": "上游服务错误",
+  "@llmAccountUiUpstreamService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseThe": "使用本机 Codex CLI。请先在终端运行 codex login；Stroom 不读取或保存 CLI 登录数据。",
+  "@llmAccountUiUseThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseTheNative": "使用本机 ZCode app-server 和 GLM Coding Plan。需要时请先在官方 ZCode 应用中登录；Stroom 不读取或保存 ZCode 登录数据。",
+  "@llmAccountUiUseTheNative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUsingThe": "使用运行环境的 AWS 默认凭据链",
+  "@llmAccountUiUsingThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAI": "Vertex AI Partners 需要有效的 Google Cloud 项目和有权限的服务账号；Express API Key 仅支持 Gemini。",
+  "@llmAccountUiVertexAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAIPartners": "Vertex AI Partners 需要有效项目 ID；服务账号可从 JSON 读取，API Key 必须绑定项目。",
+  "@llmAccountUiVertexAIPartners": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyQuota": "每周额度剩余",
+  "@llmAccountUiWeeklyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyText": "每周",
+  "@llmAccountUiWeeklyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyWindow": "周窗口",
+  "@llmAccountUiWeeklyWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWorkBuddyCLI": "WorkBuddy CLI 设备 OAuth",
+  "@llmAccountUiWorkBuddyCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUsageRemainingLabel": "剩余",
+  "@llmAccountUsageRemainingLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageTotalLabel": "总额",
+  "@llmAccountUsageTotalLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageUsedLabel": "已用",
+  "@llmAccountUsageUsedLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUseModelGroup": "按模型组策略路由",
+  "llmAccountsTab": "账号",
+  "llmAddMember": "添加成员",
+  "llmAddModelGroupMemberTitle": "添加模型组成员",
+  "llmAzureApiVersionLabel": "Azure API 版本",
+  "@llmAzureApiVersionLabel": {
+    "description": "Azure account API version field label."
+  },
+  "llmAzureDeploymentIdLabel": "Azure 部署 ID",
+  "@llmAzureDeploymentIdLabel": {
+    "description": "Azure account deployment field label."
+  },
+  "llmAzureApiVersionHelp": "默认值依据 Azure 模型目录配置。",
+  "llmCancel": "取消",
+  "llmCliReady": "{cli} CLI 已安装并可运行。",
+  "llmCloudflareAccountIdLabel": "Cloudflare 账号 ID",
+  "llmConcurrencyLimitLabel": "并发上限",
+  "llmConfirmDeleteAccount": "删除“{account}”并从模型组中移除该账号？",
+  "@llmConfirmDeleteAccount": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConfirmDeleteModelGroup": "删除“{group}”的路由配置？已有会话中的模型引用不会改写。",
+  "@llmConfirmDeleteModelGroup": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConnectionStatusLabel": "连接状态",
+  "llmDelete": "删除",
+  "llmEdit": "编辑",
+  "llmFallbackScopeLabel": "跨账号回退范围",
+  "llmImportStoppedAfterLegacySyncFailure": "已导入 {count} 个账号，但旧配置同步失败。",
+  "@llmImportStoppedAfterLegacySyncFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportedAccounts": "已安全导入 {count} 个提供商账号。",
+  "llmKeepLegacyGroup": "为旧会话保留此模型组",
+  "llmKeychainImportAccountSource": "将从本机钥匙串导入“{account}”到 Stroom 的 {provider} API 账号。",
+  "@llmKeychainImportAccountSource": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmKeychainImportExistingAccountNotice": "这会更新该 Stroom 账号的密钥，并保留名称、模型和路由设置。",
+  "@llmKeychainImportExistingAccountNotice": {
+    "description": "LLM account management UI text."
+  },
+  "llmKeychainImportSecurityNote": "确认后 Stroom 会重新读取并核对该凭据。密钥不会显示在界面中。",
+  "@llmKeychainImportSecurityNote": {
+    "description": "LLM account management UI text."
+  },
+  "llmLastAttemptedAccount": "最后尝试账号",
+  "@llmLastAttemptedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmLocalObservedUsageHeading": "本地观测用量",
+  "llmMembersHeading": "成员",
+  "llmModelApiProtocolLabel": "模型 API 协议",
+  "llmModelGroupSettings": "模型组设置",
+  "llmModelGroupsTab": "模型组",
+  "llmModelsCapabilitiesHeading": "模型与能力",
+  "llmNoAccountCanProcessModel": "没有账号可处理 {model}",
+  "@llmNoAccountCanProcessModel": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "llmNoModelGroups": "还没有模型组。",
+  "llmNoModelsConfigured": "未配置模型",
+  "llmOpenferenceCatalogNote": "可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。",
+  "llmPriorityTierLabel": "优先级层级",
+  "llmPriorityTierValue": "层级 {tier}",
+  "@llmPriorityTierValue": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "tier": {
+        "type": "int"
+      }
+    }
+  },
+  "llmQwenCloudRegionHelp": "API Key 与区域绑定。支持：ap-southeast-1、cn-beijing、eu-central-1、cn-hongkong、ap-northeast-1、us-east-1。",
+  "llmRemainingQuotaFloorLabel": "剩余额度保留线",
+  "llmRequestUsedAccount": "本轮使用账号",
+  "@llmRequestUsedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmRouteDecisionAccountIdInvalid": "账号标识无效",
+  "@llmRouteDecisionAccountIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountMissing": "账号已删除",
+  "@llmRouteDecisionAccountMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountUnavailable": "账号已暂停或需要重新认证",
+  "@llmRouteDecisionAccountUnavailable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceAtOrBelowReserve": "余额已达到或低于保留线",
+  "@llmRouteDecisionBalanceAtOrBelowReserve": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceUnknownOrIncomparable": "额度未知或计量单位不可比较",
+  "@llmRouteDecisionBalanceUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCapabilityMismatch": "账号模型不支持此请求所需能力",
+  "@llmRouteDecisionCapabilityMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConcurrencyLimit": "账号或模型组已达到并发上限",
+  "@llmRouteDecisionConcurrencyLimit": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectionUnknown": "连接状态未知",
+  "@llmRouteDecisionConnectionUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectorProtocolIncompatible": "连接器协议不适用于此聊天模型",
+  "@llmRouteDecisionConnectorProtocolIncompatible": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConversationIdInvalid": "对话标识无效，未使用会话亲和",
+  "@llmRouteDecisionConversationIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCooldown": "账号仍在故障冷却期",
+  "@llmRouteDecisionCooldown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionExplicitAccountSelection": "按用户选择的账号路由",
+  "@llmRouteDecisionExplicitAccountSelection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionFallbackScope": "回退范围不允许切换到此连接器",
+  "@llmRouteDecisionFallbackScope": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionInvalidWindowTimezone": "额度窗口时区配置无效",
+  "@llmRouteDecisionInvalidWindowTimezone": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupAmbiguous": "此模型同时关联多个模型组",
+  "@llmRouteDecisionModelGroupAmbiguous": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupMissing": "没有找到此模型的稳定模型组",
+  "@llmRouteDecisionModelGroupMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelMappingMismatch": "账号没有映射到所选模型",
+  "@llmRouteDecisionModelMappingMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelNotMapped": "账号中找不到对应的上游模型",
+  "@llmRouteDecisionModelNotMapped": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestCancelled": "请求已取消",
+  "@llmRouteDecisionRequestCancelled": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestConnection": "连接上游失败",
+  "@llmRouteDecisionRequestConnection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestInvalidRequest": "上游拒绝了请求参数",
+  "@llmRouteDecisionRequestInvalidRequest": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestOther": "上游请求失败",
+  "@llmRouteDecisionRequestOther": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestQuotaExhausted": "上游报告额度耗尽",
+  "@llmRouteDecisionRequestQuotaExhausted": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestRateLimited": "上游限流",
+  "@llmRouteDecisionRequestRateLimited": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestServer": "上游服务错误",
+  "@llmRouteDecisionRequestServer": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveBalanceUnknown": "剩余额度未知，无法判断保留线",
+  "@llmRouteDecisionReserveBalanceUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloor": "剩余额度低于保留线",
+  "@llmRouteDecisionReserveFloor": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloorReached": "剩余额度低于保留线",
+  "@llmRouteDecisionReserveFloorReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveInFlightUsageUnknown": "进行中的请求用量未知，无法判断保留线",
+  "@llmRouteDecisionReserveInFlightUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknown": "额度总量未知，无法计算保留线",
+  "@llmRouteDecisionReserveTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknownOrIncomparable": "额度总量未知或不可比较",
+  "@llmRouteDecisionReserveTotalUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUnitUnknownOrIncomparable": "保留线计量单位未知或不可比较",
+  "@llmRouteDecisionReserveUnitUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUsageEstimateUnknown": "请求用量估算未知，无法判断保留线",
+  "@llmRouteDecisionReserveUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSelectedAccountOutsideGroup": "所选账号不属于当前模型组",
+  "@llmRouteDecisionSelectedAccountOutsideGroup": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinity": "沿用此对话最近成功的账号",
+  "@llmRouteDecisionSessionAffinity": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinityPersistenceFailed": "本次账号连续性未能保存",
+  "@llmRouteDecisionSessionAffinityPersistenceFailed": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeiling": "已达到使用上限",
+  "@llmRouteDecisionUsageCeiling": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingReached": "已达到使用上限",
+  "@llmRouteDecisionUsageCeilingReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingTotalUnknown": "使用总额未知，无法判断上限",
+  "@llmRouteDecisionUsageCeilingTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageEstimateUnknown": "请求用量估算未知，无法判断上限",
+  "@llmRouteDecisionUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageInFlightUnknown": "进行中的请求用量未知，无法判断上限",
+  "@llmRouteDecisionUsageInFlightUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageSourceMismatch": "使用量与额度数据来源不匹配",
+  "@llmRouteDecisionUsageSourceMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnitMismatch": "使用量计量单位不匹配",
+  "@llmRouteDecisionUsageUnitMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnknown": "使用量未知，无法判断限制",
+  "@llmRouteDecisionUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRoutingPolicyTitle": "{target} 路由策略",
+  "llmSamePrioritySelectionLabel": "同优先级账号选择",
+  "llmSave": "保存",
+  "llmSaveBeforeModelRefresh": "保存后，可在账号中刷新模型列表。",
+  "llmSavePolicy": "保存策略",
+  "llmTestLocalCli": "测试本地 {cli} CLI",
+  "llmTypeLabel": "类型",
+  "llmUpstreamModelLabel": "上游模型",
+  "llmUsageQuotaHeading": "用量与额度",
+  "llmValueLabel": "数值",
+  "llmWindowModeLabel": "窗口模式",
+  "llmWindowUsageCeilingLabel": "窗口使用量上限",
+  "llmAccountUiEditAccount": "编辑账号",
+  "llmGroupMemberCount": "{count} 位成员",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmAccountUiModelName": "模型名称",
+  "llmAccountUiRemainingQuota": "剩余额度",
+  "llmAccountUiCatalogSource": "目录来源",
+  "llmAccountUiInheritProtocol": "继承账号默认协议",
+  "llmGroupNeedsAttention": "有成员需要检查",
+  "llmAccountUiManageCatalog": "管理模型目录",
+  "llmAccountUiEditModel": "编辑模型",
+  "llmAccountUiPause": "暂停账号",
+  "llmAccountUiResume": "恢复账号",
+  "llmAccountUiSearchModels": "搜索模型",
+  "llmAccountUiSearchModelsHint": "名称或上游 ID",
+  "llmAccountUiCatalogGuidance": "供应商目录可以刷新；本地模型设置仍可编辑。",
+  "llmAccountUiManualGuidance": "手动添加的模型可在目录编辑器中管理。",
+  "llmAccountUiNoMatchingModels": "没有匹配的模型。",
+  "llmAccountUiDuplicateAlias": "此账号在当前模型组中已使用该本地模型引用。",
+  "llmAccountCapabilityChat": "对话",
+  "llmAccountCapabilityVision": "视觉",
+  "llmAccountCapabilityTools": "工具",
+  "llmAccountCapabilityReasoning": "推理",
+  "llmAccountCapabilityAudio": "音频",
+  "llmAccountCapabilityStreaming": "流式输出",
+  "llmAccountCapabilityTextOnly": "仅文本",
+  "llmAccountUiSupportedProtocols": "支持的协议",
+  "llmAccountUiSetupToken": "设置令牌",
+  "@llmAccountUiSetupToken": {
+    "description": "Account authentication label."
+  },
+  "llmAccountUiPersonalAccessToken": "个人访问令牌",
+  "@llmAccountUiPersonalAccessToken": {
+    "description": "Account authentication label."
+  },
+  "siwcWelcomeTitle": "正在使用你的 ChatGPT 套餐",
+  "siwcWelcomeMessage": "Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。",
+  "siwcWelcomeDismiss": "知道了",
+  "siwcManageUsage": "管理用量",
+  "siwcManageUsageFailed": "无法打开 ChatGPT 用量设置，请重试。",
+  "llmChatGptSignInGuide": "Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.",
+  "llmChatGptSubscription": "ChatGPT 订阅",
+  "llmLocalCodexCli": "本机 Codex CLI",
+  "llmAccountUiLocalCliUnavailable": "需要在桌面系统安装本机 CLI；Web 和移动端不可用。",
+  "@llmAccountUiLocalCliUnavailable": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliAlternative": "改用 {alternative}",
+  "@llmAccountUiLocalCliAlternative": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "alternative": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliCurrentAction": "当前操作：{action}",
+  "@llmAccountUiLocalCliCurrentAction": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliExpected": "预期结果：{result}",
+  "@llmAccountUiLocalCliExpected": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliRecovery": "如果失败：{recovery}",
+  "@llmAccountUiLocalCliRecovery": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "recovery": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliStepPrepare": "准备本机 CLI",
+  "@llmAccountUiLocalCliStepPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepConnect": "在 Stroom 中连接",
+  "@llmAccountUiLocalCliStepConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliExpectedReady": "账号已保存，且 Stroom 能启动本机 CLI。",
+  "@llmAccountUiLocalCliExpectedReady": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliRecoverySteps": "确认官方 CLI 已安装并登录，再重试检查或保存账号。",
+  "@llmAccountUiLocalCliRecoverySteps": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionPrepare": "在官方应用或终端安装并登录。",
+  "@llmAccountUiLocalCliStepActionPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionConnect": "保存账号；如有检查按钮，请先运行检查。",
+  "@llmAccountUiLocalCliStepActionConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliPrepared": "本机 CLI 已就绪，Stroom 可以在此桌面启动它。",
+  "@llmAccountUiLocalCliPrepared": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliAuggiePreparation": "安装 Auggie CLI 并运行 `auggie login` 登录；保存账号后使用下方的“测试”按钮。",
+  "@llmAccountUiLocalCliAuggiePreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinPreparation": "安装官方 Devin CLI，在下方填写完整路径，并确认信任该可执行文件。",
+  "@llmAccountUiLocalCliDevinPreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinConnectAction": "新账号：保存以启动独立登录。已有账号：勾选“重新登录官方 Devin CLI”，再保存。",
+  "@llmAccountUiLocalCliDevinConnectAction": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiLocalCliDevinRecovery": "检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。",
+  "@llmAccountUiLocalCliDevinRecovery": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiQoderPatPreparation": "Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.",
+  "@llmAccountUiQoderPatPreparation": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatPrepared": "You have a private Qoder token that starts with pt-.",
+  "@llmAccountUiQoderPatPrepared": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatConnectAction": "Enter the pt- token in the Qoder PAT field below, then save the account.",
+  "@llmAccountUiQoderPatConnectAction": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatExpectedReady": "The saved token is ready for Qoder requests through the local qodercli.",
+  "@llmAccountUiQoderPatExpectedReady": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatRecovery": "If the token is rejected, create a new pt- token in Qoder and replace the saved token.",
+  "@llmAccountUiQoderPatRecovery": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatDetails": "Requests use the local qodercli, support text chat only, and can take up to 45 seconds.",
+  "@llmAccountUiQoderPatDetails": {
+    "description": "Qoder PAT capability details."
+  },
+  "llmAccountGuidePrepare": "Prepare",
+  "@llmAccountGuidePrepare": {
+    "description": "First step in the LLM account setup guide."
+  },
+  "llmAccountGuideConnect": "Enter and save",
+  "@llmAccountGuideConnect": {
+    "description": "Second step in the LLM account setup guide."
+  },
+  "llmAccountGuideVerify": "Verify models",
+  "@llmAccountGuideVerify": {
+    "description": "Third step in the LLM account setup guide."
+  },
+  "llmAccountGuideAnonymous": "This mode needs no credential; only confirmed free models are available.",
+  "@llmAccountGuideAnonymous": {
+    "description": "Guidance for anonymous provider access."
+  },
+  "llmAccountGuideJson": "Download the matching service-account or cloud credential JSON from your provider’s cloud console.",
+  "@llmAccountGuideJson": {
+    "description": "Where to obtain cloud credential JSON."
+  },
+  "llmAccountGuideFillAndSave": "Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.",
+  "@llmAccountGuideFillAndSave": {
+    "description": "How to save account credentials safely."
+  },
+  "llmAccountGuideModelRecovery": "Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.",
+  "@llmAccountGuideModelRecovery": {
+    "description": "How to verify model discovery and recover from errors."
+  },
+  "llmAccountGuideAzureModelRecovery": "Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.",
+  "@llmAccountGuideAzureModelRecovery": {
+    "description": "Azure model verification and recovery guidance."
+  },
+  "llmAccountGuideOpenConsole": "Open official key console",
+  "@llmAccountGuideOpenConsole": {
+    "description": "Button to open a verified official API key console."
+  },
+  "llmAccountGuidePaste": "Paste",
+  "@llmAccountGuidePaste": {
+    "description": "Paste a credential from the clipboard."
+  },
+  "llmAccountGuideChooseJson": "Choose JSON file",
+  "@llmAccountGuideChooseJson": {
+    "description": "Choose a JSON credential file."
+  },
+  "llmAccountGuideInvalidJson": "Credential content is not valid JSON for this authentication method.",
+  "@llmAccountGuideInvalidJson": {
+    "description": "Invalid JSON credential file feedback."
+  },
+  "llmAccountGuideClipboardFailed": "Could not read the clipboard. Copy the credential again and try Paste.",
+  "@llmAccountGuideClipboardFailed": {
+    "description": "Clipboard read failure shown below credential input."
+  },
+  "llmAccountGuideJsonImportFailed": "Could not read that JSON file. Choose another file or paste the JSON.",
+  "@llmAccountGuideJsonImportFailed": {
+    "description": "JSON credential file read failure feedback."
+  },
+  "llmAccountGuideOpenLinkFailed": "Could not open the provider console. Try opening its official address in a browser.",
+  "@llmAccountGuideOpenLinkFailed": {
+    "description": "Unable to open the official provider console."
+  },
+  "llmAccountGoogleClientId": "Google OAuth Desktop client ID",
+  "llmAccountGoogleClientSecret": "Google OAuth client secret",
+  "llmAccountGitHubEnterpriseClientId": "GitHub Enterprise OAuth client ID (optional)",
+  "llmAccountGitLabClientId": "GitLab Duo OAuth client ID",
+  "llmAccountGitLabClientSecret": "GitLab Duo OAuth client secret",
+  "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
+  "llmAccountGuideCookieUrl": "Enter an HTTPS API base URL with its version and no login details, query or fragment.",
+  "llmAccountGuideCookieInvalid": "Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.",
+  "llmAccountGuideOmniRoute": "Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.",
+  "llmAccountGuideLmStudio": "Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.",
+  "llmAccountGuideBaseUrl": "Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.",
+  "@llmAccountGuideBaseUrl": {
+    "description": "Custom compatible endpoint base URL format."
+  },
+  "llmAccountGuideAwsChain": "Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.",
+  "@llmAccountGuideAwsChain": {
+    "description": "AWS credential chain setup guidance."
+  },
+  "llmAccountGuideOllamaLocal": "For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.",
+  "@llmAccountGuideOllamaLocal": {
+    "description": "Ollama localhost guidance for mobile and desktop."
+  },
+  "llmAccountGuideCatalogManaged": "Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.",
+  "@llmAccountGuideCatalogManaged": {
+    "description": "Guidance for providers with managed or fixed model catalogs."
+  },
+  "llmAccountGuideBedrockJson": "Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.",
+  "@llmAccountGuideBedrockJson": {
+    "description": "Bedrock static AWS credential JSON fields and source."
+  },
+  "llmAccountGuideAmazonQJson": "Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.",
+  "@llmAccountGuideAmazonQJson": {
+    "description": "Amazon Q Builder ID OAuth JSON setup."
+  },
+  "llmOcrAccountSyncFailed": "OCR 账号同步失败；请在账号管理中检查配置。",
+  "llmAccountUiCrossAccount": "跨账号回退范围",
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  },
+  "chatReferenceSearch": "搜索技能或工具",
+  "chatReferenceNoMatches": "没有匹配的技能或工具。",
+  "capabilitiesAssistantScope": "助手使用范围",
+  "capabilitiesAssistantFollowGlobal": "跟随全局设置",
+  "capabilitiesAssistantEnabled": "仅此助手启用",
+  "capabilitiesAssistantDisabled": "仅此助手关闭",
+  "capabilitiesDisabledGlobally": "已全局关闭",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantUpdateSubscription": "订阅此助手的更新",
+  "assistantCheckForUpdates": "检查更新",
+  "assistantRestorePreviousVersion": "恢复上一版本",
+  "assistantUpdatePreferenceSaveFailed": "无法保存更新订阅设置",
+  "assistantRestoreSaveFailed": "无法保存已恢复的助手版本",
+  "assistantPreviousVersionRestored": "已恢复上一版本",
+  "assistantMarketAdded": "助手已添加",
+  "assistantMarketGoToChat": "去聊天",
+  "assistantMarketRetry": "重试",
+  "assistantMarketSearchOfficial": "搜索官方助手",
+  "assistantMarketRefreshCatalog": "刷新目录",
+  "assistantMarketUnavailable": "暂时无法加载官方助手",
+  "assistantMarketNoMatches": "没有匹配的助手",
+  "assistantMarketPromptPreview": "提示词预览",
+  "assistantMarketAddAssistant": "添加助手",
+  "assistantImportPasteLink": "粘贴链接",
+  "assistantImportPasteHelp": "粘贴单个助手的 HTTPS 链接，预览后即可添加。",
+  "assistantImportWebLimit": "网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。",
+  "assistantImportPreviewAssistant": "预览助手",
+  "assistantImportAlreadyCurrent": "此助手已是最新版本。",
+  "assistantImportReviewUpdate": "确认更新助手",
+  "assistantImportCurrentPrompt": "当前提示词",
+  "assistantImportNewPrompt": "新提示词",
+  "assistantImportUpdateAction": "更新",
+  "assistantImportUpdateFailed": "更新助手失败，请重试。",
+  "assistantImportAdded": "助手已添加",
+  "assistantImportFormatGuide": "查看文件格式示例",
+  "assistantImportFormatTitle": "助手文件格式",
+  "assistantImportStep1Title": "创建助手文件",
+  "assistantImportStep1Description": "创建 Markdown 文件，每个文件只包含一个助手。",
+  "assistantImportStep2Title": "发布 HTTPS 链接",
+  "assistantImportStep2Description": "使用公开的 HTTPS 地址；打开链接应直接显示文件内容。",
+  "assistantImportStep3Title": "发布更新",
+  "assistantImportStep3Description": "保持 URL 和 id 不变，修改文件后递增 version。",
+  "assistantImportExampleCopied": "示例已复制",
+  "assistantImportCopyExample": "复制示例",
+  "assistantImportFullPrompt": "完整提示词",
+  "assistantImportSeeFullPrompt": "查看全文",
+  "assistantImportSkillsLabel": "专属技能",
+  "assistantImportSubscribeTitle": "订阅此助手的更新",
+  "assistantImportSubscribeDescription": "有新版本时提醒我，由我确认更新。",
+  "assistantMarketCachedFailure": "离线显示缓存目录，刷新失败。"
 }

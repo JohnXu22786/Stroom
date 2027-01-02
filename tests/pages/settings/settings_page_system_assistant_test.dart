@@ -11,6 +11,8 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 
+import '../provider_test_store.dart';
+
 /// 预设一个含两个供应商三个模型的 LLM 配置。
 String _llmEntriesJson() => jsonEncode([
       {
@@ -70,7 +72,8 @@ Widget _buildSettingsTestApp() {
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         notifier.load();
         return notifier;
       }),
@@ -94,10 +97,26 @@ void _setLargeView(WidgetTester tester) {
   });
 }
 
+Future<void> _openSettingsContext(WidgetTester tester) async {
+  final settings = AppLocalizations.of(
+    tester.element(find.byType(SettingsPage)),
+  )!;
+  final destination = find.text(
+    settings.settingsDestinationSystemAssistantContext,
+  );
+  await tester.ensureVisible(destination);
+  await tester.tap(destination);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openTitlePanel(WidgetTester tester) async {
+  await _openSettingsContext(tester);
   final tile = find.text('标题生成助手').first;
-  await tester.scrollUntilVisible(tile, 300,
-      scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(
+    tile,
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
   await tester.tap(tile);
   await tester.pumpAndSettle();
 }
@@ -152,7 +171,15 @@ void main() {
       await tester.pumpAndSettle();
       await _openTitlePanel(tester);
 
-      await tester.enterText(find.byType(TextField), '我的标题提示词');
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(TextField),
+            )
+            .last,
+        '我的标题提示词',
+      );
       await tester.pump();
       // 编辑后进入自定义状态
       expect(_inSheet('当前使用自定义提示词'), findsOneWidget);
@@ -162,17 +189,18 @@ void main() {
       expect(resetBtn.onPressed, isNotNull);
 
       // 清空输入 → 视为回到默认提示词（保存时 prompt=null）
-      await tester.enterText(find.byType(TextField), '');
+      await tester.enterText(find.byType(TextField).last, '');
       await tester.pump();
       expect(_inSheet('当前使用默认提示词'), findsOneWidget);
 
       // 重新输入并保存
-      await tester.enterText(find.byType(TextField), '我的标题提示词');
+      await tester.enterText(find.byType(TextField).last, '我的标题提示词');
       await tester.pump();
       await tester.tap(_inSheet('保存'));
       await tester.pumpAndSettle();
       await _waitForPrefs(
-          (prefs) => prefs.getString('system_title_prompt') == '我的标题提示词');
+        (prefs) => prefs.getString('system_title_prompt') == '我的标题提示词',
+      );
       expect(await _prefsValue('system_title_prompt'), '我的标题提示词');
     });
 
@@ -196,20 +224,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AlertDialog, '重置为默认提示词'), findsOneWidget);
       // 对话框内的「取消」（面板底部也有取消按钮，需按对话框内查找）
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('取消'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('取消'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(_inSheet('自定义提示词A'), findsOneWidget, reason: '取消后自定义提示词不应被重置');
 
       // 第二次重置：确认 → 恢复为内置默认提示词
       await tester.tap(_inSheet('重置为默认提示词'));
       await tester.pumpAndSettle();
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('重置'),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('重置'),
+        ),
+      );
       await tester.pumpAndSettle();
       final defaultPrompt = localizedBuiltInSystemAssistantById(
         kBuiltInTitleAssistantId,
@@ -227,7 +259,8 @@ void main() {
       await tester.tap(_inSheet('保存'));
       await tester.pumpAndSettle();
       await _waitForPrefs(
-          (prefs) => prefs.getString('system_title_prompt') == null);
+        (prefs) => prefs.getString('system_title_prompt') == null,
+      );
       expect(await _prefsValue('system_title_prompt'), isNull);
     });
 
@@ -239,10 +272,14 @@ void main() {
 
       await tester.pumpWidget(_buildSettingsTestApp());
       await tester.pumpAndSettle();
+      await _openSettingsContext(tester);
       // 滚动到 tile 可见后：未配置时副标题为跟随提示
       final tile = find.text('标题生成助手').first;
-      await tester.scrollUntilVisible(tile, 300,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -270,13 +307,11 @@ void main() {
       await tester.tap(_inSheet('保存'));
       await tester.pumpAndSettle();
       await _waitForPrefs(
-          (prefs) => prefs.getString('system_title_model_id') == 'gpt-4o');
+        (prefs) => prefs.getString('system_title_model_id') == 'gpt-4o',
+      );
       expect(await _prefsValue('system_title_model_id'), 'gpt-4o');
       expect(await _prefsValue('system_title_model_provider'), 'OpenAI');
-      expect(
-        await _prefsValue('system_title_model_name'),
-        'GPT-4o | OpenAI',
-      );
+      expect(await _prefsValue('system_title_model_name'), 'GPT-4o | OpenAI');
       // tile 副标题显示所选模型（对话页同款格式）
       await tester.pumpAndSettle();
       expect(find.text('GPT-4o | OpenAI'), findsOneWidget);
@@ -327,7 +362,8 @@ void main() {
       await tester.tap(_inSheet('保存'));
       await tester.pumpAndSettle();
       await _waitForPrefs(
-          (prefs) => prefs.getString('system_title_model_id') == 'model-b');
+        (prefs) => prefs.getString('system_title_model_id') == 'model-b',
+      );
       expect(await _prefsValue('system_title_model_id'), 'model-b');
       expect(await _prefsValue('system_title_model_provider'), 'OpenAI');
     });
@@ -403,7 +439,8 @@ void main() {
       await tester.tap(_inSheet('保存'));
       await tester.pumpAndSettle();
       await _waitForPrefs(
-          (prefs) => prefs.getString('system_title_model_id') == null);
+        (prefs) => prefs.getString('system_title_model_id') == null,
+      );
       expect(await _prefsValue('system_title_model_id'), isNull);
       expect(await _prefsValue('system_title_model_name'), isNull);
     });

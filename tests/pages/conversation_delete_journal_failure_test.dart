@@ -64,6 +64,15 @@ class _RollbackObserver {
 
 const _journalName = 'conversation_stream_checkpoints.jsonl';
 
+/// Disposing a container queues its final persistence pass. Drain that queue
+/// while this test still owns the documents directory, otherwise the write can
+/// resolve the next test's directory and clear its fresh journal.
+Future<void> _disposeAndDrain(ProviderContainer container) async {
+  final notifier = container.read(conversationsProvider.notifier);
+  container.dispose();
+  await notifier.waitForPersistenceQueueForTesting();
+}
+
 Conversation _conversation() => Conversation(
       id: 'delete-test',
       title: 'Delete test',
@@ -388,7 +397,7 @@ void main() {
       final notifier = container.read(conversationsProvider.notifier);
       await notifier.ready;
       final conversation = _conversation();
-      container.dispose();
+      await _disposeAndDrain(container);
       await notifier.restoreDeletedConversations(
         [conversation],
         originalOrder: [conversation],
@@ -397,7 +406,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('conversations', '[]');
       final replayContainer = ProviderContainer();
-      addTearDown(replayContainer.dispose);
+      addTearDown(() => _disposeAndDrain(replayContainer));
       await replayContainer.read(conversationsProvider.notifier).ready;
       expect(
         replayContainer.read(conversationsProvider).single.id,
@@ -447,7 +456,7 @@ void main() {
         ].map(jsonEncode).join('\n'),
       );
       final replayContainer = ProviderContainer();
-      addTearDown(replayContainer.dispose);
+      addTearDown(() => _disposeAndDrain(replayContainer));
       await replayContainer.read(conversationsProvider.notifier).ready;
       expect(
         replayContainer
@@ -479,7 +488,7 @@ void main() {
         }),
       );
       final fallbackContainer = ProviderContainer();
-      addTearDown(fallbackContainer.dispose);
+      addTearDown(() => _disposeAndDrain(fallbackContainer));
       await fallbackContainer.read(conversationsProvider.notifier).ready;
       expect(
         fallbackContainer
@@ -541,7 +550,7 @@ void main() {
         }),
       );
       final laterDeleteContainer = ProviderContainer();
-      addTearDown(laterDeleteContainer.dispose);
+      addTearDown(() => _disposeAndDrain(laterDeleteContainer));
       await laterDeleteContainer.read(conversationsProvider.notifier).ready;
       expect(laterDeleteContainer.read(conversationsProvider), isEmpty);
 
@@ -560,7 +569,7 @@ void main() {
       );
       await File(p.join(root.path, _journalName)).writeAsString('');
       final supersededContainer = ProviderContainer();
-      addTearDown(supersededContainer.dispose);
+      addTearDown(() => _disposeAndDrain(supersededContainer));
       await supersededContainer.read(conversationsProvider.notifier).ready;
       expect(supersededContainer.read(conversationsProvider), isEmpty);
 
@@ -593,7 +602,7 @@ void main() {
         ].map(jsonEncode).join('\n'),
       );
       final newerRestoreContainer = ProviderContainer();
-      addTearDown(newerRestoreContainer.dispose);
+      addTearDown(() => _disposeAndDrain(newerRestoreContainer));
       await newerRestoreContainer.read(conversationsProvider.notifier).ready;
       expect(
         newerRestoreContainer.read(conversationsProvider).single.title,

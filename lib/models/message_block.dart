@@ -62,7 +62,11 @@ class ToolCallBlock extends MessageBlock {
 
   /// 工具结果被 prune 的时间戳（软删除标记）。
   /// 非 null 时 [result] 已被替换为占位文本。
+  final String? loadedSkillId;
+  final String? loadedSkillName;
+  final bool presentationOnly;
   final DateTime? compactedAt;
+  final Map<String, dynamic> extraFields;
 
   const ToolCallBlock({
     required this.id,
@@ -70,7 +74,11 @@ class ToolCallBlock extends MessageBlock {
     this.arguments = const {},
     this.status = ToolCallStatus.pending,
     this.result,
+    this.loadedSkillId,
+    this.loadedSkillName,
+    this.presentationOnly = false,
     this.compactedAt,
+    this.extraFields = const {},
   });
 
   factory ToolCallBlock.fromMap(Map<String, dynamic> map) {
@@ -90,7 +98,26 @@ class ToolCallBlock extends MessageBlock {
       arguments: args is Map ? Map<String, dynamic>.from(args) : const {},
       status: _parseStatus(map['status'] as String?),
       result: map['result'] as String?,
+      loadedSkillId: map['loadedSkillId'] as String?,
+      loadedSkillName: map['loadedSkillName'] as String?,
+      presentationOnly: map['presentationOnly'] == true,
       compactedAt: compactedAt,
+      extraFields: Map<String, dynamic>.fromEntries(
+        map.entries.where(
+          (entry) => !const {
+            'type',
+            'id',
+            'name',
+            'arguments',
+            'status',
+            'result',
+            'loadedSkillId',
+            'loadedSkillName',
+            'presentationOnly',
+            'compactedAt',
+          }.contains(entry.key),
+        ),
+      ),
     );
   }
 
@@ -103,12 +130,16 @@ class ToolCallBlock extends MessageBlock {
 
   @override
   Map<String, dynamic> toMap() => {
+        ...extraFields,
         'type': 'tool_call',
         'id': id,
         'name': name,
         'arguments': arguments,
         'status': status.name,
         if (result != null) 'result': result,
+        if (loadedSkillId != null) 'loadedSkillId': loadedSkillId,
+        if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
+        if (presentationOnly) 'presentationOnly': presentationOnly,
         if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
       };
 
@@ -123,7 +154,11 @@ class ToolCallBlock extends MessageBlock {
         arguments: Map.from(arguments),
         status: status ?? this.status,
         result: result ?? this.result,
+        loadedSkillId: loadedSkillId,
+        loadedSkillName: loadedSkillName,
+        presentationOnly: presentationOnly,
         compactedAt: compactedAt ?? this.compactedAt,
+        extraFields: extraFields,
       );
 }
 

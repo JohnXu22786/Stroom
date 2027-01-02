@@ -1,34 +1,41 @@
 part of 'home_page.dart';
 
-/// Both navigation layouts use the same Phosphor assets and selection state.
+/// Both navigation layouts share the same destination icon state.
 class _HomeDestinationIcon extends StatelessWidget {
-  const _HomeDestinationIcon({required this.page, required this.selected});
+  const _HomeDestinationIcon({
+    required this.page,
+    required this.selected,
+    this.compact = false,
+  });
 
   final AppPage page;
   final bool selected;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     const duration = Duration(milliseconds: 200);
+    final iconFamily = page == AppPage.home ? 'mingcute' : 'phosphor';
     final icon = SvgPicture.asset(
-      'assets/icons/phosphor/${page.name}_${selected ? 'fill' : 'regular'}.svg',
+      'assets/icons/$iconFamily/${page.name}_${selected ? 'fill' : 'regular'}.svg',
       key: ValueKey(selected),
       width: 24,
       height: 24,
       colorFilter: ColorFilter.mode(
-          selected ? colors.onSurface : colors.onSurfaceVariant,
-          BlendMode.srcIn),
+        selected ? colors.onSurface : colors.onSurfaceVariant,
+        BlendMode.srcIn,
+      ),
       excludeFromSemantics: true,
     );
     return AnimatedContainer(
       duration: reduceMotion ? Duration.zero : duration,
-      width: 66,
-      height: 40,
+      width: compact ? 62 : 66,
+      height: compact ? 38 : 40,
       decoration: BoxDecoration(
         color: selected ? colors.surfaceContainerHighest : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 19 : 20),
       ),
       child: Center(
         child: reduceMotion
@@ -39,14 +46,16 @@ class _HomeDestinationIcon extends StatelessWidget {
   }
 }
 
-/// Icon-only bottom navigation using the Phosphor regular and fill designs.
+/// Icon-only bottom navigation with regular and filled destination designs.
 class _HomeBottomNavigationBar extends StatelessWidget {
   const _HomeBottomNavigationBar({
+    required this.blocker,
     required this.selectedIndex,
     required this.labels,
     required this.onDestinationSelected,
   });
 
+  final ValueListenable<HomeNavigationTapBlocker?> blocker;
   final int selectedIndex;
   final List<String> labels;
   final ValueChanged<int> onDestinationSelected;
@@ -54,48 +63,131 @@ class _HomeBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surface,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
+    return ValueListenableBuilder<HomeNavigationTapBlocker?>(
+      valueListenable: blocker,
+      builder: (context, activeBlocker, child) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ExcludeFocus(
+            excluding: activeBlocker != null,
+            child: ExcludeSemantics(
+              excluding: activeBlocker != null,
+              child: child!,
+            ),
+          ),
+          if (activeBlocker != null)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: activeBlocker.onSwipeDismiss == null
+                    ? null
+                    : (_) => activeBlocker.onSwipeDismiss!(),
+                child: ModalBarrier(
+                  key: const ValueKey('home-navigation-blocker'),
+                  color: activeBlocker.scrimColor,
+                  dismissible: true,
+                  onDismiss: activeBlocker.onDismiss,
+                  semanticsLabel: activeBlocker.label,
+                ),
+              ),
+            ),
+        ],
+      ),
       child: SafeArea(
-        child: SizedBox(
-          height: 88,
-          child: Semantics(
-            key: const ValueKey('home-bottom-navigation'),
-            role: SemanticsRole.tabBar,
-            explicitChildNodes: true,
-            container: true,
-            child: Row(
-              children: [
-                for (var index = 0; index < labels.length; index++)
-                  Expanded(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxWidth = _homeBottomNavigationMaxWidth(
+              constraints.maxWidth,
+            );
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Center(
+                heightFactor: 1,
+                child: SizedBox(
+                  width: maxWidth,
+                  height: 56,
+                  child: Material(
+                    color: colors.brightness == Brightness.light
+                        ? colors.surfaceContainerLowest
+                        : colors.surfaceContainerHigh,
+                    elevation: 3,
+                    shadowColor: colors.shadow.withValues(alpha: .09),
+                    surfaceTintColor: Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: .36),
+                        width: .5,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
                     child: Semantics(
-                      role: SemanticsRole.tab,
-                      label: labels[index],
-                      selected: selectedIndex == index,
-                      button: true,
-                      onTap: () => onDestinationSelected(index),
-                      excludeSemantics: true,
-                      child: InkResponse(
-                        containedInkWell: true,
-                        radius: 36,
-                        onTap: () => onDestinationSelected(index),
-                        child: Center(
-                          child: _HomeDestinationIcon(
-                              page: AppPage.values[index],
-                              selected: selectedIndex == index),
-                        ),
+                      key: const ValueKey('home-bottom-navigation'),
+                      role: SemanticsRole.tabBar,
+                      explicitChildNodes: true,
+                      container: true,
+                      child: Row(
+                        children: [
+                          for (var index = 0; index < labels.length; index++)
+                            Expanded(
+                              child: Semantics(
+                                role: SemanticsRole.tab,
+                                label: labels[index],
+                                selected: selectedIndex == index,
+                                button: true,
+                                onTap: () => onDestinationSelected(index),
+                                excludeSemantics: true,
+                                child: InkResponse(
+                                  containedInkWell: false,
+                                  highlightShape: BoxShape.circle,
+                                  highlightColor: Colors.transparent,
+                                  radius: 36,
+                                  onTap: () => onDestinationSelected(index),
+                                  child: Center(
+                                    child: _HomeDestinationIcon(
+                                      page: AppPage.values[index],
+                                      selected: selectedIndex == index,
+                                      compact: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
+}
+
+double _homeBottomNavigationMaxWidth(double availableWidth) {
+  const stops = <(double, double)>[
+    (360, 288),
+    (430, 320),
+    (600, 344),
+    (800, 400),
+    (1024, 448),
+    (1280, 480),
+  ];
+  if (availableWidth <= stops.first.$1) return stops.first.$2;
+  for (var index = 1; index < stops.length; index++) {
+    final (width, maxWidth) = stops[index];
+    if (availableWidth <= width) {
+      final (previousWidth, previousMaxWidth) = stops[index - 1];
+      final progress =
+          (availableWidth - previousWidth) / (width - previousWidth);
+      return previousMaxWidth + (maxWidth - previousMaxWidth) * progress;
+    }
+  }
+  return stops.last.$2;
 }
 
 extension _HomePageNavigationExt on _HomePageState {
@@ -160,7 +252,9 @@ extension _HomePageNavigationExt on _HomePageState {
         for (final page in AppPage.values)
           NavigationRailDestination(
             icon: _HomeDestinationIcon(
-                page: page, selected: page == selectedPage),
+              page: page,
+              selected: page == selectedPage,
+            ),
             label: _buildNavigationLabel(page),
           ),
       ],
@@ -169,6 +263,7 @@ extension _HomePageNavigationExt on _HomePageState {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     return _HomeBottomNavigationBar(
+      blocker: _navigationModalController.active,
       selectedIndex: ref.watch(selectedPageProvider).index,
       labels: AppPage.values.map(_getPageTitle).toList(),
       onDestinationSelected: _selectDestination,
@@ -183,8 +278,9 @@ extension _HomePageNavigationExt on _HomePageState {
       // The rail gets unbounded width from the shell Row. Keep scaled
       // translations from squeezing the active page out of the viewport.
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 3),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width / 3,
+        ),
         child: ConstrainedText(
           title,
           maxLines: 1,
@@ -195,23 +291,18 @@ extension _HomePageNavigationExt on _HomePageState {
     );
   }
 
-  /// 聊天标签页内容：嵌套导航器，以助手选择页为根路由。
-  /// 用户流程：选择助手 → 选择话题 → 聊天页面。
-  /// 切换其他标签页时该嵌套导航器及其中间路由栈保持不变（状态保留）；
-  /// 再次点击对话标签（双击）时由 [_HomePageState._resetChatNavigator]
-  /// 重置到根路由（助手选择页）。
+  /// Open the retained chat shell directly. Management screens are secondary
+  /// routes, so tab reset returns to the conversation without another ChatPage.
   Widget _buildChatOrAssistantPage() {
     return Navigator(
       key: _chatNavigatorKey,
-      initialRoute: '/assistant-selection',
-      // Flutter 默认的 defaultGenerateInitialRoutes 会把带多段路径的
-      // initialRoute 拆成祖先路由：'/' + '/assistant-selection'。而下面
-      // onGenerateRoute 的 default 分支会把 '/' 也渲染成
-      // AssistantSelectionPage，导致根路由之下还压着一个"幽灵"助手选择页。
-      // 此时在助手选择页按返回键/双击对话标签会先弹掉顶层页面（带返回
-      // 动画）却仍停在助手选择页（弹到了幽灵页），看起来返回无效；只有
-      // 再按一次才会真正回到主页。这里只生成真正的根路由，保持路由栈为
-      // 单根，返回/双击行为恢复预期。
+      // ChatPage observes this retained navigator's routes so pushing a full
+      // page over it starts temporary retention. Popup routes are ignored by
+      // the observer and do not count as leaving the conversation. This must
+      // be distinct from rootRouteObserver, which belongs to MaterialApp.
+      observers: [_chatRouteObserver],
+      initialRoute: '/chat',
+      // Generate exactly one root, avoiding Flutter's implicit '/' ancestor.
       onGenerateInitialRoutes: (navigator, initialRoute) {
         // onGenerateRoute 的 switch 含 default 分支，对任意名称（含 null）
         // 都返回非空路由，因此这里不会返回 null。
@@ -222,11 +313,6 @@ extension _HomePageNavigationExt on _HomePageState {
       },
       onGenerateRoute: (settings) {
         switch (settings.name) {
-          case '/assistant-selection':
-            return MaterialPageRoute(
-              builder: (_) => const AssistantSelectionPage(),
-              settings: settings,
-            );
           case '/topic-selection':
             return MaterialPageRoute(
               builder: (_) => const TopicSelectionPage(),
@@ -243,12 +329,18 @@ extension _HomePageNavigationExt on _HomePageState {
               // message, a heavy cost on every rebuild. (HomePage itself
               // no longer rebuilds per keyboard frame — see home_page.dart
               // _isPortrait.)
-              builder: (_) => const ChatPage(),
+              builder: (_) => ConversationRouteObserverScope(
+                observer: _chatRouteObserver,
+                child: const ChatPage(ensureTopic: true),
+              ),
               settings: settings,
             );
           default:
             return MaterialPageRoute(
-              builder: (_) => const AssistantSelectionPage(),
+              builder: (_) => ConversationRouteObserverScope(
+                observer: _chatRouteObserver,
+                child: const ChatPage(ensureTopic: true),
+              ),
               settings: settings,
             );
         }
@@ -270,7 +362,13 @@ extension _HomePageNavigationExt on _HomePageState {
       case AppPage.files:
         return const FilesPage();
       case AppPage.settings:
-        return const SettingsPage();
+        // The portrait shell extends behind its floating navigation bar.
+        return const SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: SettingsPage(),
+        );
     }
   }
 }

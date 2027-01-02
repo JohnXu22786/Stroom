@@ -6,6 +6,23 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageListenersExt on _ChatPageState {
+  /// A first answer delta can arrive before the final reasoning snapshot.
+  /// The active section may contain a marker or a partial re-entry snapshot.
+  /// Materialize it only at this transition, never on each streamed token.
+  void _sealReasoning(String msgId, String convId) {
+    if (_isReasoningCompletedForMsg[msgId] == true) return;
+    _isReasoningCompletedForMsg[msgId] = true;
+    final sections = _reasoningContents[msgId];
+    if (sections == null || sections.isEmpty) return;
+    final snapshots =
+        ref.read(chatStreamManagerProvider).reasoningSectionsFor(convId);
+    final index = sections.length - 1;
+    if (index < snapshots.length && snapshots[index].isNotEmpty) {
+      _reasoningContents[msgId] = List<String>.of(sections)
+        ..[index] = snapshots[index];
+    }
+  }
+
   /// Registers per-conversation streaming listeners (family providers).
   /// Each listener watches its conversation's family instance. When the
   /// user switches conversations, build() re-executes and the listeners
@@ -64,7 +81,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       }
       _chatSegments[msgId] = updated;
       if (!(_isReasoningCompletedForMsg[msgId] ?? false)) {
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
         _convertStreamingPlaceholderToTextMessage(msgId);
         _rebuildLiveSegments(msgId);
         final rebuilt =
@@ -113,14 +130,18 @@ extension _ChatPageListenersExt on _ChatPageState {
         updated.add('');
       }
       if (updated[next.sectionIndex].isEmpty) {
-        // A marker is enough for the inline reasoning button. Keep active text
-        // in the stream manager and fetch one full snapshot only when the user
-        // opens the reasoning panel.
+        // A marker mounts the row. It consumes deltas for its live preview.
+        // The manager supplies the completed snapshot when the answer starts.
         updated[next.sectionIndex] = ' ';
         _reasoningContents[msgId] = updated;
         shouldRebuild = true;
       }
       if (_isReasoningCompletedForMsg[msgId] ?? false) {
+        // Finalization can publish a throttled tail already included in
+        // the snapshot taken when this section's answer began.
+        if (!shouldRebuild && _restoredThoughtComplete(convId, updated)) {
+          return;
+        }
         _isReasoningCompletedForMsg[msgId] = false;
         shouldRebuild = true;
       }
@@ -161,7 +182,8 @@ extension _ChatPageListenersExt on _ChatPageState {
       final msgId = _streamingMsgId ?? ref.read(streamingMsgIdProvider(convId));
       if (msgId == null) return;
       if ((_reasoningContents[msgId]?.length ?? 0) > 0) {
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
+        _rebuildLiveSegments(msgId);
         _refreshStreamingBubble(msgId);
       }
     });
@@ -190,16 +212,25 @@ extension _ChatPageListenersExt on _ChatPageState {
         // erase its retained cards and reasoning sections.
         return;
       }
+      // Re-entry publishes the live thought before replaying all text
+      // chunks. Text from an earlier tool round cannot seal this thought.
+      final sections = _reasoningContents[msgId];
+      if (sections != null && !_restoredThoughtComplete(convId, sections)) {
+        _isReasoningCompletedForMsg[msgId] = false;
+        _rebuildLiveSegments(msgId);
+        _refreshStreamingBubble(msgId);
+        return;
+      }
       if (!next.any((section) => section.isNotEmpty)) {
         // Empty text chunks are published at tool-round boundaries. Keep the
         // TextStream placeholder so tool-only rounds render through their
         // live segments without prematurely switching bubble builders.
-        _isReasoningCompletedForMsg[msgId] = true;
+        _sealReasoning(msgId, convId);
         _rebuildLiveSegments(msgId);
         return;
       }
       final reasoningWasCompleted = _isReasoningCompletedForMsg[msgId] ?? false;
-      _isReasoningCompletedForMsg[msgId] = true;
+      _sealReasoning(msgId, convId);
       // Switch the placeholder to the normal assistant bubble without
       // copying the growing reply into the chat controller. Text is rendered
       // from the live segments below.
@@ -248,7 +279,6 @@ extension _ChatPageListenersExt on _ChatPageState {
       _liveMarkdownSearchPreviews.remove('$msgId:0');
       _liveMarkdownAppendCounts.remove('$msgId:0');
       _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-      _streamingFenceInfoCaches.remove('$msgId:0');
       _updateLiveMarkdownSegment(
         msgId,
         StreamingTextAppend(
@@ -285,7 +315,6 @@ extension _ChatPageListenersExt on _ChatPageState {
         _liveMarkdownSearchPreviews.remove(previewKey);
         _liveMarkdownAppendCounts.remove(previewKey);
         _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-        _streamingFenceInfoCaches.remove(previewKey);
         _legacyFullReplyGenerations[key] =
             (_legacyFullReplyGenerations[key] ?? 0) + 1;
         _chatSegments[msgId] = segments!
@@ -305,7 +334,6 @@ extension _ChatPageListenersExt on _ChatPageState {
       _liveMarkdownSearchPreviews.remove(previewKey);
       _liveMarkdownAppendCounts.remove(previewKey);
       _streamingSearchOccurrenceCache.remove('$msgId:live-chunk:0');
-      _streamingFenceInfoCaches.remove(previewKey);
       _legacyFullReplyGenerations[key] =
           (_legacyFullReplyGenerations[key] ?? 0) + 1;
     }
@@ -338,13 +366,12 @@ extension _ChatPageListenersExt on _ChatPageState {
               0,
               (length, fragment) => length + fragment.length,
             ) <=
-            _LiveMarkdownSearchPreview._maxLength;
+            LiveMarkdownPreview.maxLength;
     final seed = existingText == null ||
             existingText.liveMarkdownAppend != null ||
             (existingFragments != null && !canSeedFragments) ||
             (existingFragments == null &&
-                existingText.text.length >
-                    _LiveMarkdownSearchPreview._maxLength)
+                existingText.text.length > LiveMarkdownPreview.maxLength)
         ? ''
         : existingFragments?.join() ?? existingText.text;
     final previewKey = '$msgId:${next.chunkIndex}';
@@ -362,7 +389,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       var preview = _liveMarkdownSearchPreviews[previewKey];
       if (preview == null) {
         if (legacySnapshot != null) {
-          preview = _LiveMarkdownSearchPreview(
+          preview = LiveMarkdownPreview(
             legacySnapshot,
             initialUpdates: appendCount,
             lastSequence: next.sequence,
@@ -372,14 +399,14 @@ extension _ChatPageListenersExt on _ChatPageState {
           final manager = ref.read(chatStreamManagerProvider);
           final publishedLength =
               manager.publishedTextChunkLengthFor(convId, next.chunkIndex);
-          if (publishedLength > _LiveMarkdownSearchPreview._maxLength) {
+          if (publishedLength > LiveMarkdownPreview.maxLength) {
             final excerpt = manager.publishedTextChunkExcerptFor(
               convId,
               next.chunkIndex,
-              _LiveMarkdownSearchPreview._maxLength,
+              LiveMarkdownPreview.maxLength,
             );
             if (excerpt != null && excerpt.length == 2) {
-              preview = _LiveMarkdownSearchPreview.fromExcerpt(
+              preview = LiveMarkdownPreview.fromExcerpt(
                 excerpt[0],
                 excerpt[1],
                 sourceLength: publishedLength,
@@ -393,7 +420,7 @@ extension _ChatPageListenersExt on _ChatPageState {
             final initialText = next.chunkIndex < chunks.length
                 ? chunks[next.chunkIndex]
                 : '$seed${next.text}';
-            preview = _LiveMarkdownSearchPreview(
+            preview = LiveMarkdownPreview(
               initialText,
               initialUpdates: appendCount,
               lastSequence: next.sequence,
@@ -404,7 +431,7 @@ extension _ChatPageListenersExt on _ChatPageState {
       } else if (preview.lastSequence != null &&
           next.sequence > preview.lastSequence! + 1) {
         if (legacySnapshot != null) {
-          preview = _LiveMarkdownSearchPreview(
+          preview = LiveMarkdownPreview(
             legacySnapshot,
             initialUpdates: appendCount,
             lastSequence: next.sequence,
@@ -414,13 +441,13 @@ extension _ChatPageListenersExt on _ChatPageState {
           final manager = ref.read(chatStreamManagerProvider);
           final publishedLength =
               manager.publishedTextChunkLengthFor(convId, next.chunkIndex);
-          if (publishedLength > _LiveMarkdownSearchPreview._maxLength) {
+          if (publishedLength > LiveMarkdownPreview.maxLength) {
             // Recover oversized previews from a bounded source excerpt rather
             // than copying the full published chunk during gap recovery.
             final excerpt = manager.publishedTextChunkExcerptFor(
               convId,
               next.chunkIndex,
-              _LiveMarkdownSearchPreview._maxLength,
+              LiveMarkdownPreview.maxLength,
             );
             if (excerpt != null && excerpt.length == 2) {
               preview.recoverWithExcerpt(
@@ -438,7 +465,7 @@ extension _ChatPageListenersExt on _ChatPageState {
             final publishedText = next.chunkIndex < chunks.length
                 ? chunks[next.chunkIndex]
                 : '${seed}${next.text}';
-            preview = _LiveMarkdownSearchPreview(
+            preview = LiveMarkdownPreview(
               publishedText,
               initialUpdates: appendCount,
               lastSequence: next.sequence,
@@ -455,7 +482,7 @@ extension _ChatPageListenersExt on _ChatPageState {
     _livePlainTextFragments.remove('$msgId:${next.chunkIndex}');
 
     if (!(_isReasoningCompletedForMsg[msgId] ?? false)) {
-      _isReasoningCompletedForMsg[msgId] = true;
+      _sealReasoning(msgId, convId);
       _convertStreamingPlaceholderToTextMessage(msgId);
       _rebuildLiveSegments(msgId);
     }
@@ -468,6 +495,9 @@ extension _ChatPageListenersExt on _ChatPageState {
     final segment = TextSegment(
       '',
       chunkIndex: next.chunkIndex,
+      // A legacy reset or replacement clears the append count.
+      hadMarkdownText: (legacySnapshot == null || priorAppendCount > 0) &&
+          (existingText?.hasVisibleText ?? false),
       liveMarkdownAppend: next.text,
       liveMarkdownSequence: next.sequence,
       liveMarkdownSeed: seed,
@@ -512,7 +542,10 @@ extension _ChatPageListenersExt on _ChatPageState {
   /// previous conversation doesn't affect the new one.
   void _registerActiveConversationListener() {
     ref.listen(activeConversationIdProvider, (prev, next) {
-      if (next != prev) _conversationLoadGeneration++;
+      if (next != prev) {
+        _conversationLoadGeneration++;
+        _clearJumpPanelSelection();
+      }
       if (next == null && next != prev) {
         if (_isInitialChatLoadPending) {
           setState(() => _isInitialChatLoadPending = false);
@@ -689,16 +722,8 @@ extension _ChatPageListenersExt on _ChatPageState {
           if (!mounted) return;
           // 供应商配置可能连带改了拖动排序（model_order，与供应商页
           // 共享）：先重载顺序再重配，避免"列表第一个"兜底用旧顺序。
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            if (!mounted) return;
-            final savedOrder = prefs.getStringList('model_order');
-            if (savedOrder != null && savedOrder.isNotEmpty) {
-              setState(() => _savedModelOrder = savedOrder);
-            }
-          } catch (e) {
-            debugPrint('entries listener reload model_order failed: $e');
-          }
+          await _reloadModelOrder();
+          if (!mounted) return;
           _configureAdapter();
           // Re-initialize built-in and MCP tools with the updated provider
           // data. initializeMcpServers is lazy (publishes placeholders only,
@@ -710,11 +735,6 @@ extension _ChatPageListenersExt on _ChatPageState {
           // initializeMcpServers 只同步发布占位工具定义（不做任何网络
           // 连接，连接在工具被调用时按需建立）。
           await _adapter.initializeMcpServers(entriesState);
-          // MCP tools discovered on this late path (load() completed after the
-          // initial _initialize snapshot) must be auto-enabled for
-          // conversations without explicit prefs — same as the _initialize
-          // path — so the tool badge/list shows the full count.
-          if (mounted) _resolveEnabledToolsForActiveConversation();
           if (mounted) setState(() {});
           // _configureAdapter resets the adapter to model 0 and already
           // re-applies the active conversation's model (per-conversation

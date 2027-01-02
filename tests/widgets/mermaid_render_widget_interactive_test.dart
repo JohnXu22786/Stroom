@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/widgets/mermaid_canvas.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 
@@ -40,11 +41,12 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byTooltip('View source'));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.code));
     await tester.pumpAndSettle();
     expect(find.text('graph TD\nA-->B'), findsOneWidget);
-    final hidden = find.byIcon(Icons.zoom_in, skipOffstage: false);
-    expect(Focus.of(tester.element(hidden)).canRequestFocus, isFalse);
+    expect(find.byIcon(Icons.zoom_in, skipOffstage: false), findsNothing);
     expect(tester.getSize(find.byIcon(Icons.image).last).height,
         lessThanOrEqualTo(20));
     await tester.tap(find.byTooltip('View diagram').last);
@@ -85,6 +87,16 @@ void main() {
     await tester.ensureVisible(find.byType(OutlinedButton));
     await tester.pumpAndSettle();
     expect(find.byType(OutlinedButton).hitTestable(), findsOneWidget);
+    final canvasKey =
+        tester.widget<MermaidCanvas>(find.byType(MermaidCanvas)).key;
+    await tester.tap(find.byType(OutlinedButton));
+    await tester.pump();
+    expect(
+      tester.widget<MermaidCanvas>(find.byType(MermaidCanvas)).key,
+      isNot(same(canvasKey)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Diagram rendering error'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -101,7 +113,9 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: MermaidRenderWidget(mermaidCode: code))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('View source'));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.code));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.save));
     await tester.pumpAndSettle();
@@ -125,7 +139,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('Save'));
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.save));
     await tester.pumpAndSettle();
     expect(find.byType(FolderPickerDialog), findsOneWidget);
     await tester.tap(find.text('Root'));

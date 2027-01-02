@@ -1,3 +1,5 @@
+void installLinuxPreferencesStore() {}
+
 Future<Map<String, Object?>> readValues(Set<String> keys) async =>
     throw UnsupportedError('Desktop preference files are unavailable.');
 

@@ -947,10 +947,20 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
             }
           }
           final callsChanged = existing == null ||
-              jsonEncode(calls.values.map((call) => call.toMap()).toList()) !=
+              jsonEncode(
+                    calls.values
+                        .map(
+                          (call) =>
+                              call.toMap(includeSkillContentSnapshot: true),
+                        )
+                        .toList(),
+                  ) !=
                   jsonEncode(
                     (existing.toolCalls ?? const <ToolCallData>[])
-                        .map((call) => call.toMap())
+                        .map(
+                          (call) =>
+                              call.toMap(includeSkillContentSnapshot: true),
+                        )
                         .toList(),
                   );
           final roundStartsRaw = record['toolCallRoundStarts'];
@@ -1221,13 +1231,16 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
                     Map<String, dynamic>.from(item),
                   );
                   if (conversation.isTemporary &&
+                      conversation.temporaryExpiresAt != null &&
                       conversation.temporaryExpiryVersion <
                           kTemporaryConversationDurationVersion) {
                     // Version 0 records used a 24-hour window. Store the
                     // adjusted expiry and version in the same JSON write.
-                    conversation.temporaryExpiresAt = conversation
-                        .temporaryExpiresAt!
-                        .subtract(const Duration(hours: 23));
+                    if (conversation.temporaryExpiryVersion == 0) {
+                      conversation.temporaryExpiresAt = conversation
+                          .temporaryExpiresAt!
+                          .subtract(const Duration(hours: 23));
+                    }
                     conversation.temporaryExpiryVersion =
                         kTemporaryConversationDurationVersion;
                     item['temporaryExpiresAt'] =
@@ -1505,6 +1518,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
       // previous good save before _load completes.
       _loadHasRun = true;
       if (mounted) {
+        unawaited(_initializeRecoveredTemporaryDeadlines());
         // 启动临时对话 tick 并立即清理加载期间已到期的临时对话
         // （不等首轮 tick，避免过期对话在启动瞬间仍可见）。
         _syncTemporaryTimer();
@@ -1581,14 +1595,31 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
     }
   }
 
-  Future<void> _persistActiveId() async {
+  Future<void> _persistActiveId({String? previousId}) async {
     try {
       // 在 await 之前捕获 activeId：notifier 可能在 getInstance 的
       // 异步间隙被 dispose，之后再用 _ref.read 会抛错。
       final activeId = _ref.read(activeConversationIdProvider);
+      final assistantId =
+          state.where((c) => c.id == activeId).firstOrNull?.assistantId;
+      final previousAssistantId = previousId == null
+          ? null
+          : state.where((c) => c.id == previousId).firstOrNull?.assistantId;
       final prefs = await SharedPreferences.getInstance();
       if (activeId != null) {
-        await prefs.setString('active_conversation_id', activeId);
+        // Issue both writes together so a later unbound selection cannot
+        // overtake an older bound selection in either preference.
+        await Future.wait([
+          prefs.setString('active_conversation_id', activeId),
+          // The restored topic may predate per-assistant preferences. Save
+          // it on every route away, including global search.
+          if (previousId != null &&
+              previousAssistantId != null &&
+              previousAssistantId != assistantId)
+            prefs.setString('chat_last_topic_$previousAssistantId', previousId),
+          if (assistantId != null)
+            prefs.setString('chat_last_topic_$assistantId', activeId),
+        ]);
       } else {
         await prefs.remove('active_conversation_id');
       }
@@ -1738,7 +1769,11 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
       // Capture serialized copies so attachment cleanup is checked against
       // the exact snapshot this write will persist.
       snapshot = state
-          .map((conversation) => Conversation.fromMap(conversation.toMap()))
+          .map(
+            (conversation) => Conversation.fromMap(
+              conversation.toMap(includeSkillContentSnapshots: true),
+            ),
+          )
           .toList();
     } catch (_) {
       // Notifier was already disposed before we could snapshot. Nothing we
@@ -1779,6 +1814,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           return false;
         }
       }
+      await beforeConversationPersistForTesting?.call();
       final persisted = await _persistSnapshot(
         snapshot,
         requestGeneration,
@@ -1929,8 +1965,9 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         // Keep a copy across the asynchronous delete. A newer snapshot may
         // acquire this exact path while deleteFile is in flight.
         final originalFiles = <String, Uint8List>{};
-        for (final identity
-            in AttachmentStorage.deletionIdentities(storagePath)) {
+        for (final identity in AttachmentStorage.deletionIdentities(
+          storagePath,
+        )) {
           final bytes = await AttachmentStorage.readFile(identity);
           if (bytes != null) originalFiles[identity] = bytes;
         }
@@ -1942,8 +1979,9 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         if (mounted) stillProtected.addAll(_attachmentPathsInSnapshot(state));
         final stillProtectedIdentities = <String>{};
         for (final path in stillProtected) {
-          stillProtectedIdentities
-              .addAll(AttachmentStorage.deletionIdentities(path));
+          stillProtectedIdentities.addAll(
+            AttachmentStorage.deletionIdentities(path),
+          );
         }
         if (AttachmentStorage.deletionIdentities(storagePath)
             .any(stillProtectedIdentities.contains)) {
@@ -1962,8 +2000,9 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         }
         final reintroducedIdentities = <String>{};
         for (final path in reintroducedPaths) {
-          reintroducedIdentities
-              .addAll(AttachmentStorage.deletionIdentities(path));
+          reintroducedIdentities.addAll(
+            AttachmentStorage.deletionIdentities(path),
+          );
         }
         if (AttachmentStorage.deletionIdentities(storagePath)
             .any(reintroducedIdentities.contains)) {
@@ -2017,7 +2056,9 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
         );
         // Preserve a newer request queued while this delete was in flight.
         if (identical(
-            _pendingDraftAttachmentCacheDeletes[cache], cleanupRequest)) {
+          _pendingDraftAttachmentCacheDeletes[cache],
+          cleanupRequest,
+        )) {
           _pendingDraftAttachmentCacheDeletes.remove(cache);
         }
       } catch (error) {
@@ -2076,7 +2117,10 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
     // Tier 1: full save
     try {
       final records = <dynamic>[
-        ...snapshot.map((conversation) => conversation.toMap()),
+        ...snapshot.map(
+          (conversation) =>
+              conversation.toMap(includeSkillContentSnapshots: true),
+        ),
         ..._unparsedConversationRecords,
       ];
       final referencedPaths = _attachmentPathsInSnapshot(snapshot);
@@ -2088,10 +2132,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
       if (!await prefs.setString('conversations', json)) {
         throw StateError('conversation save returned false');
       }
-      _recordRecoveryCanonicalWrite(
-        preserveNewerConversationsJson,
-        json,
-      );
+      _recordRecoveryCanonicalWrite(preserveNewerConversationsJson, json);
       if (await _markSupersededRestorationSnapshots(snapshot) &&
           await _clearStreamCheckpoints()) {
         await _clearPendingRestoredConversationMarker();
@@ -2140,6 +2181,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
               assistantId: c.assistantId,
               draftText: c.draftText,
               draftAttachments: c.draftAttachments,
+              draftInlineReferences: c.draftInlineReferences,
               enabledMcpToolNames: c.enabledMcpToolNames,
               hasExplicitEnabledMcpTools: c.hasExplicitEnabledMcpTools,
               contextSummary: c.contextSummary,
@@ -2163,7 +2205,10 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           )
           .toList();
       final records = <dynamic>[
-        ...stripped.map((conversation) => conversation.toMap()),
+        ...stripped.map(
+          (conversation) =>
+              conversation.toMap(includeSkillContentSnapshots: true),
+        ),
         ..._unparsedConversationRecords,
       ];
       final referencedPaths = _attachmentPathsInSnapshot(stripped);
@@ -2175,10 +2220,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
       if (!await prefs.setString('conversations', json)) {
         throw StateError('stripped conversation save returned false');
       }
-      _recordRecoveryCanonicalWrite(
-        preserveNewerConversationsJson,
-        json,
-      );
+      _recordRecoveryCanonicalWrite(preserveNewerConversationsJson, json);
       if (await _markSupersededRestorationSnapshots(stripped) &&
           await _clearStreamCheckpoints()) {
         await _clearPendingRestoredConversationMarker();

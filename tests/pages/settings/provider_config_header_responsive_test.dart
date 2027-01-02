@@ -9,6 +9,7 @@ class _ProviderEntriesNotifier extends ProviderEntriesNotifier {
   _ProviderEntriesNotifier() {
     state = ProviderEntriesState(
       entries: [ProviderEntry(id: 'test_llm', type: 'llm', name: 'LLM')],
+      llmCredentialMigrationUnavailable: true,
     );
   }
 }
@@ -42,9 +43,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
             home: const ProviderConfigPage(entryId: 'test_llm'),
@@ -96,9 +96,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(textScale),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(textScale)),
               child: child!,
             ),
             home: const ProviderConfigPage(entryId: 'test_llm'),

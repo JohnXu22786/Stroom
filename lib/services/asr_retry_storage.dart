@@ -2330,6 +2330,10 @@ class AsrRetryConfigSnapshot {
     required String apiKey,
     required String liveHost,
     required String liveModel,
+    String? credentialRef,
+    String? credentialOrigin,
+    String? credentialConnector,
+    String? credentialOwnerType,
   }) {
     final safeLiveHost = _sanitizeHost(liveHost, configuredApiKey: apiKey);
     if (safeLiveHost.isEmpty || safeLiveHost != host) {
@@ -2348,6 +2352,10 @@ class AsrRetryConfigSnapshot {
     return AsrConfig(
       host: liveHost,
       apiKey: apiKey,
+      credentialRef: credentialRef,
+      credentialOrigin: credentialOrigin,
+      credentialConnector: credentialConnector,
+      credentialOwnerType: credentialOwnerType,
       model: resolvedModel,
       language: _safeRetryLanguage(language, configuredApiKey: apiKey),
       typeConfig: _sanitizeMap(typeConfig, configuredApiKey: apiKey),

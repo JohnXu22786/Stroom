@@ -111,6 +111,89 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('preset upgrades preserve service identity and opt-out', () async {
+    final notifier = ProviderEntriesNotifier();
+    await notifier.load();
+    final entries = notifier.state.entries;
+    final preset = entries
+        .firstWhere((e) => e.type == 'mcp')
+        .configs
+        .firstWhere((c) => c.providerName == 'Firecrawl');
+    preset.enabled = false;
+    preset.models.first.typeConfig['transport'] = 'legacy';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        'provider_entries', jsonEncode(entries.map((e) => e.toMap()).toList()));
+    final migrated = ProviderEntriesNotifier();
+    await migrated.load();
+    final updated = migrated.state.entries
+        .firstWhere((e) => e.type == 'mcp')
+        .configs
+        .firstWhere((c) => c.providerName == 'Firecrawl');
+    expect(updated.models.first.typeConfig['transport'], isNot('legacy'));
+    expect(updated.id, preset.id);
+    expect(updated.enabled, isFalse);
+  });
+
+  test('built-in tool enablement persists and feeds global tool policy',
+      () async {
+    final notifier = ProviderEntriesNotifier();
+    await notifier.load();
+
+    var mcpEntry =
+        notifier.state.entries.firstWhere((entry) => entry.type == 'mcp');
+    final searchPresetNames = {'Firecrawl', 'Zhipu'};
+    expect(
+      mcpEntry.configs
+          .where((config) => searchPresetNames.contains(config.providerName))
+          .every((config) => config.groupId == builtinSearchMcpGroupId),
+      isTrue,
+    );
+
+    final oldEntries = notifier.state.entries.map((entry) {
+      if (entry.type != 'mcp') return entry;
+      final configs = entry.configs.map((config) => config.copy()).toList();
+      for (final config in configs) {
+        if (searchPresetNames.contains(config.providerName)) {
+          config.groupId = builtinMcpServicesGroupId;
+        }
+      }
+      return ProviderEntry(
+        id: entry.id,
+        type: entry.type,
+        name: entry.name,
+        configs: configs,
+        enabled: entry.enabled,
+      );
+    }).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'provider_entries',
+      jsonEncode(oldEntries.map((entry) => entry.toMap()).toList()),
+    );
+    final migrated = ProviderEntriesNotifier();
+    await migrated.load();
+    mcpEntry =
+        migrated.state.entries.firstWhere((entry) => entry.type == 'mcp');
+    expect(
+      mcpEntry.configs
+          .where((config) => searchPresetNames.contains(config.providerName))
+          .every((config) => config.groupId == builtinSearchMcpGroupId),
+      isTrue,
+    );
+
+    await migrated.setBuiltinToolEnabled('todowrite', false);
+
+    expect(migrated.state.disabledBuiltinToolNames, {'todowrite'});
+    expect(disabledMcpToolNames(migrated.state), {'todowrite'});
+    expect(prefs.getStringList('disabled_builtin_tool_names'), ['todowrite']);
+
+    final restored = ProviderEntriesNotifier();
+    await restored.load();
+    expect(restored.state.disabledBuiltinToolNames, {'todowrite'});
+    expect(disabledMcpToolNames(restored.state), {'todowrite'});
+  });
+
   group('ProviderEntriesNotifier.load - corrupt data handling', () {
     test('non-list legacy chat_configs are backed up before removal', () async {
       const legacyJson = '{"providerName":"Recover me","key":"secret"}';

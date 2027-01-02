@@ -17,6 +17,7 @@ void main() {
         'providerName': 'Example provider',
         'host': 'https://example.com',
         'key': 'test-key',
+        'apiProtocol': 'anthropic.messages',
         'models': [
           {'name': 'Example model', 'modelId': 'example-model'},
         ],
@@ -32,12 +33,14 @@ void main() {
       final entries = (jsonDecode(migratedJson) as List).cast<Map>();
       final entry = entries.single;
       expect(entry.containsKey('providerName'), isFalse);
+      expect(entry.containsKey('apiProtocol'), isFalse);
       final configs = (entry['configs'] as List).cast<Map>();
       expect(configs, hasLength(1));
       final config = configs.single;
       expect(config['providerName'], 'Example provider');
       expect(config['host'], 'https://example.com');
       expect(config['key'], 'test-key');
+      expect(config['apiProtocol'], 'anthropic.messages');
       expect((config['id'] as String), startsWith('config_'));
       final models = (config['models'] as List).cast<Map>();
       expect(models, hasLength(1));

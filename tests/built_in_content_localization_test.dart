@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/services/assistant_catalog_service.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -213,6 +217,7 @@ void main() {
     testWidgets('built-in prompt market renders English, Chinese, and German', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues({});
       Future<void> pumpMarket(Locale locale) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -235,12 +240,14 @@ void main() {
 
       await pumpMarket(const Locale('en', 'US'));
       expect(find.text('Add assistant'), findsOneWidget);
-      expect(find.text('Built-in'), findsOneWidget);
-      expect(find.text('Import'), findsOneWidget);
+      expect(find.text('Official assistants'), findsOneWidget);
+      expect(find.text('Link import'), findsOneWidget);
+      await tester.tap(find.byTooltip('Local templates'));
+      await tester.pumpAndSettle();
       expect(find.text('General Assistant'), findsOneWidget);
       expect(
         find.text(
-          'Browse ready-to-use assistants. Tap one to preview it before adding.',
+          'Search built-in assistants',
         ),
         findsOneWidget,
       );
@@ -248,18 +255,22 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMarket(const Locale('zh', 'CN'));
       expect(find.text('添加助手'), findsOneWidget);
-      expect(find.text('内置助手'), findsOneWidget);
-      expect(find.text('导入助手'), findsOneWidget);
+      expect(find.text('官方助手'), findsOneWidget);
+      expect(find.text('链接导入'), findsOneWidget);
+      await tester.tap(find.byTooltip('本地模板'));
+      await tester.pumpAndSettle();
       expect(find.text('通用助手'), findsOneWidget);
-      expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
+      expect(find.text('搜索内置助手'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpMarket(const Locale('de', 'DE'));
       expect(find.text('Assistent hinzufügen'), findsOneWidget);
+      await tester.tap(find.byTooltip('Lokale Vorlagen'));
+      await tester.pumpAndSettle();
       expect(find.text('Allgemeiner Assistent'), findsOneWidget);
       expect(
         find.text(
-          'Durchsuche fertige Assistenten und sieh sie dir vor dem Hinzufügen an.',
+          'Integrierte Assistenten suchen',
         ),
         findsOneWidget,
       );
@@ -274,7 +285,25 @@ class _PromptMarketLauncher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         body: TextButton(
           key: const Key('open-market'),
-          onPressed: () => showBuiltInPromptSelector(context, ref),
+          onPressed: () => showBuiltInPromptSelector(
+            context,
+            ref,
+            serviceFactory: () => AssistantCatalogService.testing(
+              client: MockClient((_) async => http.Response('''
+schemaVersion: 1
+catalogId: official
+assistants:
+  - id: stroom.example
+    name: Example
+    description: Test assistant
+    emoji: books
+    version: 1.0.0
+    file: example.md
+    format: stroom-markdown-yaml-v1
+''', 200)),
+              addressLookup: (_) async => const ['8.8.8.8'],
+            ),
+          ),
           child: const Text('Open'),
         ),
       );

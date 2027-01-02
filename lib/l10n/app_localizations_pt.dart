@@ -1549,7 +1549,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.';
+      'Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.';
 
   @override
   String get conversationEnableTemporary => 'Ativar modo temporário';
@@ -2227,11 +2227,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => 'Não foi possível carregar o arquivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Descartar as alterações não salvas?';
@@ -13246,6 +13241,3098 @@ class AppLocalizationsPt extends AppLocalizations {
   String notificationActiveTaskCount(int count) {
     return '$count tarefas ativas';
   }
+
+  @override
+  String get assistantMarketLocalTemplates => 'Modelos locais';
+
+  @override
+  String get assistantImportCurrentSkills => 'Competências atuais';
+
+  @override
+  String get assistantImportNewSkills => 'Novas competências';
+
+  @override
+  String get assistantImportNoSkills => 'Sem competências';
+
+  @override
+  String get builtInPromptSearch => 'Pesquisar assistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programação';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escrita';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizagem';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Adicionado';
+
+  @override
+  String get builtInPromptCreateCopy => 'Criar uma cópia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name adicionado';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Não foi possível adicionar o assistente. Tente novamente.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Expandir anexos';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Recolher anexos';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count imagens',
+      one: '$count imagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos',
+      one: '$count vídeo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos de áudio',
+      one: '$count arquivo de áudio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos',
+      one: '$count arquivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Anexos selecionados · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'Detalhes do anexo';
+
+  @override
+  String get chatSelectText => 'Selecionar texto';
+
+  @override
+  String get chatToolRead => 'Ler';
+
+  @override
+  String get chatToolWrite => 'Escrever';
+
+  @override
+  String get chatToolRun => 'Executar';
+
+  @override
+  String get chatToolFetch => 'Obter';
+
+  @override
+  String get chatToolUpdateTasks => 'Atualizar tarefas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tarefas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passos',
+      one: '1 passo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chamadas de ferramentas',
+      one: '1 chamada de ferramenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensagens',
+      one: '1 mensagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexões',
+      one: '1 reflexão',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Ainda não há favoritos. Marque um modelo com uma estrela para adicioná-lo aqui.';
+
+  @override
+  String get chatAllProviders => 'Todos os provedores';
+
+  @override
+  String get chatAssistants => 'Assistentes';
+
+  @override
+  String get chatTopics => 'Tópicos';
+
+  @override
+  String get chatManageTopics => 'Gerenciar tópicos';
+
+  @override
+  String get chatAddMenu => 'Anexos e configurações';
+
+  @override
+  String get chatTopicsPinned => 'Fixados';
+
+  @override
+  String get chatTopicsToday => 'Hoje';
+
+  @override
+  String get chatTopicsYesterday => 'Ontem';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de assistentes';
+
+  @override
+  String get chatAssistantNames => 'Nomes dos assistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversa indisponível. Copie o texto antes de fechar.';
+
+  @override
+  String get chatSkills => 'Habilidades';
+
+  @override
+  String get chatSkillsClear => 'Limpar habilidades selecionadas';
+
+  @override
+  String get skillPickerTitle => 'Escolher habilidades';
+
+  @override
+  String get skillPickerSearch => 'Buscar habilidades';
+
+  @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count selecionadas';
+  }
+
+  @override
+  String get skillPickerNew => 'Nova habilidade';
+
+  @override
+  String get skillPickerManage => 'Gerenciar habilidades';
+
+  @override
+  String get skillPickerEmpty =>
+      'Ainda não há habilidades. Crie uma para começar.';
+
+  @override
+  String get skillPickerNoMatches => 'Nenhuma habilidade correspondente.';
+
+  @override
+  String get skillNameLabel => 'Nome';
+
+  @override
+  String get skillDescriptionLabel => 'Descrição';
+
+  @override
+  String get skillDescriptionRequired => 'A descrição é obrigatória.';
+
+  @override
+  String get skillInstructionsLabel => 'Instruções';
+
+  @override
+  String get skillCreateAction => 'Criar';
+
+  @override
+  String get skillPickerOptions => 'Opções de habilidades';
+
+  @override
+  String get skillPickerCancel => 'Cancelar';
+
+  @override
+  String get skillPickerDone => 'Concluído';
+
+  @override
+  String get skillEditTitle => 'Editar habilidade';
+
+  @override
+  String get skillSaveAction => 'Salvar alterações';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revisão $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicar';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Esta habilidade não está disponível na biblioteca local.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Habilidade indisponível: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importar habilidade';
+
+  @override
+  String get skillImportPreviewTitle => 'Revisar importação';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Já existe uma habilidade chamada “$name”.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importar como cópia';
+
+  @override
+  String get skillImportReplaceAction => 'Substituir habilidade existente';
+
+  @override
+  String get skillExportAction => 'Exportar SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Excluir habilidade';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Excluir “$name”?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name” é usada por estes assistentes:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'A exclusão deixará uma referência indisponível em cada assistente listado.';
+
+  @override
+  String get skillDeleteAction => 'Excluir';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Um backup é salvo antes desta alteração.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurar biblioteca de habilidades';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmar restauração';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Substituir a biblioteca atual pelas $count habilidades deste backup?';
+  }
+
+  @override
+  String get skillNoBackup => 'Não há backups da biblioteca disponíveis.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Backup $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Falha na operação da habilidade';
+
+  @override
+  String get assistantSkillsTitle => 'Habilidades';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacidades';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count selecionadas';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'As habilidades selecionadas não estão mais disponíveis para este assistente.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Não foi possível carregar as habilidades selecionadas. O rascunho foi mantido.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'As habilidades selecionadas excedem o limite de tamanho da solicitação.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caracteres';
+  }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Ao ativar uma conversa temporária, a cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa e ela é apagada ao terminar.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Ao voltar a uma conversa temporária, a contagem pausa. Ela retoma com esta duração na próxima vez que sair.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
+
+  @override
+  String get settingsSearchHint => 'Pesquisar configurações';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Recursos';
+
+  @override
+  String get settingsGroupGeneral => 'Geral';
+
+  @override
+  String get settingsGroupModelConversation => 'Modelos e conversa';
+
+  @override
+  String get settingsGroupDataApp => 'Dados e aplicativo';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notificações e segundo plano';
+
+  @override
+  String get settingsDestinationProviderSettings =>
+      'Configurações de provedores';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'Assistente do sistema e contexto';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Dados e privacidade';
+
+  @override
+  String get settingsDestinationAbout => 'Sobre o Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Buscar serviços e ferramentas';
+
+  @override
+  String get providerClearSearch => 'Limpar busca';
+
+  @override
+  String get providerManageGroups => 'Gerenciar grupos';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count ferramentas · Busca na web e serviços de busca';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'Serviços: $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'Tarefas';
+
+  @override
+  String get capabilitiesPageTitle => 'Recursos';
+
+  @override
+  String get capabilitiesSkillsTab => 'Habilidades';
+
+  @override
+  String get capabilitiesToolsTab => 'Ferramentas';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Habilidades integradas';
+
+  @override
+  String get capabilitiesMySkillsSection => 'Minhas habilidades';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Ativar habilidades globalmente';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'Novas habilidades são ativadas por padrão para todos os assistentes.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Crie gráficos, formulários e demos interativas.';
+
+  @override
+  String get capabilitiesAllAssistants =>
+      'Disponível para todos os assistentes';
+
+  @override
+  String get capabilitiesManageAssistants =>
+      'Gerenciar permissões dos assistentes';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'As permissões globais se aplicam salvo se desativadas aqui.';
+
+  @override
+  String get capabilitiesMcpServices => 'Serviços';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restaurar configurações globais';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restaurar permissões padrão';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'Assistentes: $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistentes';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal =>
+      'Segue as configurações globais';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Ativado para este assistente';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Desativado para este assistente';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Desativado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidade carregada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Falha ao carregar habilidade · $name';
+  }
+
+  @override
+  String get chatJumpTitle => 'Ir para';
+
+  @override
+  String get chatJumpMessages => 'Mensagens';
+
+  @override
+  String get chatJumpParagraphs => 'Títulos';
+
+  @override
+  String get chatJumpNoHeadings => 'Esta mensagem não tem títulos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuário';
+
+  @override
+  String get chatJumpAssistant => 'Assistente';
+
+  @override
+  String get chatJumpFirst => 'Primeira mensagem';
+
+  @override
+  String get chatJumpMessageStart => 'Início da mensagem';
+
+  @override
+  String get chatJumpPrevious => 'Mensagem anterior';
+
+  @override
+  String get chatJumpNext => 'Próxima mensagem';
+
+  @override
+  String get chatJumpLast => 'Última mensagem';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Não foi possível carregar o histórico de mensagens. Tente novamente.';
+
+  @override
+  String get chatNoTextMessage => 'Sem texto';
+
+  @override
+  String get homeToolsGridView => 'Vista em grade';
+
+  @override
+  String get homeToolsListView => 'Vista em lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraia texto de fotos e documentos digitalizados';
+
+  @override
+  String get homeAsrDescription => 'Transcreva gravações de áudio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Baixe vídeos ou áudios de uma página da web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraia a faixa de áudio de um vídeo';
+
+  @override
+  String get homeTtsDescription => 'Leia textos em voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crie diagramas com Mermaid';
+
+  @override
+  String get homeMathDescription => 'Trace funções em um gráfico';
+
+  @override
+  String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Câmera Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription => 'Fotografe na tela atual';
+
+  @override
+  String get cameraCaptureSystem => 'Câmera do sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abra o app de câmera do dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opção se aplica ao chat, à Galeria e ao reconhecimento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Câmera indisponível';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir câmera do sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Trocar câmera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fechar opções da câmera';
+
+  @override
+  String get inlineCameraBack => 'Voltar';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tirar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Mais opções da câmera';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'Receber atualizações deste assistente';
+
+  @override
+  String get assistantCheckForUpdates => 'Verificar atualizações';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restaurar versão anterior';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Não foi possível salvar a preferência de atualização';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Não foi possível salvar a restauração da versão anterior';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Versão anterior restaurada';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
+
+  @override
+  String get llmCliLogin => 'Entrar pelo navegador';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+
+  @override
+  String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return 'Origem da autenticação: $source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'Credenciais AWS JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => 'Método de autenticação';
+
+  @override
+  String get llmAccountUiCheckZed => 'Verifique o chaveiro Zed?';
+
+  @override
+  String get llmAccountUiCredentialsNot =>
+      'Credenciais não importadas. O item das chaves pode ter sido alterado, o acesso foi negado ou o armazenamento seguro não está disponível.';
+
+  @override
+  String get llmAccountUiCredentialsText => 'Credenciais';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => 'OAuth legado (não compatível)';
+
+  @override
+  String get llmAccountUiLogIn => 'Faça login no Trae SOLO no Stroom';
+
+  @override
+  String get llmAccountUiLoginCallbacks =>
+      'Os retornos de chamada de login são recebidos apenas localmente e gravados no armazenamento de credenciais seguro; nenhum endereço de retorno de chamada ou histórico de navegação é salvo.';
+
+  @override
+  String get llmAccountUiLoginMeta => 'Código Meta Muse de Login';
+
+  @override
+  String get llmAccountUiLoginTo => 'Faça login na CLI do Kimi Code';
+
+  @override
+  String get llmAccountUiLoginToKilo => 'Faça login no código do quilo';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth abre apenas o diretório de modelo obtido pela conta de assinatura da API.';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials =>
+      'Por favor, insira suas credenciais.';
+
+  @override
+  String get llmAccountUiProviderText => 'provedor';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'O Qoder OAuth exige que o administrador do serviço forneça a autorização OAuth completa, o token, o URL de informações do usuário e as credenciais do cliente. Somente a chave API do DashScope e as credenciais OAuth confidenciais são salvas no armazenamento seguro da plataforma após autorização; cookies do navegador não são usados. A concessão de atualização não está definida no upstream; autorize novamente se as credenciais expirarem.';
+
+  @override
+  String get llmAccountUiReAuthentication => 'Reautenticação necessária';
+
+  @override
+  String get llmAccountUiReauthenticateThe =>
+      'Autentique novamente a configuração de login da CLI independente para esta conta.';
+
+  @override
+  String get llmAccountUiServiceProvider => 'Padrão do provedor de serviços';
+
+  @override
+  String get llmAccountUiThisAuthentication =>
+      'Este método de autenticação não requer a inserção de credenciais';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication =>
+      'Falha na autenticação upstream';
+
+  @override
+  String get llmAccountUiXAIOAuth =>
+      'xAI OAuth abre apenas o diretório do modelo obtido pela conta da API.';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      'Importe JSON OAuth do AWS Builder ID com refresh_token; access_token, clientId e clientSecret são opcionais. Se faltarem credenciais do cliente, o Stroom registra um cliente via AWS OIDC para atualizar o token. Os tokens são armazenados com segurança; cookies do navegador não são lidos. Regiões compatíveis: us-east-1 e eu-central-1.';
+
+  @override
+  String get llmAuthenticationMethodLabel => 'Método de autenticação';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return 'Origem da autorização: $source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => 'Verificar as chaves do Zed?';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return 'Excluir “$account”, revogar a autorização OAuth e remover a conta dos grupos de modelos?';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle =>
+      'Reautentique o login CLI separado desta conta.';
+
+  @override
+  String get llmDevinReauthTitle => 'Entrar novamente no Devin CLI oficial';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'O OAuth do GitLab Duo requer um aplicativo GitLab registrado com callback http://localhost:20128/callback e permissão ai_features read_user. Informe o client ID e, conforme o tipo do aplicativo, o client secret. Os tokens são salvos com segurança e atualizados quando compatível. Um PAT pode ser escolhido separadamente.';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      'Esta conexão usa OAuth da Google Generative Language API. Exige um projeto Google Cloud que você administra, a API Generative Language habilitada e um cliente OAuth Desktop configurado. As solicitações são cobradas nesse projeto; não usa Code Assist nem o login web do AI Studio.';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return 'Importar credenciais de $provider?';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '$count conta(s) importada(s). As credenciais restantes não foram importadas porque o item do chaveiro mudou, o acesso foi negado ou o armazenamento seguro está indisponível.';
+  }
+
+  @override
+  String get llmImportZedCredentials => 'Importar credenciais de API do Zed';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      'Armazenado apenas no armazenamento seguro da plataforma; deixe vazio para manter o segredo OAuth atual.';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+
+  @override
+  String get llmOAuthBrowserInApp => 'Built-in browser';
+
+  @override
+  String get llmOAuthBrowserSystem => 'System browser';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
+
+  @override
+  String get llmOAuthGuideStepTwo =>
+      'Sign in and approve access on this same device. Keep Stroom open.';
+
+  @override
+  String get llmOAuthGuideStepThree =>
+      'Stroom waits for and validates the callback, then saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+
+  @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle =>
+      'If authorization does not return';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+
+  @override
+  String get llmOAuthGuideOpenAction => 'Open authorization';
+
+  @override
+  String get llmOAuthGuideOpenAgain => 'Open again';
+
+  @override
+  String get llmOAuthGuideOpenFailed =>
+      'Could not open the system browser. Try again or cancel.';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+
+  @override
+  String get llmOAuthGuideChatGpt =>
+      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return 'Abra a autorização de $provider e informe o código. O Stroom salva a conta após a autorização.';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\nSelecione um método de autenticação compatível antes de salvar esta conta.';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return 'Abrir $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return 'A autorização de $provider falhou. Inicie o login novamente.';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return 'Credenciais fornecidas por $provider';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return 'Credenciais empresariais fornecidas por $provider';
+  }
+
+  @override
+  String get llmProviderPresetLabel => 'Predefinição do provedor';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return 'Token de sessão fornecido por $provider';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp =>
+      'Armazenado apenas no armazenamento seguro da plataforma; clientes públicos podem deixar vazio.';
+
+  @override
+  String get llmReauthorize => 'Reautorizar';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication =>
+      'O sistema upstream recusou a autenticação';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return 'Entrar em $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired =>
+      'Escolha um método de autenticação compatível antes de salvar esta conta.';
+
+  @override
+  String get traeAuthorizationLoadError =>
+      'Não foi possível carregar a página de login. Cancele e tente novamente.';
+
+  @override
+  String get traeAuthorizationTitle => 'Conectar ao Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Atualizar credenciais da API';
+
+  @override
+  String get providerSetupTitle => 'Adicionar provedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Escolha uma API compatível e informe o endpoint e, se necessário, a chave de API.';
+
+  @override
+  String get providerSetupChooseProvider => 'Escolha um provedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar provedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensagens Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponível';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Buscar provedores e predefinições';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => 'Voltar';
+
+  @override
+  String get providerSurfacesAdd => 'Adicionar';
+
+  @override
+  String get providerSurfacesProviders => 'Provedores';
+
+  @override
+  String get providerSurfacesModels => 'Modelos';
+
+  @override
+  String get providerSurfacesClear => 'Limpar pesquisa';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Pesquisar provedores';
+
+  @override
+  String get providerSurfacesSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get providerSurfacesNoResults => 'Nenhum resultado';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Contas: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelos: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Ações da conta';
+
+  @override
+  String get providerSurfacesManageGroups => 'Gerenciar grupos de modelos';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reutilizar uma conta existente';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Contas disponíveis: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Escolher uma conta';
+
+  @override
+  String get providerSurfacesClose => 'Fechar';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Pesquisar nomes de contas';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'Nenhuma conta correspondente';
+
+  @override
+  String get providerSurfacesAccountName => 'Nome da conta';
+
+  @override
+  String get providerSurfacesApiKey => 'Chave de API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'URL do serviço';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocolo';
+
+  @override
+  String get providerSurfacesHideKey => 'Ocultar chave de API';
+
+  @override
+  String get providerSurfacesShowKey => 'Mostrar chave de API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'por exemplo, Minha conta';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Cole uma chave de API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'Não é possível mostrar a chave de API';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
+
+  @override
+  String get llmRouteSignIn => 'Entrar';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Conta profissional ou escolar com licença do Copilot. Permite acesso offline a e-mails, chats, canais, pessoas, sites, transcrições e itens externos. Cada mensagem cria uma conversa que é guardada.';
+
+  @override
+  String get llmWebCookieHint =>
+      'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensagem salva uma nova conversa no seu espaço de trabalho do Notion.';
+
+  @override
+  String get llmPersonalSubscription => 'Assinatura pessoal';
+
+  @override
+  String get llmPersonalUnavailable =>
+      'O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.';
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
+
+  @override
+  String get llmPoeClientId => 'Poe Client ID';
+
+  @override
+  String get llmPoePoints =>
+      'Uses your Poe points. You can also enter a key manually.';
+
+  @override
+  String get llmPoeClientHelp =>
+      'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.';
+
+  @override
+  String get llmLoopbackUnavailable =>
+      'Web cannot receive the localhost callback. Sign in using the Stroom app.';
+
+  @override
+  String get llmEmbeddedUnavailable =>
+      'In-app sign-in is unavailable on this device.';
+
+  @override
+  String llmSubscriptionGateway(Object name) {
+    return 'Gateway de assinatura do $name';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'Conecte a conta no OmniRoute ou CLIProxyAPI. Insira apenas a URL HTTPS /v1 e a chave do gateway. Não cole cookies ou tokens da conta. Salve e atualize os modelos. IDs sem prefixo não garantem assinatura nem cota. Confira a cobrança e desative as rotas alternativas pagas no gateway.';
+
+  @override
+  String get llmGatewayKey => 'Gateway key';
+
+  @override
+  String get llmGatewaySetup =>
+      'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.';
+
+  @override
+  String get llmClaudeCliGuide =>
+      'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
+
+  @override
+  String get llmAgyGuide =>
+      'Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.';
+
+  @override
+  String get llmCodeAssistGuide =>
+      'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+
+  @override
+  String get llmCliWaiting => 'Complete sign-in in your browser…';
+
+  @override
+  String get llmCliDesktop =>
+      'Local CLI sign-in requires Windows, macOS or Linux.';
+
+  @override
+  String get llmCliHelp => 'Show setup steps';
+
+  @override
+  String get llmCliSteps =>
+      '1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.';
+
+  @override
+  String get llmCliCopy => 'Copy login command';
+
+  @override
+  String get llmCliCopied => 'Command copied';
+
+  @override
+  String get llmCliFailed =>
+      'Check the official installation and login, then try again.';
+
+  @override
+  String get llmCliCancel => 'Cancel sign-in';
+
+  @override
+  String get llmCliSuccess => 'Signed in. Save the account to use it.';
+
+  @override
+  String get llmClaudeCliChecking => 'Checking Claude Code sign-in…';
+
+  @override
+  String get llmClaudeCliCheck => 'Check Claude Code sign-in';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code is signed in.';
+
+  @override
+  String get llmCodingPlan => 'Plano de programação';
+
+  @override
+  String get llmApiRegion => 'Região da API';
+
+  @override
+  String get llmDomesticRegion => 'China';
+
+  @override
+  String get llmInternationalRegion => 'Internacional';
+
+  @override
+  String get llmAccountAdd => 'Adicionar conta';
+
+  @override
+  String get llmAccountCapabilitySupported => 'Compatível';
+
+  @override
+  String get llmAccountCapabilityUnknown => 'Desconhecido';
+
+  @override
+  String get llmAccountCapabilityUnsupported => 'Incompatível';
+
+  @override
+  String get llmAccountEditTitleEdit => 'Editar conta LLM';
+
+  @override
+  String get llmAccountEmpty => 'Ainda não há contas LLM.';
+
+  @override
+  String get llmAccountForThisRequest => 'Conta para esta solicitação';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'A conta selecionada tem prioridade neste turno. Se não estiver disponível, o grupo de modelos poderá enviar a conversa e os resultados das ferramentas para outra conta do grupo.';
+
+  @override
+  String llmAccountGroupUsageSummary(String usage) {
+    return 'Uso local do grupo de modelos: $usage';
+  }
+
+  @override
+  String get llmAccountLabel => 'Conta';
+
+  @override
+  String get llmAccountMetricUnitUnknown => 'Unidade desconhecida';
+
+  @override
+  String get llmAccountName => 'Nome da conta';
+
+  @override
+  String llmAccountRecentError(Object error) {
+    return 'Erro recente: $error';
+  }
+
+  @override
+  String get llmAccountRemainingQuotaLabel => 'Cota restante:';
+
+  @override
+  String get llmAccountUiACPDoes =>
+      'ACP não fornece um catálogo de modelos estável; use o modelo padrão atual da CLI oficial.';
+
+  @override
+  String get llmAccountUiAIHorde =>
+      'AI Horde usa endpoint de bate-papo HTTPS fixo';
+
+  @override
+  String get llmAccountUiAIHordeAPI =>
+      'Chave API Horde AI (prioridade opcional)';
+
+  @override
+  String get llmAccountUiAIHordeS =>
+      'A chave anônima ou chave de API prioritária do AI Horde é enviada apenas para seu terminal de serviço de chat fixo.';
+
+  @override
+  String get llmAccountUiAPIKeys =>
+      'As chaves de API podem ser adicionadas como múltiplas conexões independentes e pesquisadas por meio de grupos de modelos. O modo anônimo apenas exibe e liga para modelos gratuitos confirmados; o diretório da conta não é usado.';
+
+  @override
+  String get llmAccountUiAWSAccess =>
+      'Acesso AWS + chave secreta (token de sessão opcional)';
+
+  @override
+  String get llmAccountUiAWSBedrock =>
+      'Credenciais estáticas fornecidas pelo usuário do AWS Bedrock';
+
+  @override
+  String get llmAccountUiAWSBuilder => 'AWS Builder ID Credenciais OAuth JSON';
+
+  @override
+  String get llmAccountUiAWSDefault => 'Cadeia de credenciais padrão da AWS';
+
+  @override
+  String get llmAccountUiAbilityUnknown => 'Habilidade desconhecida';
+
+  @override
+  String get llmAccountUiAbilityValues =>
+      'Os valores de habilidade só podem ser verdadeiros ou falsos.';
+
+  @override
+  String get llmAccountUiAccountAnd => 'Modelo de conta e upstream';
+
+  @override
+  String get llmAccountUiAccountDeletion => 'Falha na exclusão da conta.';
+
+  @override
+  String get llmAccountUiAccountSaving =>
+      'Falha ao salvar a conta. Verifique as informações da sua conta e o status do armazenamento seguro.';
+
+  @override
+  String get llmAccountUiAccountsCan =>
+      'As contas podem participar do roteamento do grupo de modelos.';
+
+  @override
+  String get llmAccountUiAddModel => 'Adicionar grupo de modelos';
+
+  @override
+  String get llmAccountUiAmazonQ => 'Região do desenvolvedor Amazon Q';
+
+  @override
+  String get llmAccountUiAnonymousFree => 'Anônimo (somente modelos gratuitos)';
+
+  @override
+  String get llmAccountUiAnonymousMode =>
+      'O modo anônimo permite apenas openrouter/free. Depois de conectar a conta, você pode usar os modelos no diretório da conta.';
+
+  @override
+  String get llmAccountUiAuggieCLI =>
+      'A lista de modelos Auggie CLI não retornou o catálogo; catálogo de modelo fixo mantido.';
+
+  @override
+  String get llmAccountUiAuggieCLIIs =>
+      'Auggie CLI está instalado e funcionando.';
+
+  @override
+  String get llmAccountUiAvailableModels =>
+      'Os modelos disponíveis dependem do plano de conta Openference; o catálogo de modelos offline não implica autorização.';
+
+  @override
+  String get llmAccountUiCalendarTime => 'fuso horário do calendário';
+
+  @override
+  String get llmAccountUiCalendarWindow => 'janela do calendário';
+
+  @override
+  String get llmAccountUiChatAdapterDoes =>
+      'ChatAdapter atualmente não oferece suporte a este conector.';
+
+  @override
+  String get llmAccountUiChatAdapterDoesNot =>
+      'Atualmente, o ChatAdapter não oferece suporte a esse conector; após salvar, o grupo de modelos da conta não aparecerá nos seletores de modelos de chat e fluxo de tarefas.';
+
+  @override
+  String get llmAccountUiCheckLocal =>
+      'Verifique o status de login local do Codex CLI';
+
+  @override
+  String get llmAccountUiClineUses => 'Cline usa terminais de serviço fixos';
+
+  @override
+  String get llmAccountUiCloudflareWorkers =>
+      'Cloudflare Workers AI fornece apenas um catálogo de modelos fixos verificados.';
+
+  @override
+  String get llmAccountUiCodeBuddyDomestic =>
+      'OAuth de dispositivo doméstico CodeBuddy';
+
+  @override
+  String get llmAccountUiCodeBuddyInternational =>
+      'CodeBuddy Dispositivo Internacional OAuth';
+
+  @override
+  String get llmAccountUiCodeReview => 'Cota de revisão de código restante';
+
+  @override
+  String get llmAccountUiCodexCLI =>
+      'Codex CLI está logado e pronto para ser executado.';
+
+  @override
+  String get llmAccountUiCommandCode =>
+      'Os recursos do modelo de código de comando só podem ser declarados por diretórios upstream.';
+
+  @override
+  String get llmAccountUiConcurrencyLimit => 'Limite de simultaneidade';
+
+  @override
+  String get llmAccountUiConnectionStatus => 'Status da conexão desconhecido';
+
+  @override
+  String get llmAccountUiConnectionStatusText => 'status da conexão';
+
+  @override
+  String get llmAccountUiCopyThe =>
+      'Copie o caminho completo para o arquivo executável devin do local oficial de instalação do Devin.';
+
+  @override
+  String get llmAccountUiCurrentModel => 'Grupo de modelos atual';
+
+  @override
+  String get llmAccountUiCustomOpenAI =>
+      'Endpoint personalizado compatível com OpenAI';
+
+  @override
+  String get llmAccountUiDailyQuota => 'Cota diária restante';
+
+  @override
+  String get llmAccountUiDailyText => 'diariamente';
+
+  @override
+  String get llmAccountUiDayWindow => 'janela do dia';
+
+  @override
+  String get llmAccountUiDefaultAPI => 'Protocolo API padrão';
+
+  @override
+  String get llmAccountUiDeleteModel => 'Excluir grupo de modelos';
+
+  @override
+  String get llmAccountUiEachCline =>
+      'Cada chave API Cline precisa ser salva como uma conta independente. O catálogo de modelos é atualizado separadamente pelo Cline ou ClinePass; o catálogo em si não significa que a conta tenha autorização de assinatura.';
+
+  @override
+  String get llmAccountUiEndpointAddress =>
+      'Endereço do terminal (preencha se exigido pelo conector)';
+
+  @override
+  String get llmAccountUiEnterAzure =>
+      'Insira o recurso Azure OpenAI ou o host Azure AI Foundry; implantação e versão são configuradas separadamente.';
+
+  @override
+  String get llmAccountUiFailedTo =>
+      'Falha ao ler o diretório do modelo, verifique a autenticação da conta e as configurações de conexão.';
+
+  @override
+  String get llmAccountSaved => 'Conta salva';
+
+  @override
+  String get llmAccountOptions => 'Nome, modelos e configurações de conexão';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Catálogo de modelos atualizado';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Conta salva, mas a sincronização falhou. Verifique as configurações.';
+
+  @override
+  String get llmAccountUiFindThe =>
+      'Encontre o ID da conta no lado direito do painel Cloudflare.';
+
+  @override
+  String get llmAccountUiFixedHTTPS =>
+      'Endpoint da API HTTPS corrigido usando código de comando.';
+
+  @override
+  String get llmAccountUiFixedHTTPSChat =>
+      'Endpoint de conclusão de bate-papo HTTPS corrigido usando Cline.';
+
+  @override
+  String get llmAccountUiFixedHTTPSEndpoint =>
+      'Endpoint HTTPS corrigido usando gateway do modelo Kilo Code.';
+
+  @override
+  String get llmAccountUiFixedService => 'Terminal de serviço fixo';
+
+  @override
+  String get llmAccountUiFixedValue => 'valor fixo';
+
+  @override
+  String get llmAccountUiForExample => 'Por exemplo Ásia/Taipei ou UTC';
+
+  @override
+  String get llmAccountUiGetThe =>
+      'Obtenha a chave de API do usuário (crsr_… ou grok_…) em cursor.com/dashboard/api. O login do Cursor IDE não será lido.';
+
+  @override
+  String get llmAccountUiGitHubEnterprise =>
+      'GitHub Enterprise Cloud ou Server deve ter o Copilot habilitado e permitir o OAuth do dispositivo. Use o endereço da instância HTTPS; o ID do cliente do aplicativo OAuth pode ser fornecido pelo administrador ou deixado em branco para usar o ID do cliente público.';
+
+  @override
+  String get llmAccountUiGitLabUser =>
+      'Configurações do usuário GitLab → Aplicativos';
+
+  @override
+  String get llmAccountUiGoogleCloud => 'ID do projeto do Google Cloud';
+
+  @override
+  String get llmAccountUiGoogleService => 'Conta de serviço do Google';
+
+  @override
+  String get llmAccountUiGrokBuild =>
+      'Grok Build abre apenas catálogos de modelos de assinatura verificados.';
+
+  @override
+  String get llmAccountUiGroupMembers =>
+      'Os membros do grupo sob a mesma referência de modelo devem usar o mesmo protocolo de chat.';
+
+  @override
+  String get llmAccountUiHourWindow => 'Janela de 5 horas';
+
+  @override
+  String get llmAccountUiHoursText => '5 horas';
+
+  @override
+  String get llmAccountUiIHave =>
+      'Eu instalei e confiei neste executável dos canais oficiais do Devin';
+
+  @override
+  String get llmAccountUiImportAPI => 'Importe credenciais de API do Zed';
+
+  @override
+  String get llmAccountUiImportThis => 'Importar esta conta';
+
+  @override
+  String get llmAccountUiInheritAccount => 'Herdar contrato padrão da conta';
+
+  @override
+  String get llmAccountUiInsufficientUpstream => 'Cota upstream insuficiente';
+
+  @override
+  String get llmAccountUiKeepChecking => 'Continue verificando';
+
+  @override
+  String get llmAccountUiKiloCodeDevice => 'Dispositivo de código quilo OAuth';
+
+  @override
+  String get llmAccountUiKiloCodeUses =>
+      'Kilo Code usa endpoints de serviço fixos';
+
+  @override
+  String get llmAccountUiKimiCodeAccounts =>
+      'As contas do Kimi Code só podem usar modelos verificados do Plano de Codificação.';
+
+  @override
+  String get llmAccountUiKimiCodeCLI =>
+      'Kimi Code CLI abre apenas o diretório do modelo do plano de codificação verificado.';
+
+  @override
+  String get llmAccountUiLLMAccount => 'Conta LLM e grupo de modelos';
+
+  @override
+  String get llmAccountUiLeastUsed => 'menos usado';
+
+  @override
+  String get llmAccountUiLeaveBlank =>
+      'Deixe em branco para usar o catálogo de modelos oficial e os endpoints de API para esse tipo de conta.';
+
+  @override
+  String get llmAccountUiLeaveBlankTo =>
+      'Deixe em branco para manter as credenciais de segurança atuais';
+
+  @override
+  String get llmAccountUiLeaveBlankToIndicate =>
+      'Deixe em branco para indicar que não há restrição; a conta e o grupo de modelos são configurados separadamente.';
+
+  @override
+  String get llmAccountUiLegacyAI =>
+      'Retransmissão legada do AI Studio (descontinuado)';
+
+  @override
+  String get llmAccountUiLegacyAIStudio =>
+      'As conexões de sessão da Web legadas do AI Studio foram descontinuadas. Em vez disso, use a chave de API ou o OAuth compatível.';
+
+  @override
+  String get llmAccountUiLocalModel => 'ID de referência do modelo local';
+
+  @override
+  String get llmAccountUiLocalObservationUsage =>
+      'O uso da observação local é desconhecido (o registro de rota não pode ser lido)';
+
+  @override
+  String get llmAccountUiLocalReferences =>
+      'As referências locais são usadas para compatibilidade com IDs de modelo de sessão existentes; os membros da conta só participarão da seleção dentro deste grupo estável.';
+
+  @override
+  String get llmAccountUiLocalStatistics =>
+      'As estatísticas locais dos últimos 62 dias não representam o saldo da conta.';
+
+  @override
+  String get llmAccountUiLogBack => 'Faça login novamente no Devin CLI oficial';
+
+  @override
+  String get llmAccountUiMacOSDenied =>
+      'Se o macOS negar uma solicitação do chaveiro, essa entrada será ignorada.';
+
+  @override
+  String get llmAccountUiMacOSMay =>
+      'O macOS pode perguntar, item por item, se permite que o Stroom verifique entradas de chaves correspondentes ao gerar um manifesto importável.';
+
+  @override
+  String get llmAccountUiMainWindow => 'Saldo restante da janela principal';
+
+  @override
+  String get llmAccountUiModelAPI => 'Protocolo API do modelo';
+
+  @override
+  String get llmAccountUiModelGroup => 'Falha na exclusão do grupo de modelos.';
+
+  @override
+  String get llmAccountUiModelGroupLocal =>
+      'Uso cumulativo local do grupo de modelos: desconhecido';
+
+  @override
+  String get llmAccountUiModelGroupLocalCumulative =>
+      'Uso cumulativo local do grupo de modelos: desconhecido (o registro de roteamento não pode ser lido)';
+
+  @override
+  String get llmAccountUiModelGroupName => 'Nome do grupo de modelos';
+
+  @override
+  String get llmAccountUiModelID =>
+      'O ID do modelo e o comprimento do contexto vêm de um catálogo fixo; outras capacidades permanecem desconhecidas.';
+
+  @override
+  String get llmAccountUiModelTo => 'modelo para configurar';
+
+  @override
+  String get llmAccountUiModelsAndCapabilities =>
+      'Modelos e capacidades vêm do diretório upstream; acima para cada modelo, selecione os protocolos API que ele declara oferecer suporte.';
+
+  @override
+  String get llmAccountUiModelsCome =>
+      'Os modelos vêm do diretório Kilo Code; A chave de API e o dispositivo OAuth usam suas próprias credenciais salvas.';
+
+  @override
+  String get llmAccountUiModelsComeFrom =>
+      'Os modelos vêm do catálogo Chat Completions da Cline; a disponibilidade é determinada pela conta e assinatura correspondentes.';
+
+  @override
+  String get llmAccountUiMonthWindow => 'janela do mês';
+
+  @override
+  String get llmAccountUiMonthlyQuota => 'Cota mensal restante';
+
+  @override
+  String get llmAccountUiMonthlyText => 'mensalmente';
+
+  @override
+  String get llmAccountUiNativeCompatible =>
+      'Endpoint compatível nativo, sem credenciais';
+
+  @override
+  String get llmAccountUiNoAPI =>
+      'Nenhuma chave de API é necessária; a chave opcional é usada apenas para identificação.';
+
+  @override
+  String get llmAccountUiNoCertification => 'Sem autenticação';
+
+  @override
+  String get llmAccountUiNoLocal => 'Nenhum registro local (últimos 62 dias)';
+
+  @override
+  String get llmAccountUiNoReadable =>
+      'Nenhuma credencial legível de Zed OpenAI, Anthropic, Google, Mistral ou xAI foi encontrada.';
+
+  @override
+  String get llmAccountUiOfficialDevin =>
+      'Login independente oficial do Devin CLI';
+
+  @override
+  String get llmAccountUiOfficialDevinCLI =>
+      'Caminho absoluto executável oficial do Devin CLI';
+
+  @override
+  String get llmAccountUiOldSession =>
+      'Membro necessário para referência de sessão antiga';
+
+  @override
+  String get llmAccountUiOnePer =>
+      'Um por linha: ID do modelo, streaming, visão, ferramentas';
+
+  @override
+  String get llmAccountUiOnlyLaunch =>
+      'Inicie apenas o devin CLI oficial. A configuração de login é salva no diretório do aplicativo Stroom independente desta conta; o login do host Devin ou a chave API não serão lidos.';
+
+  @override
+  String get llmAccountUiOnlySaved =>
+      'Salvo apenas no armazenamento seguro da plataforma; pode ser deixado em branco para clientes públicos.';
+
+  @override
+  String get llmAccountUiOnlyStored =>
+      'Armazenado apenas no armazenamento seguro da plataforma.';
+
+  @override
+  String get llmAccountUiPasteCloud => 'Colar Cloud-IDE-JWT';
+
+  @override
+  String get llmAccountUiPasteThe =>
+      'Cole o próprio JWT ou o valor completo do cabeçalho da solicitação “Cloud-IDE-JWT <token>”. Os tokens de importação não são atualizados automaticamente; as credenciais para logins no aplicativo Trae são atualizadas automaticamente quando expiram.';
+
+  @override
+  String get llmAccountUiPercentageText => 'Porcentagem';
+
+  @override
+  String get llmAccountUiPleaseAdd =>
+      'Adicione modelos à sua conta primeiro e depois crie um grupo de modelos.';
+
+  @override
+  String get llmAccountUiPleaseConfirm =>
+      'Confirme se este arquivo executável vem do canal de instalação oficial do Devin.';
+
+  @override
+  String get llmAccountUiPleaseEnter => 'Insira um nome de conta.';
+
+  @override
+  String get llmAccountUiPleaseEnterA =>
+      'Insira um endpoint de administração HTTPS Qoder OAuth válido.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValid =>
+      'Insira um host de recurso HTTPS do Azure válido, uma ID de implantação e uma versão da API.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidAmazon =>
+      'Insira um JSON de credenciais OAuth válido do Amazon Q e uma região compatível.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidCloudflare =>
+      'Insira um ID de conta Cloudflare válido.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidGitHub =>
+      'Insira um endereço de instância HTTPS válido do GitHub Enterprise.';
+
+  @override
+  String get llmAccountUiPleaseEnterQODER =>
+      'Insira QODER_OAUTH_CLIENT_ID e o segredo do cliente.';
+
+  @override
+  String get llmAccountUiPleaseEnterThe =>
+      'Insira a chave de API do usuário do cursor começando com crsr_.';
+
+  @override
+  String get llmAccountUiPleaseEnterTheAmazon =>
+      'Insira o JSON das credenciais do Amazon Q que contém o token de atualização do ID do AWS Builder.';
+
+  @override
+  String get llmAccountUiPleaseEnterYour =>
+      'Insira seu ID de cliente GitLab Duo OAuth.';
+
+  @override
+  String get llmAccountUiPleaseFill =>
+      'Preencha o caminho completo para o executável oficial do Devin CLI.';
+
+  @override
+  String get llmAccountUiPleaseProvide =>
+      'Forneça o ID do cliente Google OAuth Desktop e o segredo do cliente correspondente.';
+
+  @override
+  String get llmAccountUiPleaseRefresh =>
+      'Atualize o diretório do modelo primeiro e selecione o protocolo em seus SupportApiProtocols.';
+
+  @override
+  String get llmAccountUiPleaseSelect =>
+      'Selecione um método de autenticação compatível antes de salvar esta conta.';
+
+  @override
+  String get llmAccountUiPollingText => 'votação';
+
+  @override
+  String get llmAccountUiPrioritizeConsumption =>
+      'Priorize o consumo de saldos mais baixos';
+
+  @override
+  String get llmAccountUiPrioritizeHigher => 'Priorize saldos mais altos';
+
+  @override
+  String get llmAccountUiQoderAdministrator =>
+      'Administrador Qoder configura OAuth';
+
+  @override
+  String get llmAccountUiQuotaAnd => 'Estratégia de cotas e simultaneidade';
+
+  @override
+  String get llmAccountUiQuotaAndFallback => 'Estratégia de cota e fallback';
+
+  @override
+  String get llmAccountUiQuotaAndUsage =>
+      'A cota e o limite de uso devem ser não negativos; a porcentagem não pode exceder 100.';
+
+  @override
+  String get llmAccountUiQwenCloud => 'ID da região do Qwen Cloud';
+
+  @override
+  String get llmAccountUiReadyText => 'pronto';
+
+  @override
+  String get llmAccountUiRefreshModel => 'Atualizar diretório de modelo';
+
+  @override
+  String get llmAccountUiRemoveMember => 'Remover membro';
+
+  @override
+  String get llmAccountUiRequestCanceled => 'Solicitação cancelada';
+
+  @override
+  String get llmAccountUiRequestText => 'Solicitação';
+
+  @override
+  String get llmAccountUiRetrustCurrent =>
+      'Confie novamente no executável CLI atual e atualize o SHA-256';
+
+  @override
+  String get llmAccountUiRollingWindow => 'janela rolante';
+
+  @override
+  String get llmAccountUiSOLOUses =>
+      'SOLO usa um endpoint de serviço Trae fixo; envie apenas Cloud-IDE-JWT para esse endpoint. Os tokens colados precisarão ser inseridos novamente aproximadamente 14 dias depois.';
+
+  @override
+  String get llmAccountUiSameConnector => 'Mesma conta de conector';
+
+  @override
+  String get llmAccountUiSamePriority => 'Mesma seleção de prioridade';
+
+  @override
+  String get llmAccountUiSavedIn =>
+      'Salvo no armazenamento seguro da plataforma';
+
+  @override
+  String get llmAccountUiServiceAccount => 'Conta de serviço JSON';
+
+  @override
+  String get llmAccountUiSessionToken => 'token de sessão';
+
+  @override
+  String get llmAccountUiStroomDevin =>
+      'Configuração de login Stroom Devin CLI criada separadamente para esta conta';
+
+  @override
+  String get llmAccountUiStroomFixes =>
+      'Stroom corrige o SHA-256 do arquivo atual; se recusa a iniciar se o arquivo for alterado.';
+
+  @override
+  String get llmAccountUiSubmitTo =>
+      'Envie apenas para armazenamento seguro da plataforma; deixe em branco para preservar o segredo do cliente OAuth existente.';
+
+  @override
+  String get llmAccountUiSubscribeTo => 'Assine o OAuth';
+
+  @override
+  String get llmAccountUiSuspendedText => 'Suspenso';
+
+  @override
+  String get llmAccountUiTestThe => 'Teste a CLI local do Auggie';
+
+  @override
+  String get llmAccountUiTheAbility =>
+      'A habilidade é explicitamente declarada; use vision=false para desativá-lo explicitamente e deixe-o desconhecido se não for preenchido.';
+
+  @override
+  String get llmAccountUiTheAccount =>
+      'A conta foi excluída, mas a limpeza da configuração antiga falhou.';
+
+  @override
+  String get llmAccountUiTheAccountHas =>
+      'A conta foi suspensa e não participará do roteamento.';
+
+  @override
+  String get llmAccountUiTheAccountNeeds =>
+      'A conta precisa ser autenticada novamente antes de poder participar do roteamento.';
+
+  @override
+  String get llmAccountUiTheAccountOr =>
+      'A conta ou grupo de modelos não pode ser lido.';
+
+  @override
+  String get llmAccountUiTheAccountWas =>
+      'A conta foi excluída, mas a revogação do OAuth falhou. Acesse as configurações da conta do provedor para revogar a autorização.';
+
+  @override
+  String get llmAccountUiTheCalendar =>
+      'A janela do calendário precisa ser preenchida com o fuso horário.';
+
+  @override
+  String get llmAccountUiTheConcurrency =>
+      'O limite superior de simultaneidade deve ser um número inteiro positivo ou deixado em branco para indicar que não há limite.';
+
+  @override
+  String get llmAccountUiTheConnection =>
+      'O status da conexão é desconhecido; a rota ainda pode tentar solicitar, atualize o status de acordo com o resultado da solicitação.';
+
+  @override
+  String get llmAccountUiTheCorresponding =>
+      'Os membros correspondentes e os IDs de referência locais das referências antigas do modelo de sessão precisam ser retidos.';
+
+  @override
+  String get llmAccountUiTheDeployment =>
+      'O ID de implantação será usado como o ID do modelo upstream exclusivo da conta.';
+
+  @override
+  String get llmAccountUiTheLegacyAI =>
+      'A conexão herdada da sessão da Web do AI Studio foi descontinuada. Selecione uma chave de API ou um OAuth compatível e autorize novamente.';
+
+  @override
+  String get llmAccountUiTheModel =>
+      'O grupo de modelos não conseguiu salvar. Confirme se o modelo upstream correspondente existe na conta do membro.';
+
+  @override
+  String get llmAccountUiTheModelDirectory =>
+      'O diretório do modelo pode ser atualizado após salvar a conta e as modificações.';
+
+  @override
+  String get llmAccountUiTheModelGroup =>
+      'O grupo modelo atualmente não tem membros.';
+
+  @override
+  String get llmAccountUiTheOptional =>
+      'A chave de API opcional AI Horde apenas aumenta a prioridade de fila (parabéns) e não aumenta as permissões do modelo. Selecione \"Sem autenticação\" para usar o modo anônimo.';
+
+  @override
+  String get llmAccountUiTheRemaining => 'A quantidade restante da subjanela';
+
+  @override
+  String get llmAccountUiTheRouting =>
+      'A política de roteamento não foi salva.';
+
+  @override
+  String get llmAccountUiTheSelected =>
+      'O caminho CLI selecionado é inválido ou não é executável.';
+
+  @override
+  String get llmAccountUiThereAre => 'Não há membros da conta roteáveis';
+
+  @override
+  String get llmAccountUiThisAccount =>
+      'O grupo de modelos desta conta não aparecerá nos seletores de modelo de chat e fluxo de tarefas.';
+
+  @override
+  String get llmAccountUiThisStep =>
+      'Esta etapa não salvará a conta; você ainda precisará confirmar as contas que deseja importar, uma por uma, posteriormente.';
+
+  @override
+  String get llmAccountUiTraeThe =>
+      'Trae O login não foi concluído, tente novamente ou use Cloud-IDE-JWT para importar manualmente.';
+
+  @override
+  String get llmAccountUiUnableTo =>
+      'Não é possível ler as chaves do sistema. Verifique as permissões de acesso às chaves do sistema e tente novamente.';
+
+  @override
+  String get llmAccountUiUncloseAIUses =>
+      'UncloseAI usa endpoint fixo de conclusão do OpenAI Chat';
+
+  @override
+  String get llmAccountUiUnitText => 'unidade';
+
+  @override
+  String get llmAccountUiUpstreamConnection => 'Falha na conexão upstream';
+
+  @override
+  String get llmAccountUiUpstreamModels => 'Modelos e capacidades upstream';
+
+  @override
+  String get llmAccountUiUpstreamRejects => 'Upstream rejeita solicitação';
+
+  @override
+  String get llmAccountUiUpstreamRequest => 'Falha na solicitação upstream';
+
+  @override
+  String get llmAccountUiUpstreamRequests =>
+      'As solicitações upstream são limitadas';
+
+  @override
+  String get llmAccountUiUpstreamService => 'Erro de serviço upstream';
+
+  @override
+  String get llmAccountUiUseThe =>
+      'Use a CLI nativa do Codex. Execute primeiro o login do codex no terminal; Stroom não lê nem salva dados de login da CLI.';
+
+  @override
+  String get llmAccountUiUseTheNative =>
+      'Use o servidor de aplicativos ZCode nativo e o plano de codificação GLM. Faça login no aplicativo ZCode oficial primeiro, se necessário; Stroom não lê nem salva dados de login do ZCode.';
+
+  @override
+  String get llmAccountUiUsingThe =>
+      'Usando a cadeia de credenciais padrão da AWS para o ambiente de execução';
+
+  @override
+  String get llmAccountUiVertexAI =>
+      'O Vertex AI Partners requer um projeto válido do Google Cloud e uma conta de serviço com permissões; A chave de API expressa oferece suporte apenas ao Gemini.';
+
+  @override
+  String get llmAccountUiVertexAIPartners =>
+      'O Vertex AI Partners exige um ID de projeto válido; a conta de serviço pode ser lida em JSON e a chave de API deve estar vinculada ao projeto.';
+
+  @override
+  String get llmAccountUiWeeklyQuota => 'Cota semanal restante';
+
+  @override
+  String get llmAccountUiWeeklyText => 'semanalmente';
+
+  @override
+  String get llmAccountUiWeeklyWindow => 'janela semanal';
+
+  @override
+  String get llmAccountUiWorkBuddyCLI => 'Dispositivo CLI WorkBuddy OAuth';
+
+  @override
+  String get llmAccountUsageRemainingLabel => 'Restante';
+
+  @override
+  String get llmAccountUsageTotalLabel => 'Total';
+
+  @override
+  String get llmAccountUsageUsedLabel => 'Usado';
+
+  @override
+  String get llmAccountUseModelGroup => 'Usar roteamento do grupo de modelos';
+
+  @override
+  String get llmAccountsTab => 'Contas';
+
+  @override
+  String get llmAddMember => 'Adicionar membro';
+
+  @override
+  String get llmAddModelGroupMemberTitle =>
+      'Adicionar membro ao grupo de modelos';
+
+  @override
+  String get llmAzureApiVersionLabel => 'Versão da API do Azure';
+
+  @override
+  String get llmAzureDeploymentIdLabel => 'ID de implantação do Azure';
+
+  @override
+  String get llmAzureApiVersionHelp =>
+      'O padrão segue a configuração do catálogo de modelos Azure.';
+
+  @override
+  String get llmCancel => 'Cancelar';
+
+  @override
+  String llmCliReady(Object cli) {
+    return 'A CLI do $cli está instalada e pronta.';
+  }
+
+  @override
+  String get llmCloudflareAccountIdLabel => 'ID da conta Cloudflare';
+
+  @override
+  String get llmConcurrencyLimitLabel => 'Limite de simultaneidade';
+
+  @override
+  String llmConfirmDeleteAccount(String account) {
+    return 'Excluir “$account” e remover a conta dos grupos de modelos?';
+  }
+
+  @override
+  String llmConfirmDeleteModelGroup(String group) {
+    return 'Excluir o roteamento de “$group”? As referências de modelo das conversas existentes não serão alteradas.';
+  }
+
+  @override
+  String get llmConnectionStatusLabel => 'Estado da conexão';
+
+  @override
+  String get llmDelete => 'Excluir';
+
+  @override
+  String get llmEdit => 'Editar';
+
+  @override
+  String get llmFallbackScopeLabel => 'Escopo de fallback entre contas';
+
+  @override
+  String llmImportStoppedAfterLegacySyncFailure(int count) {
+    return '$count conta(s) importada(s), mas a sincronização da configuração antiga falhou.';
+  }
+
+  @override
+  String llmImportedAccounts(Object count) {
+    return '$count contas de provedores foram importadas com segurança.';
+  }
+
+  @override
+  String get llmKeepLegacyGroup =>
+      'Manter o grupo de modelos para conversas antigas';
+
+  @override
+  String llmKeychainImportAccountSource(String account, String provider) {
+    return 'Importar “$account” do chaveiro local para uma conta de API Stroom de $provider.';
+  }
+
+  @override
+  String get llmKeychainImportExistingAccountNotice =>
+      'Isso atualiza a chave da conta Stroom e mantém o nome, os modelos e as configurações de roteamento.';
+
+  @override
+  String get llmKeychainImportSecurityNote =>
+      'Após a confirmação, o Stroom relê e verifica a credencial. A chave nunca é exibida na interface.';
+
+  @override
+  String get llmLastAttemptedAccount => 'Última conta tentada';
+
+  @override
+  String get llmLocalObservedUsageHeading => 'Uso observado localmente';
+
+  @override
+  String get llmMembersHeading => 'Membros';
+
+  @override
+  String get llmModelApiProtocolLabel => 'Protocolo de API do modelo';
+
+  @override
+  String get llmModelGroupSettings => 'Configurações do grupo de modelos';
+
+  @override
+  String get llmModelGroupsTab => 'Grupos de modelos';
+
+  @override
+  String get llmModelsCapabilitiesHeading => 'Modelos e capacidades';
+
+  @override
+  String llmNoAccountCanProcessModel(String model) {
+    return 'Nenhuma conta pode processar $model.';
+  }
+
+  @override
+  String get llmNoModelGroups => 'Ainda não há grupos de modelos.';
+
+  @override
+  String get llmNoModelsConfigured => 'Nenhum modelo configurado';
+
+  @override
+  String get llmOpenferenceCatalogNote =>
+      'Os modelos disponíveis dependem do plano Openference. Um catálogo offline não concede acesso.';
+
+  @override
+  String get llmPriorityTierLabel => 'Nível de prioridade';
+
+  @override
+  String llmPriorityTierValue(int tier) {
+    return 'Nível $tier';
+  }
+
+  @override
+  String get llmQwenCloudRegionHelp =>
+      'A chave de API está vinculada a uma região. Compatíveis: ap-southeast-1, cn-beijing, eu-central-1, cn-hongkong, ap-northeast-1, us-east-1.';
+
+  @override
+  String get llmRemainingQuotaFloorLabel => 'Cota restante mínima';
+
+  @override
+  String get llmRequestUsedAccount => 'Conta usada nesta solicitação';
+
+  @override
+  String get llmRouteDecisionAccountIdInvalid =>
+      'Identificador de conta inválido';
+
+  @override
+  String get llmRouteDecisionAccountMissing => 'A conta foi excluída';
+
+  @override
+  String get llmRouteDecisionAccountUnavailable =>
+      'A conta foi suspensa ou precisa ser autenticada novamente';
+
+  @override
+  String get llmRouteDecisionBalanceAtOrBelowReserve =>
+      'O saldo atingiu ou está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionBalanceUnknownOrIncomparable =>
+      'Limite desconhecido ou unidades de medida não comparáveis';
+
+  @override
+  String get llmRouteDecisionCapabilityMismatch =>
+      'O modelo da conta não oferece suporte aos recursos necessários para esta solicitação';
+
+  @override
+  String get llmRouteDecisionConcurrencyLimit =>
+      'A conta ou o grupo de modelos atingiu o limite máximo de concorrência';
+
+  @override
+  String get llmRouteDecisionConnectionUnknown =>
+      'Status da conexão desconhecido';
+
+  @override
+  String get llmRouteDecisionConnectorProtocolIncompatible =>
+      'O protocolo do conector não é aplicável a este modelo de chat';
+
+  @override
+  String get llmRouteDecisionConversationIdInvalid =>
+      'O identificador da conversa é inválido e a afinidade de sessão não foi usada';
+
+  @override
+  String get llmRouteDecisionCooldown =>
+      'A conta ainda está no período de espera após falha';
+
+  @override
+  String get llmRouteDecisionExplicitAccountSelection =>
+      'Roteamento de acordo com a conta selecionada pelo usuário';
+
+  @override
+  String get llmRouteDecisionFallbackScope =>
+      'O escopo de reversão não permite a troca para este conector';
+
+  @override
+  String get llmRouteDecisionInvalidWindowTimezone =>
+      'A configuração do fuso horário da janela de limite é inválida';
+
+  @override
+  String get llmRouteDecisionModelGroupAmbiguous =>
+      'Este modelo está associado a vários grupos de modelos ao mesmo tempo';
+
+  @override
+  String get llmRouteDecisionModelGroupMissing =>
+      'Nenhum grupo de modelos estável foi encontrado para este modelo';
+
+  @override
+  String get llmRouteDecisionModelMappingMismatch =>
+      'A conta não está mapeada para o modelo selecionado';
+
+  @override
+  String get llmRouteDecisionModelNotMapped =>
+      'Não foi encontrado o modelo upstream correspondente na conta';
+
+  @override
+  String get llmRouteDecisionRequestCancelled => 'Solicitação cancelada';
+
+  @override
+  String get llmRouteDecisionRequestConnection =>
+      'Falha na conexão com o servidor upstream';
+
+  @override
+  String get llmRouteDecisionRequestInvalidRequest =>
+      'O upstream rejeitou os parâmetros da solicitação';
+
+  @override
+  String get llmRouteDecisionRequestOther =>
+      'Falha na solicitação do sistema superior';
+
+  @override
+  String get llmRouteDecisionRequestQuotaExhausted =>
+      'O sistema upstream informou que o limite foi esgotado';
+
+  @override
+  String get llmRouteDecisionRequestRateLimited =>
+      'Limitação de fluxo upstream';
+
+  @override
+  String get llmRouteDecisionRequestServer => 'Erro no serviço upstream';
+
+  @override
+  String get llmRouteDecisionReserveBalanceUnknown =>
+      'O limite restante é desconhecido, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveFloor =>
+      'O limite restante está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveFloorReached =>
+      'O limite restante está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveInFlightUsageUnknown =>
+      'O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknown =>
+      'O limite total é desconhecido e não é possível calcular a linha de reserva';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknownOrIncomparable =>
+      'O limite total é desconhecido ou não pode ser comparado';
+
+  @override
+  String get llmRouteDecisionReserveUnitUnknownOrIncomparable =>
+      'A unidade de medida do limite de reserva é desconhecida ou não pode ser comparada';
+
+  @override
+  String get llmRouteDecisionReserveUsageEstimateUnknown =>
+      'A estimativa de uso da solicitação é desconhecida, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionSelectedAccountOutsideGroup =>
+      'A conta selecionada não pertence ao grupo de modelos atual';
+
+  @override
+  String get llmRouteDecisionSessionAffinity =>
+      'Usar a conta mais recente que teve sucesso nesta conversa';
+
+  @override
+  String get llmRouteDecisionSessionAffinityPersistenceFailed =>
+      'Não foi possível salvar a continuidade desta conta';
+
+  @override
+  String get llmRouteDecisionUsageCeiling => 'O limite de uso foi atingido';
+
+  @override
+  String get llmRouteDecisionUsageCeilingReached =>
+      'O limite de uso foi atingido';
+
+  @override
+  String get llmRouteDecisionUsageCeilingTotalUnknown =>
+      'O valor total de uso é desconhecido, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageEstimateUnknown =>
+      'A estimativa do uso da solicitação é desconhecida, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageInFlightUnknown =>
+      'O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageSourceMismatch =>
+      'A quantidade utilizada não corresponde à fonte dos dados do limite';
+
+  @override
+  String get llmRouteDecisionUsageUnitMismatch =>
+      'A unidade de medida do uso não corresponde';
+
+  @override
+  String get llmRouteDecisionUsageUnknown =>
+      'O uso é desconhecido, portanto, não é possível determinar o limite';
+
+  @override
+  String llmRoutingPolicyTitle(Object target) {
+    return 'Política de roteamento para $target';
+  }
+
+  @override
+  String get llmSamePrioritySelectionLabel =>
+      'Seleção entre contas com a mesma prioridade';
+
+  @override
+  String get llmSave => 'Salvar';
+
+  @override
+  String get llmSaveBeforeModelRefresh =>
+      'Salve a conta e as alterações antes de atualizar o catálogo de modelos.';
+
+  @override
+  String get llmSavePolicy => 'Salvar política';
+
+  @override
+  String llmTestLocalCli(Object cli) {
+    return 'Testar CLI local do $cli';
+  }
+
+  @override
+  String get llmTypeLabel => 'Tipo';
+
+  @override
+  String get llmUpstreamModelLabel => 'Modelo upstream';
+
+  @override
+  String get llmUsageQuotaHeading => 'Uso e cota';
+
+  @override
+  String get llmValueLabel => 'Valor';
+
+  @override
+  String get llmWindowModeLabel => 'Modo de janela';
+
+  @override
+  String get llmWindowUsageCeilingLabel => 'Limite de uso da janela';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configurações da conta';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membros',
+      one: '1 membro',
+      zero: 'Nenhum membro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nome do modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origem do catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Herdar protocolo padrão da conta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Um membro precisa de atenção';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gerenciar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar conta';
+
+  @override
+  String get llmAccountUiResume => 'Retomar conta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nome ou ID upstream';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Nenhum modelo correspondente.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta conta já usa essa referência de modelo local neste grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visão';
+
+  @override
+  String get llmAccountCapabilityTools => 'Ferramentas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raciocínio';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Áudio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmissão contínua';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Somente texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatíveis';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuração';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acesso pessoal';
+
+  @override
+  String get siwcWelcomeTitle => 'You’re using your ChatGPT plan';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.';
+
+  @override
+  String get siwcWelcomeDismiss => 'Got it';
+
+  @override
+  String get siwcManageUsage => 'Manage usage';
+
+  @override
+  String get siwcManageUsageFailed =>
+      'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSignInGuide =>
+      'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.';
+
+  @override
+  String get llmChatGptSubscription => 'Assinatura do ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI local do Codex';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable =>
+      'Requires a local CLI on desktop; not available on web or mobile.';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return 'Use $alternative instead';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return 'Current action: $action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return 'Expected: $result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return 'If it fails: $recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => 'Prepare the local CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => 'Connect in Stroom';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady =>
+      'The account is saved and Stroom can start the local CLI.';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps =>
+      'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare =>
+      'Install and sign in from the official app or terminal.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect =>
+      'Save the account; run its check button first when available.';
+
+  @override
+  String get llmAccountUiLocalCliPrepared =>
+      'The local CLI is ready for Stroom to launch on this desktop.';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.';
+
+  @override
+  String get llmAccountUiQoderPatPrepared =>
+      'You have a private Qoder token that starts with pt-.';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      'Enter the pt- token in the Qoder PAT field below, then save the account.';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      'The saved token is ready for Qoder requests through the local qodercli.';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      'If the token is rejected, create a new pt- token in Qoder and replace the saved token.';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.';
+
+  @override
+  String get llmAccountGuidePrepare => 'Prepare';
+
+  @override
+  String get llmAccountGuideConnect => 'Enter and save';
+
+  @override
+  String get llmAccountGuideVerify => 'Verify models';
+
+  @override
+  String get llmAccountGuideAnonymous =>
+      'This mode needs no credential; only confirmed free models are available.';
+
+  @override
+  String get llmAccountGuideJson =>
+      'Download the matching service-account or cloud credential JSON from your provider’s cloud console.';
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.';
+
+  @override
+  String get llmAccountGuideOpenConsole => 'Open official key console';
+
+  @override
+  String get llmAccountGuidePaste => 'Paste';
+
+  @override
+  String get llmAccountGuideChooseJson => 'Choose JSON file';
+
+  @override
+  String get llmAccountGuideInvalidJson =>
+      'Credential content is not valid JSON for this authentication method.';
+
+  @override
+  String get llmAccountGuideClipboardFailed =>
+      'Could not read the clipboard. Copy the credential again and try Paste.';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      'Could not read that JSON file. Choose another file or paste the JSON.';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed =>
+      'Could not open the provider console. Try opening its official address in a browser.';
+
+  @override
+  String get llmAccountGoogleClientId => 'Google OAuth Desktop client ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth client secret';
+
+  @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth client ID (optional)';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth client ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth client secret';
+
+  @override
+  String get llmAccountGuideCookie =>
+      'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      'Enter an HTTPS API base URL with its version and no login details, query or fragment.';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.';
+
+  @override
+  String get llmAccountGuideOmniRoute =>
+      'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Intervalo de reversão entre contas';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -14792,7 +17879,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get conversationTemporaryExplanation =>
-      'Esta conversa será excluída após uma hora. Cada mensagem reinicia o temporizador. Desative o modo temporário para mantê-la.';
+      'Ao ativar o modo temporário, uma cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa, que é excluída ao fim do prazo escolhido. Desative o modo temporário para mantê-la.';
 
   @override
   String get conversationEnableTemporary => 'Ativar modo temporário';
@@ -15470,11 +18557,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get chatCannotLoadFile => 'Não foi possível carregar o arquivo';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return 'Pensando $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => 'Descartar as alterações não salvas?';
@@ -26490,4 +29572,3096 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String notificationActiveTaskCount(int count) {
     return '$count tarefas ativas';
   }
+
+  @override
+  String get assistantMarketLocalTemplates => 'Modelos locais';
+
+  @override
+  String get assistantImportCurrentSkills => 'Competências atuais';
+
+  @override
+  String get assistantImportNewSkills => 'Novas competências';
+
+  @override
+  String get assistantImportNoSkills => 'Sem competências';
+
+  @override
+  String get builtInPromptSearch => 'Pesquisar assistentes integrados';
+
+  @override
+  String get builtInPromptCategoryAll => 'Todos';
+
+  @override
+  String get builtInPromptCategoryProgramming => 'Programação';
+
+  @override
+  String get builtInPromptCategoryLanguages => 'Idiomas';
+
+  @override
+  String get builtInPromptCategoryWriting => 'Escrita';
+
+  @override
+  String get builtInPromptCategoryLearning => 'Aprendizagem';
+
+  @override
+  String get builtInPromptAlreadyAdded => 'Adicionado';
+
+  @override
+  String get builtInPromptCreateCopy => 'Criar uma cópia';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '$name adicionado';
+  }
+
+  @override
+  String get builtInPromptAddFailed =>
+      'Não foi possível adicionar o assistente. Tente novamente.';
+
+  @override
+  String get chatAttachmentTrayExpand => 'Expandir anexos';
+
+  @override
+  String get chatAttachmentTrayCollapse => 'Recolher anexos';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count imagens',
+      one: '$count imagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vídeos',
+      one: '$count vídeo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos de áudio',
+      one: '$count arquivo de áudio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos',
+      one: '$count arquivo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return 'Anexos selecionados · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => 'Detalhes do anexo';
+
+  @override
+  String get chatSelectText => 'Selecionar texto';
+
+  @override
+  String get chatToolRead => 'Ler';
+
+  @override
+  String get chatToolWrite => 'Escrever';
+
+  @override
+  String get chatToolRun => 'Executar';
+
+  @override
+  String get chatToolFetch => 'Obter';
+
+  @override
+  String get chatToolUpdateTasks => 'Atualizar tarefas';
+
+  @override
+  String get chatToolViewTasks => 'Ver tarefas';
+
+  @override
+  String chatTurnSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passos',
+      one: '1 passo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value tokens',
+      one: '$value token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chamadas de ferramentas',
+      one: '1 chamada de ferramenta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mensagens',
+      one: '1 mensagem',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reflexões',
+      one: '1 reflexão',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatFavorites => 'Favoritos';
+
+  @override
+  String get chatNoFavorites =>
+      'Ainda não há favoritos. Marque um modelo com uma estrela para adicioná-lo aqui.';
+
+  @override
+  String get chatAllProviders => 'Todos os provedores';
+
+  @override
+  String get chatAssistants => 'Assistentes';
+
+  @override
+  String get chatTopics => 'Tópicos';
+
+  @override
+  String get chatManageTopics => 'Gerenciar tópicos';
+
+  @override
+  String get chatAddMenu => 'Anexos e configurações';
+
+  @override
+  String get chatTopicsPinned => 'Fixados';
+
+  @override
+  String get chatTopicsToday => 'Hoje';
+
+  @override
+  String get chatTopicsYesterday => 'Ontem';
+
+  @override
+  String get chatAssistantRail => 'Barra lateral de assistentes';
+
+  @override
+  String get chatAssistantNames => 'Nomes dos assistentes';
+
+  @override
+  String get chatDraftUnavailable =>
+      'Conversa indisponível. Copie o texto antes de fechar.';
+
+  @override
+  String get chatSkills => 'Habilidades';
+
+  @override
+  String get chatSkillsClear => 'Limpar habilidades selecionadas';
+
+  @override
+  String get skillPickerTitle => 'Escolher habilidades';
+
+  @override
+  String get skillPickerSearch => 'Buscar habilidades';
+
+  @override
+  String get chatReferenceSearch => 'Search skills or tools';
+
+  @override
+  String get chatReferenceNoMatches => 'No matching skills or tools.';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '$count selecionadas';
+  }
+
+  @override
+  String get skillPickerNew => 'Nova habilidade';
+
+  @override
+  String get skillPickerManage => 'Gerenciar habilidades';
+
+  @override
+  String get skillPickerEmpty =>
+      'Ainda não há habilidades. Crie uma para começar.';
+
+  @override
+  String get skillPickerNoMatches => 'Nenhuma habilidade correspondente.';
+
+  @override
+  String get skillNameLabel => 'Nome';
+
+  @override
+  String get skillDescriptionLabel => 'Descrição';
+
+  @override
+  String get skillDescriptionRequired => 'A descrição é obrigatória.';
+
+  @override
+  String get skillInstructionsLabel => 'Instruções';
+
+  @override
+  String get skillCreateAction => 'Criar';
+
+  @override
+  String get skillPickerOptions => 'Opções de habilidades';
+
+  @override
+  String get skillPickerCancel => 'Cancelar';
+
+  @override
+  String get skillPickerDone => 'Concluído';
+
+  @override
+  String get skillEditTitle => 'Editar habilidade';
+
+  @override
+  String get skillSaveAction => 'Salvar alterações';
+
+  @override
+  String skillRevision(int revision) {
+    return 'Revisão $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => 'Duplicar';
+
+  @override
+  String get skillPickerMissingHelp =>
+      'Esta habilidade não está disponível na biblioteca local.';
+
+  @override
+  String skillUnavailable(String id) {
+    return 'Habilidade indisponível: $id';
+  }
+
+  @override
+  String get skillImportAction => 'Importar habilidade';
+
+  @override
+  String get skillImportPreviewTitle => 'Revisar importação';
+
+  @override
+  String skillImportConflict(String name) {
+    return 'Já existe uma habilidade chamada “$name”.';
+  }
+
+  @override
+  String get skillImportCopyAction => 'Importar como cópia';
+
+  @override
+  String get skillImportReplaceAction => 'Substituir habilidade existente';
+
+  @override
+  String get skillExportAction => 'Exportar SKILL.md';
+
+  @override
+  String get skillDeleteTitle => 'Excluir habilidade';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return 'Excluir “$name”?';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name” é usada por estes assistentes:';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice =>
+      'A exclusão deixará uma referência indisponível em cada assistente listado.';
+
+  @override
+  String get skillDeleteAction => 'Excluir';
+
+  @override
+  String get skillBackupSafetyNotice =>
+      'Um backup é salvo antes desta alteração.';
+
+  @override
+  String get skillRestoreTitle => 'Restaurar biblioteca de habilidades';
+
+  @override
+  String get skillRestoreConfirmTitle => 'Confirmar restauração';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return 'Substituir a biblioteca atual pelas $count habilidades deste backup?';
+  }
+
+  @override
+  String get skillNoBackup => 'Não há backups da biblioteca disponíveis.';
+
+  @override
+  String skillBackupEntry(int index) {
+    return 'Backup $index';
+  }
+
+  @override
+  String get skillOperationFailed => 'Falha na operação da habilidade';
+
+  @override
+  String get assistantSkillsTitle => 'Habilidades';
+
+  @override
+  String get assistantCapabilitiesTitle => 'Capacidades';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '$count selecionadas';
+  }
+
+  @override
+  String get chatSkillsUnavailable =>
+      'As habilidades selecionadas não estão mais disponíveis para este assistente.';
+
+  @override
+  String get chatSkillsFailed =>
+      'Não foi possível carregar as habilidades selecionadas. O rascunho foi mantido.';
+
+  @override
+  String get chatSkillsTooLong =>
+      'As habilidades selecionadas excedem o limite de tamanho da solicitação.';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '~$count caracteres';
+  }
+
+  @override
+  String get temporaryConversationRetention =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      'Ao ativar uma conversa temporária, a cápsula do temporizador aparece imediatamente. A contagem começa ao sair da conversa e ela é apagada ao terminar.';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle =>
+      'Retenção de conversas temporárias';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      'Ao voltar a uma conversa temporária, a contagem pausa. Ela retoma com esta duração na próxima vez que sair.';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 minutos';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 minutos';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 minutos';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 hora';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 horas';
+
+  @override
+  String get settingsSearchHint => 'Pesquisar configurações';
+
+  @override
+  String get capabilitiesSettingsTitle => 'Recursos';
+
+  @override
+  String get settingsGroupGeneral => 'Geral';
+
+  @override
+  String get settingsGroupModelConversation => 'Modelos e conversa';
+
+  @override
+  String get settingsGroupDataApp => 'Dados e aplicativo';
+
+  @override
+  String get settingsDestinationNotificationsBackground =>
+      'Notificações e segundo plano';
+
+  @override
+  String get settingsDestinationProviderSettings =>
+      'Configurações de provedores';
+
+  @override
+  String get settingsDestinationSystemAssistantContext =>
+      'Assistente do sistema e contexto';
+
+  @override
+  String get settingsDestinationDataPrivacy => 'Dados e privacidade';
+
+  @override
+  String get settingsDestinationAbout => 'Sobre o Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Buscar serviços e ferramentas';
+
+  @override
+  String get providerClearSearch => 'Limpar busca';
+
+  @override
+  String get providerManageGroups => 'Gerenciar grupos';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count ferramentas · Busca na web e serviços de busca';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return 'Serviços: $count';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'Tarefas';
+
+  @override
+  String get capabilitiesPageTitle => 'Recursos';
+
+  @override
+  String get capabilitiesSkillsTab => 'Habilidades';
+
+  @override
+  String get capabilitiesToolsTab => 'Ferramentas';
+
+  @override
+  String get capabilitiesBuiltInSection => 'Habilidades integradas';
+
+  @override
+  String get capabilitiesMySkillsSection => 'Minhas habilidades';
+
+  @override
+  String get capabilitiesGlobalSkills => 'Ativar habilidades globalmente';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll =>
+      'Novas habilidades são ativadas por padrão para todos os assistentes.';
+
+  @override
+  String get capabilitiesIntelligentUiDescription =>
+      'Crie gráficos, formulários e demos interativas.';
+
+  @override
+  String get capabilitiesAllAssistants =>
+      'Disponível para todos os assistentes';
+
+  @override
+  String get capabilitiesManageAssistants =>
+      'Gerenciar permissões dos assistentes';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle =>
+      'As permissões globais se aplicam salvo se desativadas aqui.';
+
+  @override
+  String get capabilitiesMcpServices => 'Serviços';
+
+  @override
+  String get capabilitiesRestoreGlobal => 'Restaurar configurações globais';
+
+  @override
+  String get capabilitiesResetAssistant => 'Restaurar permissões padrão';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return 'Assistentes: $count';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => 'Assistentes';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal =>
+      'Segue as configurações globais';
+
+  @override
+  String get capabilitiesAssistantEnabled => 'Ativado para este assistente';
+
+  @override
+  String get capabilitiesAssistantDisabled => 'Desativado para este assistente';
+
+  @override
+  String get capabilitiesDisabledGlobally => 'Desativado globalmente';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return 'Habilidade carregada · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return 'Falha ao carregar habilidade · $name';
+  }
+
+  @override
+  String get chatJumpTitle => 'Ir para';
+
+  @override
+  String get chatJumpMessages => 'Mensagens';
+
+  @override
+  String get chatJumpParagraphs => 'Títulos';
+
+  @override
+  String get chatJumpNoHeadings => 'Esta mensagem não tem títulos';
+
+  @override
+  String get chatJumpAll => 'Todos';
+
+  @override
+  String get chatJumpUser => 'Usuário';
+
+  @override
+  String get chatJumpAssistant => 'Assistente';
+
+  @override
+  String get chatJumpFirst => 'Primeira mensagem';
+
+  @override
+  String get chatJumpMessageStart => 'Início da mensagem';
+
+  @override
+  String get chatJumpPrevious => 'Mensagem anterior';
+
+  @override
+  String get chatJumpNext => 'Próxima mensagem';
+
+  @override
+  String get chatJumpLast => 'Última mensagem';
+
+  @override
+  String get chatJumpLoadFailed =>
+      'Não foi possível carregar o histórico de mensagens. Tente novamente.';
+
+  @override
+  String get chatNoTextMessage => 'Sem texto';
+
+  @override
+  String get homeToolsGridView => 'Vista em grade';
+
+  @override
+  String get homeToolsListView => 'Vista em lista';
+
+  @override
+  String get homeOcrDescription =>
+      'Extraia texto de fotos e documentos digitalizados';
+
+  @override
+  String get homeAsrDescription => 'Transcreva gravações de áudio';
+
+  @override
+  String get homeWebDownloadDescription =>
+      'Baixe vídeos ou áudios de uma página da web';
+
+  @override
+  String get homeAudioSeparationDescription =>
+      'Extraia a faixa de áudio de um vídeo';
+
+  @override
+  String get homeTtsDescription => 'Leia textos em voz alta';
+
+  @override
+  String get homeChartsDescription => 'Crie diagramas com Mermaid';
+
+  @override
+  String get homeMathDescription => 'Trace funções em um gráfico';
+
+  @override
+  String get homeAnkiDescription => 'Revise cartões com repetição espaçada';
+
+  @override
+  String get cameraCaptureSettings => 'Captura de fotos';
+
+  @override
+  String get cameraCaptureStroom => 'Câmera Stroom';
+
+  @override
+  String get cameraCaptureStroomDescription => 'Fotografe na tela atual';
+
+  @override
+  String get cameraCaptureSystem => 'Câmera do sistema';
+
+  @override
+  String get cameraCaptureSystemDescription =>
+      'Abra o app de câmera do dispositivo';
+
+  @override
+  String get cameraCaptureAppliesTo =>
+      'Esta opção se aplica ao chat, à Galeria e ao reconhecimento de texto.';
+
+  @override
+  String get inlineCameraUnavailable => 'Câmera indisponível';
+
+  @override
+  String get inlineCameraOpenSystem => 'Abrir câmera do sistema';
+
+  @override
+  String get inlineCameraFlash => 'Flash';
+
+  @override
+  String get inlineCameraSwitch => 'Trocar câmera';
+
+  @override
+  String get inlineCameraCloseOptions => 'Fechar opções da câmera';
+
+  @override
+  String get inlineCameraBack => 'Voltar';
+
+  @override
+  String get inlineCameraTakePhoto => 'Tirar foto';
+
+  @override
+  String get inlineCameraMoreOptions => 'Mais opções da câmera';
+
+  @override
+  String get cameraCaptureSaveFailed =>
+      'Não foi possível salvar a preferência da câmera.';
+
+  @override
+  String get assistantRemoteCatalogTitle => 'Conectar assistentes remotos';
+
+  @override
+  String get assistantImportDirectFileTitle => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileUrlLabel =>
+      'URL do arquivo do assistente';
+
+  @override
+  String get assistantImportDirectFileAction => 'Importar arquivo';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel =>
+      'URL do catálogo ou do arquivo do assistente';
+
+  @override
+  String get assistantImportAutomaticUpdates => 'Atualizações automáticas';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint =>
+      'Verificar atualizações dos assistentes importados.';
+
+  @override
+  String get assistantUpdateSubscription =>
+      'Receber atualizações deste assistente';
+
+  @override
+  String get assistantCheckForUpdates => 'Verificar atualizações';
+
+  @override
+  String get assistantRestorePreviousVersion => 'Restaurar versão anterior';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed =>
+      'Não foi possível salvar a preferência de atualização';
+
+  @override
+  String get assistantRestoreSaveFailed =>
+      'Não foi possível salvar a restauração da versão anterior';
+
+  @override
+  String get assistantPreviousVersionRestored => 'Versão anterior restaurada';
+
+  @override
+  String get assistantImportSafetyReview => 'Revisão de segurança';
+
+  @override
+  String get assistantImportSafetyReviewHint =>
+      'Revisar prompts com o modelo configurado; pode haver uso de API.';
+
+  @override
+  String get assistantImportFileSection =>
+      'URL direto do arquivo do assistente';
+
+  @override
+  String get assistantImportLoadCatalog => 'Ler catálogo';
+
+  @override
+  String get assistantImportFileAction => 'Importar arquivo do assistente';
+
+  @override
+  String get assistantGoToChat => 'Ir para o chat';
+
+  @override
+  String get assistantMarketAdded => 'Assistant added';
+
+  @override
+  String get assistantMarketGoToChat => 'Go to chat';
+
+  @override
+  String get assistantMarketRetry => 'Retry';
+
+  @override
+  String get assistantMarketSearchOfficial => 'Search official assistants';
+
+  @override
+  String get assistantMarketRefreshCatalog => 'Refresh catalog';
+
+  @override
+  String get assistantMarketUnavailable =>
+      'Official assistants are unavailable';
+
+  @override
+  String get assistantMarketNoMatches => 'No matching assistants';
+
+  @override
+  String get assistantMarketPromptPreview => 'Prompt preview';
+
+  @override
+  String get assistantMarketAddAssistant => 'Add assistant';
+
+  @override
+  String get assistantImportPasteLink => 'Paste link';
+
+  @override
+  String get assistantImportPasteHelp =>
+      'Paste one assistant HTTPS link, then preview it before adding.';
+
+  @override
+  String get assistantImportWebLimit =>
+      'The web app supports the official catalog only. Direct links are available on desktop and mobile.';
+
+  @override
+  String get assistantImportPreviewAssistant => 'Preview assistant';
+
+  @override
+  String get assistantImportAlreadyCurrent =>
+      'This assistant is already at this version or newer.';
+
+  @override
+  String get assistantImportReviewUpdate => 'Review assistant update';
+
+  @override
+  String get assistantImportCurrentPrompt => 'Current prompt';
+
+  @override
+  String get assistantImportNewPrompt => 'New prompt';
+
+  @override
+  String get assistantImportUpdateAction => 'Update';
+
+  @override
+  String get assistantImportUpdateFailed =>
+      'Could not update assistant. Try again.';
+
+  @override
+  String get assistantImportAdded => 'Assistant added';
+
+  @override
+  String get assistantImportFormatGuide => 'View file format example';
+
+  @override
+  String get assistantImportFormatTitle => 'Assistant file format';
+
+  @override
+  String get assistantImportStep1Title => 'Create the assistant file';
+
+  @override
+  String get assistantImportStep1Description =>
+      'Create one Markdown file for each assistant.';
+
+  @override
+  String get assistantImportStep2Title => 'Publish the HTTPS link';
+
+  @override
+  String get assistantImportStep2Description =>
+      'Use a public HTTPS URL that opens directly to the file contents.';
+
+  @override
+  String get assistantImportStep3Title => 'Publish an update';
+
+  @override
+  String get assistantImportStep3Description =>
+      'Keep the URL and id stable. Increase version when you publish a change.';
+
+  @override
+  String get assistantImportExampleCopied => 'Example copied';
+
+  @override
+  String get assistantImportCopyExample => 'Copy example';
+
+  @override
+  String get assistantImportFullPrompt => 'Full prompt';
+
+  @override
+  String get assistantImportSeeFullPrompt => 'See full prompt';
+
+  @override
+  String get assistantImportSkillsLabel => 'Skills';
+
+  @override
+  String get assistantImportSubscribeTitle => 'Subscribe to assistant updates';
+
+  @override
+  String get assistantImportSubscribeDescription =>
+      'Notify me when a new version is available; I will confirm updates.';
+
+  @override
+  String get assistantMarketCachedFailure =>
+      'Showing the cached catalog; refresh failed.';
+
+  @override
+  String get llmCliLogin => 'Entrar pelo navegador';
+
+  @override
+  String get llmWebsiteImportGuide =>
+      'Entre pelo navegador integrado e confira a conta. Se disponível, importe os dados e salve aqui. Você também pode inserir os dados manualmente.';
+
+  @override
+  String get llmWebsiteImported => 'Dados importados. Confira a conta e salve.';
+
+  @override
+  String get llmWebsiteManualReturn =>
+      'Após entrar, volte aqui, insira as credenciais manualmente e salve.';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return 'Origem da autenticação: $source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'Credenciais AWS JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => 'Método de autenticação';
+
+  @override
+  String get llmAccountUiCheckZed => 'Verifique o chaveiro Zed?';
+
+  @override
+  String get llmAccountUiCredentialsNot =>
+      'Credenciais não importadas. O item das chaves pode ter sido alterado, o acesso foi negado ou o armazenamento seguro não está disponível.';
+
+  @override
+  String get llmAccountUiCredentialsText => 'Credenciais';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => 'OAuth legado (não compatível)';
+
+  @override
+  String get llmAccountUiLogIn => 'Faça login no Trae SOLO no Stroom';
+
+  @override
+  String get llmAccountUiLoginCallbacks =>
+      'Os retornos de chamada de login são recebidos apenas localmente e gravados no armazenamento de credenciais seguro; nenhum endereço de retorno de chamada ou histórico de navegação é salvo.';
+
+  @override
+  String get llmAccountUiLoginMeta => 'Código Meta Muse de Login';
+
+  @override
+  String get llmAccountUiLoginTo => 'Faça login na CLI do Kimi Code';
+
+  @override
+  String get llmAccountUiLoginToKilo => 'Faça login no código do quilo';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth abre apenas o diretório de modelo obtido pela conta de assinatura da API.';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials =>
+      'Por favor, insira suas credenciais.';
+
+  @override
+  String get llmAccountUiProviderText => 'provedor';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'O Qoder OAuth exige que o administrador do serviço forneça a autorização OAuth completa, o token, o URL de informações do usuário e as credenciais do cliente. Somente a chave API do DashScope e as credenciais OAuth confidenciais são salvas no armazenamento seguro da plataforma após autorização; cookies do navegador não são usados. A concessão de atualização não está definida no upstream; autorize novamente se as credenciais expirarem.';
+
+  @override
+  String get llmAccountUiReAuthentication => 'Reautenticação necessária';
+
+  @override
+  String get llmAccountUiReauthenticateThe =>
+      'Autentique novamente a configuração de login da CLI independente para esta conta.';
+
+  @override
+  String get llmAccountUiServiceProvider => 'Padrão do provedor de serviços';
+
+  @override
+  String get llmAccountUiThisAuthentication =>
+      'Este método de autenticação não requer a inserção de credenciais';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication =>
+      'Falha na autenticação upstream';
+
+  @override
+  String get llmAccountUiXAIOAuth =>
+      'xAI OAuth abre apenas o diretório do modelo obtido pela conta da API.';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      'Importe JSON OAuth do AWS Builder ID com refresh_token; access_token, clientId e clientSecret são opcionais. Se faltarem credenciais do cliente, o Stroom registra um cliente via AWS OIDC para atualizar o token. Os tokens são armazenados com segurança; cookies do navegador não são lidos. Regiões compatíveis: us-east-1 e eu-central-1.';
+
+  @override
+  String get llmAuthenticationMethodLabel => 'Método de autenticação';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return 'Origem da autorização: $source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => 'Verificar as chaves do Zed?';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return 'Excluir “$account”, revogar a autorização OAuth e remover a conta dos grupos de modelos?';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle =>
+      'Reautentique o login CLI separado desta conta.';
+
+  @override
+  String get llmDevinReauthTitle => 'Entrar novamente no Devin CLI oficial';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'O OAuth do GitLab Duo requer um aplicativo GitLab registrado com callback http://localhost:20128/callback e permissão ai_features read_user. Informe o client ID e, conforme o tipo do aplicativo, o client secret. Os tokens são salvos com segurança e atualizados quando compatível. Um PAT pode ser escolhido separadamente.';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      'Esta conexão usa OAuth da Google Generative Language API. Exige um projeto Google Cloud que você administra, a API Generative Language habilitada e um cliente OAuth Desktop configurado. As solicitações são cobradas nesse projeto; não usa Code Assist nem o login web do AI Studio.';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return 'Importar credenciais de $provider?';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '$count conta(s) importada(s). As credenciais restantes não foram importadas porque o item do chaveiro mudou, o acesso foi negado ou o armazenamento seguro está indisponível.';
+  }
+
+  @override
+  String get llmImportZedCredentials => 'Importar credenciais de API do Zed';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      'Armazenado apenas no armazenamento seguro da plataforma; deixe vazio para manter o segredo OAuth atual.';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+
+  @override
+  String get llmOAuthBrowserInApp => 'Built-in browser';
+
+  @override
+  String get llmOAuthBrowserSystem => 'System browser';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
+
+  @override
+  String get llmOAuthGuideStepTwo =>
+      'Sign in and approve access on this same device. Keep Stroom open.';
+
+  @override
+  String get llmOAuthGuideStepThree =>
+      'Stroom waits for and validates the callback, then saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+
+  @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle =>
+      'If authorization does not return';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+
+  @override
+  String get llmOAuthGuideOpenAction => 'Open authorization';
+
+  @override
+  String get llmOAuthGuideOpenAgain => 'Open again';
+
+  @override
+  String get llmOAuthGuideOpenFailed =>
+      'Could not open the system browser. Try again or cancel.';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+
+  @override
+  String get llmOAuthGuideChatGpt =>
+      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return 'Abra a autorização de $provider e informe o código. O Stroom salva a conta após a autorização.';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\nSelecione um método de autenticação compatível antes de salvar esta conta.';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return 'Abrir $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return 'A autorização de $provider falhou. Inicie o login novamente.';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return 'Credenciais fornecidas por $provider';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return 'Credenciais empresariais fornecidas por $provider';
+  }
+
+  @override
+  String get llmProviderPresetLabel => 'Predefinição do provedor';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return 'Token de sessão fornecido por $provider';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp =>
+      'Armazenado apenas no armazenamento seguro da plataforma; clientes públicos podem deixar vazio.';
+
+  @override
+  String get llmReauthorize => 'Reautorizar';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication =>
+      'O sistema upstream recusou a autenticação';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return 'Entrar em $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired =>
+      'Escolha um método de autenticação compatível antes de salvar esta conta.';
+
+  @override
+  String get traeAuthorizationLoadError =>
+      'Não foi possível carregar a página de login. Cancele e tente novamente.';
+
+  @override
+  String get traeAuthorizationTitle => 'Conectar ao Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Atualizar credenciais da API';
+
+  @override
+  String get providerSetupTitle => 'Adicionar provedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Escolha uma API compatível e informe o endpoint e, se necessário, a chave de API.';
+
+  @override
+  String get providerSetupChooseProvider => 'Escolha um provedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar provedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensagens Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponível';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Buscar provedores e predefinições';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => 'Voltar';
+
+  @override
+  String get providerSurfacesAdd => 'Adicionar';
+
+  @override
+  String get providerSurfacesProviders => 'Provedores';
+
+  @override
+  String get providerSurfacesModels => 'Modelos';
+
+  @override
+  String get providerSurfacesClear => 'Limpar pesquisa';
+
+  @override
+  String get providerSurfacesSearchProviders => 'Pesquisar provedores';
+
+  @override
+  String get providerSurfacesSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get providerSurfacesNoResults => 'Nenhum resultado';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return 'Contas: $count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return 'Modelos: $count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => 'Ações da conta';
+
+  @override
+  String get providerSurfacesManageGroups => 'Gerenciar grupos de modelos';
+
+  @override
+  String get providerSurfacesReuseAccount => 'Reutilizar uma conta existente';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return 'Contas disponíveis: $count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => 'Escolher uma conta';
+
+  @override
+  String get providerSurfacesClose => 'Fechar';
+
+  @override
+  String get providerSurfacesSearchAccounts => 'Pesquisar nomes de contas';
+
+  @override
+  String get providerSurfacesNoAccountsFound => 'Nenhuma conta correspondente';
+
+  @override
+  String get providerSurfacesAccountName => 'Nome da conta';
+
+  @override
+  String get providerSurfacesApiKey => 'Chave de API';
+
+  @override
+  String get providerSurfacesServiceUrl => 'URL do serviço';
+
+  @override
+  String get providerSurfacesProtocol => 'Protocolo';
+
+  @override
+  String get providerSurfacesHideKey => 'Ocultar chave de API';
+
+  @override
+  String get providerSurfacesShowKey => 'Mostrar chave de API';
+
+  @override
+  String get providerSurfacesAccountNameHint => 'por exemplo, Minha conta';
+
+  @override
+  String get providerSurfacesApiKeyHint => 'Cole uma chave de API';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable =>
+      'Não é possível mostrar a chave de API';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
+
+  @override
+  String get llmRouteSignIn => 'Entrar';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Conta profissional ou escolar com licença do Copilot. Permite acesso offline a e-mails, chats, canais, pessoas, sites, transcrições e itens externos. Cada mensagem cria uma conversa que é guardada.';
+
+  @override
+  String get llmWebCookieHint =>
+      'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensagem salva uma nova conversa no seu espaço de trabalho do Notion.';
+
+  @override
+  String get llmPersonalSubscription => 'Assinatura pessoal';
+
+  @override
+  String get llmPersonalUnavailable =>
+      'O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.';
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
+
+  @override
+  String get llmPoeClientId => 'Poe Client ID';
+
+  @override
+  String get llmPoePoints =>
+      'Uses your Poe points. You can also enter a key manually.';
+
+  @override
+  String get llmPoeClientHelp =>
+      'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.';
+
+  @override
+  String get llmLoopbackUnavailable =>
+      'Web cannot receive the localhost callback. Sign in using the Stroom app.';
+
+  @override
+  String get llmEmbeddedUnavailable =>
+      'In-app sign-in is unavailable on this device.';
+
+  @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name subscription gateway';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.';
+
+  @override
+  String get llmGatewayKey => 'Gateway key';
+
+  @override
+  String get llmGatewaySetup =>
+      'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.';
+
+  @override
+  String get llmClaudeCliGuide =>
+      'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
+
+  @override
+  String get llmAgyGuide =>
+      'Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.';
+
+  @override
+  String get llmCodeAssistGuide =>
+      'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
+
+  @override
+  String get llmGeminiCookieScope =>
+      'Esses cookies também podem dar acesso a outros serviços do Google. O Stroom só os envia para gemini.google.com.';
+
+  @override
+  String get llmTwinMindRecovery =>
+      'Use um token de atualização do mesmo projeto e usuário do Firebase. Se a credencial antiga não identificar o usuário, adicione uma nova conta.';
+
+  @override
+  String get llmCliWaiting => 'Complete sign-in in your browser…';
+
+  @override
+  String get llmCliDesktop =>
+      'Local CLI sign-in requires Windows, macOS or Linux.';
+
+  @override
+  String get llmCliHelp => 'Show setup steps';
+
+  @override
+  String get llmCliSteps =>
+      '1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.';
+
+  @override
+  String get llmCliCopy => 'Copy login command';
+
+  @override
+  String get llmCliCopied => 'Command copied';
+
+  @override
+  String get llmCliFailed =>
+      'Check the official installation and login, then try again.';
+
+  @override
+  String get llmCliCancel => 'Cancel sign-in';
+
+  @override
+  String get llmCliSuccess => 'Signed in. Save the account to use it.';
+
+  @override
+  String get llmClaudeCliChecking => 'Checking Claude Code sign-in…';
+
+  @override
+  String get llmClaudeCliCheck => 'Check Claude Code sign-in';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code is signed in.';
+
+  @override
+  String get llmCodingPlan => 'Coding Plan';
+
+  @override
+  String get llmApiRegion => 'API region';
+
+  @override
+  String get llmDomesticRegion => 'China';
+
+  @override
+  String get llmInternationalRegion => 'International';
+
+  @override
+  String get llmAccountAdd => 'Adicionar conta';
+
+  @override
+  String get llmAccountCapabilitySupported => 'Compatível';
+
+  @override
+  String get llmAccountCapabilityUnknown => 'Desconhecido';
+
+  @override
+  String get llmAccountCapabilityUnsupported => 'Incompatível';
+
+  @override
+  String get llmAccountEditTitleEdit => 'Editar conta LLM';
+
+  @override
+  String get llmAccountEmpty => 'Ainda não há contas LLM.';
+
+  @override
+  String get llmAccountForThisRequest => 'Conta para esta solicitação';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'A conta selecionada tem prioridade neste turno. Se não estiver disponível, o grupo de modelos poderá enviar a conversa e os resultados das ferramentas para outra conta do grupo.';
+
+  @override
+  String llmAccountGroupUsageSummary(String usage) {
+    return 'Uso local do grupo de modelos: $usage';
+  }
+
+  @override
+  String get llmAccountLabel => 'Conta';
+
+  @override
+  String get llmAccountMetricUnitUnknown => 'Unidade desconhecida';
+
+  @override
+  String get llmAccountName => 'Nome da conta';
+
+  @override
+  String llmAccountRecentError(Object error) {
+    return 'Erro recente: $error';
+  }
+
+  @override
+  String get llmAccountRemainingQuotaLabel => 'Cota restante:';
+
+  @override
+  String get llmAccountUiACPDoes =>
+      'ACP não fornece um catálogo de modelos estável; use o modelo padrão atual da CLI oficial.';
+
+  @override
+  String get llmAccountUiAIHorde =>
+      'AI Horde usa endpoint de bate-papo HTTPS fixo';
+
+  @override
+  String get llmAccountUiAIHordeAPI =>
+      'Chave API Horde AI (prioridade opcional)';
+
+  @override
+  String get llmAccountUiAIHordeS =>
+      'A chave anônima ou chave de API prioritária do AI Horde é enviada apenas para seu terminal de serviço de chat fixo.';
+
+  @override
+  String get llmAccountUiAPIKeys =>
+      'As chaves de API podem ser adicionadas como múltiplas conexões independentes e pesquisadas por meio de grupos de modelos. O modo anônimo apenas exibe e liga para modelos gratuitos confirmados; o diretório da conta não é usado.';
+
+  @override
+  String get llmAccountUiAWSAccess =>
+      'Acesso AWS + chave secreta (token de sessão opcional)';
+
+  @override
+  String get llmAccountUiAWSBedrock =>
+      'Credenciais estáticas fornecidas pelo usuário do AWS Bedrock';
+
+  @override
+  String get llmAccountUiAWSBuilder => 'AWS Builder ID Credenciais OAuth JSON';
+
+  @override
+  String get llmAccountUiAWSDefault => 'Cadeia de credenciais padrão da AWS';
+
+  @override
+  String get llmAccountUiAbilityUnknown => 'Habilidade desconhecida';
+
+  @override
+  String get llmAccountUiAbilityValues =>
+      'Os valores de habilidade só podem ser verdadeiros ou falsos.';
+
+  @override
+  String get llmAccountUiAccountAnd => 'Modelo de conta e upstream';
+
+  @override
+  String get llmAccountUiAccountDeletion => 'Falha na exclusão da conta.';
+
+  @override
+  String get llmAccountUiAccountSaving =>
+      'Falha ao salvar a conta. Verifique as informações da sua conta e o status do armazenamento seguro.';
+
+  @override
+  String get llmAccountUiAccountsCan =>
+      'As contas podem participar do roteamento do grupo de modelos.';
+
+  @override
+  String get llmAccountUiAddModel => 'Adicionar grupo de modelos';
+
+  @override
+  String get llmAccountUiAmazonQ => 'Região do desenvolvedor Amazon Q';
+
+  @override
+  String get llmAccountUiAnonymousFree => 'Anônimo (somente modelos gratuitos)';
+
+  @override
+  String get llmAccountUiAnonymousMode =>
+      'O modo anônimo permite apenas openrouter/free. Depois de conectar a conta, você pode usar os modelos no diretório da conta.';
+
+  @override
+  String get llmAccountUiAuggieCLI =>
+      'A lista de modelos Auggie CLI não retornou o catálogo; catálogo de modelo fixo mantido.';
+
+  @override
+  String get llmAccountUiAuggieCLIIs =>
+      'Auggie CLI está instalado e funcionando.';
+
+  @override
+  String get llmAccountUiAvailableModels =>
+      'Os modelos disponíveis dependem do plano de conta Openference; o catálogo de modelos offline não implica autorização.';
+
+  @override
+  String get llmAccountUiCalendarTime => 'fuso horário do calendário';
+
+  @override
+  String get llmAccountUiCalendarWindow => 'janela do calendário';
+
+  @override
+  String get llmAccountUiChatAdapterDoes =>
+      'ChatAdapter atualmente não oferece suporte a este conector.';
+
+  @override
+  String get llmAccountUiChatAdapterDoesNot =>
+      'Atualmente, o ChatAdapter não oferece suporte a esse conector; após salvar, o grupo de modelos da conta não aparecerá nos seletores de modelos de chat e fluxo de tarefas.';
+
+  @override
+  String get llmAccountUiCheckLocal =>
+      'Verifique o status de login local do Codex CLI';
+
+  @override
+  String get llmAccountUiClineUses => 'Cline usa terminais de serviço fixos';
+
+  @override
+  String get llmAccountUiCloudflareWorkers =>
+      'Cloudflare Workers AI fornece apenas um catálogo de modelos fixos verificados.';
+
+  @override
+  String get llmAccountUiCodeBuddyDomestic =>
+      'OAuth de dispositivo doméstico CodeBuddy';
+
+  @override
+  String get llmAccountUiCodeBuddyInternational =>
+      'CodeBuddy Dispositivo Internacional OAuth';
+
+  @override
+  String get llmAccountUiCodeReview => 'Cota de revisão de código restante';
+
+  @override
+  String get llmAccountUiCodexCLI =>
+      'Codex CLI está logado e pronto para ser executado.';
+
+  @override
+  String get llmAccountUiCommandCode =>
+      'Os recursos do modelo de código de comando só podem ser declarados por diretórios upstream.';
+
+  @override
+  String get llmAccountUiConcurrencyLimit => 'Limite de simultaneidade';
+
+  @override
+  String get llmAccountUiConnectionStatus => 'Status da conexão desconhecido';
+
+  @override
+  String get llmAccountUiConnectionStatusText => 'status da conexão';
+
+  @override
+  String get llmAccountUiCopyThe =>
+      'Copie o caminho completo para o arquivo executável devin do local oficial de instalação do Devin.';
+
+  @override
+  String get llmAccountUiCurrentModel => 'Grupo de modelos atual';
+
+  @override
+  String get llmAccountUiCustomOpenAI =>
+      'Endpoint personalizado compatível com OpenAI';
+
+  @override
+  String get llmAccountUiDailyQuota => 'Cota diária restante';
+
+  @override
+  String get llmAccountUiDailyText => 'diariamente';
+
+  @override
+  String get llmAccountUiDayWindow => 'janela do dia';
+
+  @override
+  String get llmAccountUiDefaultAPI => 'Protocolo API padrão';
+
+  @override
+  String get llmAccountUiDeleteModel => 'Excluir grupo de modelos';
+
+  @override
+  String get llmAccountUiEachCline =>
+      'Cada chave API Cline precisa ser salva como uma conta independente. O catálogo de modelos é atualizado separadamente pelo Cline ou ClinePass; o catálogo em si não significa que a conta tenha autorização de assinatura.';
+
+  @override
+  String get llmAccountUiEndpointAddress =>
+      'Endereço do terminal (preencha se exigido pelo conector)';
+
+  @override
+  String get llmAccountUiEnterAzure =>
+      'Insira o recurso Azure OpenAI ou o host Azure AI Foundry; implantação e versão são configuradas separadamente.';
+
+  @override
+  String get llmAccountUiFailedTo =>
+      'Falha ao ler o diretório do modelo, verifique a autenticação da conta e as configurações de conexão.';
+
+  @override
+  String get llmAccountSaved => 'Account saved';
+
+  @override
+  String get llmAccountOptions => 'Name, models and connection settings';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Model catalog refreshed';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Account saved, but synchronization failed. Check your settings.';
+
+  @override
+  String get llmAccountUiFindThe =>
+      'Encontre o ID da conta no lado direito do painel Cloudflare.';
+
+  @override
+  String get llmAccountUiFixedHTTPS =>
+      'Endpoint da API HTTPS corrigido usando código de comando.';
+
+  @override
+  String get llmAccountUiFixedHTTPSChat =>
+      'Endpoint de conclusão de bate-papo HTTPS corrigido usando Cline.';
+
+  @override
+  String get llmAccountUiFixedHTTPSEndpoint =>
+      'Endpoint HTTPS corrigido usando gateway do modelo Kilo Code.';
+
+  @override
+  String get llmAccountUiFixedService => 'Terminal de serviço fixo';
+
+  @override
+  String get llmAccountUiFixedValue => 'valor fixo';
+
+  @override
+  String get llmAccountUiForExample => 'Por exemplo Ásia/Taipei ou UTC';
+
+  @override
+  String get llmAccountUiGetThe =>
+      'Obtenha a chave de API do usuário (crsr_… ou grok_…) em cursor.com/dashboard/api. O login do Cursor IDE não será lido.';
+
+  @override
+  String get llmAccountUiGitHubEnterprise =>
+      'GitHub Enterprise Cloud ou Server deve ter o Copilot habilitado e permitir o OAuth do dispositivo. Use o endereço da instância HTTPS; o ID do cliente do aplicativo OAuth pode ser fornecido pelo administrador ou deixado em branco para usar o ID do cliente público.';
+
+  @override
+  String get llmAccountUiGitLabUser =>
+      'Configurações do usuário GitLab → Aplicativos';
+
+  @override
+  String get llmAccountUiGoogleCloud => 'ID do projeto do Google Cloud';
+
+  @override
+  String get llmAccountUiGoogleService => 'Conta de serviço do Google';
+
+  @override
+  String get llmAccountUiGrokBuild =>
+      'Grok Build abre apenas catálogos de modelos de assinatura verificados.';
+
+  @override
+  String get llmAccountUiGroupMembers =>
+      'Os membros do grupo sob a mesma referência de modelo devem usar o mesmo protocolo de chat.';
+
+  @override
+  String get llmAccountUiHourWindow => 'Janela de 5 horas';
+
+  @override
+  String get llmAccountUiHoursText => '5 horas';
+
+  @override
+  String get llmAccountUiIHave =>
+      'Eu instalei e confiei neste executável dos canais oficiais do Devin';
+
+  @override
+  String get llmAccountUiImportAPI => 'Importe credenciais de API do Zed';
+
+  @override
+  String get llmAccountUiImportThis => 'Importar esta conta';
+
+  @override
+  String get llmAccountUiInheritAccount => 'Herdar contrato padrão da conta';
+
+  @override
+  String get llmAccountUiInsufficientUpstream => 'Cota upstream insuficiente';
+
+  @override
+  String get llmAccountUiKeepChecking => 'Continue verificando';
+
+  @override
+  String get llmAccountUiKiloCodeDevice => 'Dispositivo de código quilo OAuth';
+
+  @override
+  String get llmAccountUiKiloCodeUses =>
+      'Kilo Code usa endpoints de serviço fixos';
+
+  @override
+  String get llmAccountUiKimiCodeAccounts =>
+      'As contas do Kimi Code só podem usar modelos verificados do Plano de Codificação.';
+
+  @override
+  String get llmAccountUiKimiCodeCLI =>
+      'Kimi Code CLI abre apenas o diretório do modelo do plano de codificação verificado.';
+
+  @override
+  String get llmAccountUiLLMAccount => 'Conta LLM e grupo de modelos';
+
+  @override
+  String get llmAccountUiLeastUsed => 'menos usado';
+
+  @override
+  String get llmAccountUiLeaveBlank =>
+      'Deixe em branco para usar o catálogo de modelos oficial e os endpoints de API para esse tipo de conta.';
+
+  @override
+  String get llmAccountUiLeaveBlankTo =>
+      'Deixe em branco para manter as credenciais de segurança atuais';
+
+  @override
+  String get llmAccountUiLeaveBlankToIndicate =>
+      'Deixe em branco para indicar que não há restrição; a conta e o grupo de modelos são configurados separadamente.';
+
+  @override
+  String get llmAccountUiLegacyAI =>
+      'Retransmissão legada do AI Studio (descontinuado)';
+
+  @override
+  String get llmAccountUiLegacyAIStudio =>
+      'As conexões de sessão da Web legadas do AI Studio foram descontinuadas. Em vez disso, use a chave de API ou o OAuth compatível.';
+
+  @override
+  String get llmAccountUiLocalModel => 'ID de referência do modelo local';
+
+  @override
+  String get llmAccountUiLocalObservationUsage =>
+      'O uso da observação local é desconhecido (o registro de rota não pode ser lido)';
+
+  @override
+  String get llmAccountUiLocalReferences =>
+      'As referências locais são usadas para compatibilidade com IDs de modelo de sessão existentes; os membros da conta só participarão da seleção dentro deste grupo estável.';
+
+  @override
+  String get llmAccountUiLocalStatistics =>
+      'As estatísticas locais dos últimos 62 dias não representam o saldo da conta.';
+
+  @override
+  String get llmAccountUiLogBack => 'Faça login novamente no Devin CLI oficial';
+
+  @override
+  String get llmAccountUiMacOSDenied =>
+      'Se o macOS negar uma solicitação do chaveiro, essa entrada será ignorada.';
+
+  @override
+  String get llmAccountUiMacOSMay =>
+      'O macOS pode perguntar, item por item, se permite que o Stroom verifique entradas de chaves correspondentes ao gerar um manifesto importável.';
+
+  @override
+  String get llmAccountUiMainWindow => 'Saldo restante da janela principal';
+
+  @override
+  String get llmAccountUiModelAPI => 'Protocolo API do modelo';
+
+  @override
+  String get llmAccountUiModelGroup => 'Falha na exclusão do grupo de modelos.';
+
+  @override
+  String get llmAccountUiModelGroupLocal =>
+      'Uso cumulativo local do grupo de modelos: desconhecido';
+
+  @override
+  String get llmAccountUiModelGroupLocalCumulative =>
+      'Uso cumulativo local do grupo de modelos: desconhecido (o registro de roteamento não pode ser lido)';
+
+  @override
+  String get llmAccountUiModelGroupName => 'Nome do grupo de modelos';
+
+  @override
+  String get llmAccountUiModelID =>
+      'O ID do modelo e o comprimento do contexto vêm de um catálogo fixo; outras capacidades permanecem desconhecidas.';
+
+  @override
+  String get llmAccountUiModelTo => 'modelo para configurar';
+
+  @override
+  String get llmAccountUiModelsAndCapabilities =>
+      'Modelos e capacidades vêm do diretório upstream; acima para cada modelo, selecione os protocolos API que ele declara oferecer suporte.';
+
+  @override
+  String get llmAccountUiModelsCome =>
+      'Os modelos vêm do diretório Kilo Code; A chave de API e o dispositivo OAuth usam suas próprias credenciais salvas.';
+
+  @override
+  String get llmAccountUiModelsComeFrom =>
+      'Os modelos vêm do catálogo Chat Completions da Cline; a disponibilidade é determinada pela conta e assinatura correspondentes.';
+
+  @override
+  String get llmAccountUiMonthWindow => 'janela do mês';
+
+  @override
+  String get llmAccountUiMonthlyQuota => 'Cota mensal restante';
+
+  @override
+  String get llmAccountUiMonthlyText => 'mensalmente';
+
+  @override
+  String get llmAccountUiNativeCompatible =>
+      'Endpoint compatível nativo, sem credenciais';
+
+  @override
+  String get llmAccountUiNoAPI =>
+      'Nenhuma chave de API é necessária; a chave opcional é usada apenas para identificação.';
+
+  @override
+  String get llmAccountUiNoCertification => 'Sem autenticação';
+
+  @override
+  String get llmAccountUiNoLocal => 'Nenhum registro local (últimos 62 dias)';
+
+  @override
+  String get llmAccountUiNoReadable =>
+      'Nenhuma credencial legível de Zed OpenAI, Anthropic, Google, Mistral ou xAI foi encontrada.';
+
+  @override
+  String get llmAccountUiOfficialDevin =>
+      'Login independente oficial do Devin CLI';
+
+  @override
+  String get llmAccountUiOfficialDevinCLI =>
+      'Caminho absoluto executável oficial do Devin CLI';
+
+  @override
+  String get llmAccountUiOldSession =>
+      'Membro necessário para referência de sessão antiga';
+
+  @override
+  String get llmAccountUiOnePer =>
+      'Um por linha: ID do modelo, streaming, visão, ferramentas';
+
+  @override
+  String get llmAccountUiOnlyLaunch =>
+      'Inicie apenas o devin CLI oficial. A configuração de login é salva no diretório do aplicativo Stroom independente desta conta; o login do host Devin ou a chave API não serão lidos.';
+
+  @override
+  String get llmAccountUiOnlySaved =>
+      'Salvo apenas no armazenamento seguro da plataforma; pode ser deixado em branco para clientes públicos.';
+
+  @override
+  String get llmAccountUiOnlyStored =>
+      'Armazenado apenas no armazenamento seguro da plataforma.';
+
+  @override
+  String get llmAccountUiPasteCloud => 'Colar Cloud-IDE-JWT';
+
+  @override
+  String get llmAccountUiPasteThe =>
+      'Cole o próprio JWT ou o valor completo do cabeçalho da solicitação “Cloud-IDE-JWT <token>”. Os tokens de importação não são atualizados automaticamente; as credenciais para logins no aplicativo Trae são atualizadas automaticamente quando expiram.';
+
+  @override
+  String get llmAccountUiPercentageText => 'Porcentagem';
+
+  @override
+  String get llmAccountUiPleaseAdd =>
+      'Adicione modelos à sua conta primeiro e depois crie um grupo de modelos.';
+
+  @override
+  String get llmAccountUiPleaseConfirm =>
+      'Confirme se este arquivo executável vem do canal de instalação oficial do Devin.';
+
+  @override
+  String get llmAccountUiPleaseEnter => 'Insira um nome de conta.';
+
+  @override
+  String get llmAccountUiPleaseEnterA =>
+      'Insira um endpoint de administração HTTPS Qoder OAuth válido.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValid =>
+      'Insira um host de recurso HTTPS do Azure válido, uma ID de implantação e uma versão da API.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidAmazon =>
+      'Insira um JSON de credenciais OAuth válido do Amazon Q e uma região compatível.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidCloudflare =>
+      'Insira um ID de conta Cloudflare válido.';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidGitHub =>
+      'Insira um endereço de instância HTTPS válido do GitHub Enterprise.';
+
+  @override
+  String get llmAccountUiPleaseEnterQODER =>
+      'Insira QODER_OAUTH_CLIENT_ID e o segredo do cliente.';
+
+  @override
+  String get llmAccountUiPleaseEnterThe =>
+      'Insira a chave de API do usuário do cursor começando com crsr_.';
+
+  @override
+  String get llmAccountUiPleaseEnterTheAmazon =>
+      'Insira o JSON das credenciais do Amazon Q que contém o token de atualização do ID do AWS Builder.';
+
+  @override
+  String get llmAccountUiPleaseEnterYour =>
+      'Insira seu ID de cliente GitLab Duo OAuth.';
+
+  @override
+  String get llmAccountUiPleaseFill =>
+      'Preencha o caminho completo para o executável oficial do Devin CLI.';
+
+  @override
+  String get llmAccountUiPleaseProvide =>
+      'Forneça o ID do cliente Google OAuth Desktop e o segredo do cliente correspondente.';
+
+  @override
+  String get llmAccountUiPleaseRefresh =>
+      'Atualize o diretório do modelo primeiro e selecione o protocolo em seus SupportApiProtocols.';
+
+  @override
+  String get llmAccountUiPleaseSelect =>
+      'Selecione um método de autenticação compatível antes de salvar esta conta.';
+
+  @override
+  String get llmAccountUiPollingText => 'votação';
+
+  @override
+  String get llmAccountUiPrioritizeConsumption =>
+      'Priorize o consumo de saldos mais baixos';
+
+  @override
+  String get llmAccountUiPrioritizeHigher => 'Priorize saldos mais altos';
+
+  @override
+  String get llmAccountUiQoderAdministrator =>
+      'Administrador Qoder configura OAuth';
+
+  @override
+  String get llmAccountUiQuotaAnd => 'Estratégia de cotas e simultaneidade';
+
+  @override
+  String get llmAccountUiQuotaAndFallback => 'Estratégia de cota e fallback';
+
+  @override
+  String get llmAccountUiQuotaAndUsage =>
+      'A cota e o limite de uso devem ser não negativos; a porcentagem não pode exceder 100.';
+
+  @override
+  String get llmAccountUiQwenCloud => 'ID da região do Qwen Cloud';
+
+  @override
+  String get llmAccountUiReadyText => 'pronto';
+
+  @override
+  String get llmAccountUiRefreshModel => 'Atualizar diretório de modelo';
+
+  @override
+  String get llmAccountUiRemoveMember => 'Remover membro';
+
+  @override
+  String get llmAccountUiRequestCanceled => 'Solicitação cancelada';
+
+  @override
+  String get llmAccountUiRequestText => 'Solicitação';
+
+  @override
+  String get llmAccountUiRetrustCurrent =>
+      'Confie novamente no executável CLI atual e atualize o SHA-256';
+
+  @override
+  String get llmAccountUiRollingWindow => 'janela rolante';
+
+  @override
+  String get llmAccountUiSOLOUses =>
+      'SOLO usa um endpoint de serviço Trae fixo; envie apenas Cloud-IDE-JWT para esse endpoint. Os tokens colados precisarão ser inseridos novamente aproximadamente 14 dias depois.';
+
+  @override
+  String get llmAccountUiSameConnector => 'Mesma conta de conector';
+
+  @override
+  String get llmAccountUiSamePriority => 'Mesma seleção de prioridade';
+
+  @override
+  String get llmAccountUiSavedIn =>
+      'Salvo no armazenamento seguro da plataforma';
+
+  @override
+  String get llmAccountUiServiceAccount => 'Conta de serviço JSON';
+
+  @override
+  String get llmAccountUiSessionToken => 'token de sessão';
+
+  @override
+  String get llmAccountUiStroomDevin =>
+      'Configuração de login Stroom Devin CLI criada separadamente para esta conta';
+
+  @override
+  String get llmAccountUiStroomFixes =>
+      'Stroom corrige o SHA-256 do arquivo atual; se recusa a iniciar se o arquivo for alterado.';
+
+  @override
+  String get llmAccountUiSubmitTo =>
+      'Envie apenas para armazenamento seguro da plataforma; deixe em branco para preservar o segredo do cliente OAuth existente.';
+
+  @override
+  String get llmAccountUiSubscribeTo => 'Assine o OAuth';
+
+  @override
+  String get llmAccountUiSuspendedText => 'Suspenso';
+
+  @override
+  String get llmAccountUiTestThe => 'Teste a CLI local do Auggie';
+
+  @override
+  String get llmAccountUiTheAbility =>
+      'A habilidade é explicitamente declarada; use vision=false para desativá-lo explicitamente e deixe-o desconhecido se não for preenchido.';
+
+  @override
+  String get llmAccountUiTheAccount =>
+      'A conta foi excluída, mas a limpeza da configuração antiga falhou.';
+
+  @override
+  String get llmAccountUiTheAccountHas =>
+      'A conta foi suspensa e não participará do roteamento.';
+
+  @override
+  String get llmAccountUiTheAccountNeeds =>
+      'A conta precisa ser autenticada novamente antes de poder participar do roteamento.';
+
+  @override
+  String get llmAccountUiTheAccountOr =>
+      'A conta ou grupo de modelos não pode ser lido.';
+
+  @override
+  String get llmAccountUiTheAccountWas =>
+      'A conta foi excluída, mas a revogação do OAuth falhou. Acesse as configurações da conta do provedor para revogar a autorização.';
+
+  @override
+  String get llmAccountUiTheCalendar =>
+      'A janela do calendário precisa ser preenchida com o fuso horário.';
+
+  @override
+  String get llmAccountUiTheConcurrency =>
+      'O limite superior de simultaneidade deve ser um número inteiro positivo ou deixado em branco para indicar que não há limite.';
+
+  @override
+  String get llmAccountUiTheConnection =>
+      'O status da conexão é desconhecido; a rota ainda pode tentar solicitar, atualize o status de acordo com o resultado da solicitação.';
+
+  @override
+  String get llmAccountUiTheCorresponding =>
+      'Os membros correspondentes e os IDs de referência locais das referências antigas do modelo de sessão precisam ser retidos.';
+
+  @override
+  String get llmAccountUiTheDeployment =>
+      'O ID de implantação será usado como o ID do modelo upstream exclusivo da conta.';
+
+  @override
+  String get llmAccountUiTheLegacyAI =>
+      'A conexão herdada da sessão da Web do AI Studio foi descontinuada. Selecione uma chave de API ou um OAuth compatível e autorize novamente.';
+
+  @override
+  String get llmAccountUiTheModel =>
+      'O grupo de modelos não conseguiu salvar. Confirme se o modelo upstream correspondente existe na conta do membro.';
+
+  @override
+  String get llmAccountUiTheModelDirectory =>
+      'O diretório do modelo pode ser atualizado após salvar a conta e as modificações.';
+
+  @override
+  String get llmAccountUiTheModelGroup =>
+      'O grupo modelo atualmente não tem membros.';
+
+  @override
+  String get llmAccountUiTheOptional =>
+      'A chave de API opcional AI Horde apenas aumenta a prioridade de fila (parabéns) e não aumenta as permissões do modelo. Selecione \"Sem autenticação\" para usar o modo anônimo.';
+
+  @override
+  String get llmAccountUiTheRemaining => 'A quantidade restante da subjanela';
+
+  @override
+  String get llmAccountUiTheRouting =>
+      'A política de roteamento não foi salva.';
+
+  @override
+  String get llmAccountUiTheSelected =>
+      'O caminho CLI selecionado é inválido ou não é executável.';
+
+  @override
+  String get llmAccountUiThereAre => 'Não há membros da conta roteáveis';
+
+  @override
+  String get llmAccountUiThisAccount =>
+      'O grupo de modelos desta conta não aparecerá nos seletores de modelo de chat e fluxo de tarefas.';
+
+  @override
+  String get llmAccountUiThisStep =>
+      'Esta etapa não salvará a conta; você ainda precisará confirmar as contas que deseja importar, uma por uma, posteriormente.';
+
+  @override
+  String get llmAccountUiTraeThe =>
+      'Trae O login não foi concluído, tente novamente ou use Cloud-IDE-JWT para importar manualmente.';
+
+  @override
+  String get llmAccountUiUnableTo =>
+      'Não é possível ler as chaves do sistema. Verifique as permissões de acesso às chaves do sistema e tente novamente.';
+
+  @override
+  String get llmAccountUiUncloseAIUses =>
+      'UncloseAI usa endpoint fixo de conclusão do OpenAI Chat';
+
+  @override
+  String get llmAccountUiUnitText => 'unidade';
+
+  @override
+  String get llmAccountUiUpstreamConnection => 'Falha na conexão upstream';
+
+  @override
+  String get llmAccountUiUpstreamModels => 'Modelos e capacidades upstream';
+
+  @override
+  String get llmAccountUiUpstreamRejects => 'Upstream rejeita solicitação';
+
+  @override
+  String get llmAccountUiUpstreamRequest => 'Falha na solicitação upstream';
+
+  @override
+  String get llmAccountUiUpstreamRequests =>
+      'As solicitações upstream são limitadas';
+
+  @override
+  String get llmAccountUiUpstreamService => 'Erro de serviço upstream';
+
+  @override
+  String get llmAccountUiUseThe =>
+      'Use a CLI nativa do Codex. Execute primeiro o login do codex no terminal; Stroom não lê nem salva dados de login da CLI.';
+
+  @override
+  String get llmAccountUiUseTheNative =>
+      'Use o servidor de aplicativos ZCode nativo e o plano de codificação GLM. Faça login no aplicativo ZCode oficial primeiro, se necessário; Stroom não lê nem salva dados de login do ZCode.';
+
+  @override
+  String get llmAccountUiUsingThe =>
+      'Usando a cadeia de credenciais padrão da AWS para o ambiente de execução';
+
+  @override
+  String get llmAccountUiVertexAI =>
+      'O Vertex AI Partners requer um projeto válido do Google Cloud e uma conta de serviço com permissões; A chave de API expressa oferece suporte apenas ao Gemini.';
+
+  @override
+  String get llmAccountUiVertexAIPartners =>
+      'O Vertex AI Partners exige um ID de projeto válido; a conta de serviço pode ser lida em JSON e a chave de API deve estar vinculada ao projeto.';
+
+  @override
+  String get llmAccountUiWeeklyQuota => 'Cota semanal restante';
+
+  @override
+  String get llmAccountUiWeeklyText => 'semanalmente';
+
+  @override
+  String get llmAccountUiWeeklyWindow => 'janela semanal';
+
+  @override
+  String get llmAccountUiWorkBuddyCLI => 'Dispositivo CLI WorkBuddy OAuth';
+
+  @override
+  String get llmAccountUsageRemainingLabel => 'Restante';
+
+  @override
+  String get llmAccountUsageTotalLabel => 'Total';
+
+  @override
+  String get llmAccountUsageUsedLabel => 'Usado';
+
+  @override
+  String get llmAccountUseModelGroup => 'Usar roteamento do grupo de modelos';
+
+  @override
+  String get llmAccountsTab => 'Contas';
+
+  @override
+  String get llmAddMember => 'Adicionar membro';
+
+  @override
+  String get llmAddModelGroupMemberTitle =>
+      'Adicionar membro ao grupo de modelos';
+
+  @override
+  String get llmAzureApiVersionLabel => 'Versão da API do Azure';
+
+  @override
+  String get llmAzureDeploymentIdLabel => 'ID de implantação do Azure';
+
+  @override
+  String get llmAzureApiVersionHelp =>
+      'O padrão segue a configuração do catálogo de modelos Azure.';
+
+  @override
+  String get llmCancel => 'Cancelar';
+
+  @override
+  String llmCliReady(Object cli) {
+    return 'A CLI do $cli está instalada e pronta.';
+  }
+
+  @override
+  String get llmCloudflareAccountIdLabel => 'ID da conta Cloudflare';
+
+  @override
+  String get llmConcurrencyLimitLabel => 'Limite de simultaneidade';
+
+  @override
+  String llmConfirmDeleteAccount(String account) {
+    return 'Excluir “$account” e remover a conta dos grupos de modelos?';
+  }
+
+  @override
+  String llmConfirmDeleteModelGroup(String group) {
+    return 'Excluir o roteamento de “$group”? As referências de modelo das conversas existentes não serão alteradas.';
+  }
+
+  @override
+  String get llmConnectionStatusLabel => 'Estado da conexão';
+
+  @override
+  String get llmDelete => 'Excluir';
+
+  @override
+  String get llmEdit => 'Editar';
+
+  @override
+  String get llmFallbackScopeLabel => 'Escopo de fallback entre contas';
+
+  @override
+  String llmImportStoppedAfterLegacySyncFailure(int count) {
+    return '$count conta(s) importada(s), mas a sincronização da configuração antiga falhou.';
+  }
+
+  @override
+  String llmImportedAccounts(Object count) {
+    return '$count contas de provedores foram importadas com segurança.';
+  }
+
+  @override
+  String get llmKeepLegacyGroup =>
+      'Manter o grupo de modelos para conversas antigas';
+
+  @override
+  String llmKeychainImportAccountSource(String account, String provider) {
+    return 'Importar “$account” do chaveiro local para uma conta de API Stroom de $provider.';
+  }
+
+  @override
+  String get llmKeychainImportExistingAccountNotice =>
+      'Isso atualiza a chave da conta Stroom e mantém o nome, os modelos e as configurações de roteamento.';
+
+  @override
+  String get llmKeychainImportSecurityNote =>
+      'Após a confirmação, o Stroom relê e verifica a credencial. A chave nunca é exibida na interface.';
+
+  @override
+  String get llmLastAttemptedAccount => 'Última conta tentada';
+
+  @override
+  String get llmLocalObservedUsageHeading => 'Uso observado localmente';
+
+  @override
+  String get llmMembersHeading => 'Membros';
+
+  @override
+  String get llmModelApiProtocolLabel => 'Protocolo de API do modelo';
+
+  @override
+  String get llmModelGroupSettings => 'Configurações do grupo de modelos';
+
+  @override
+  String get llmModelGroupsTab => 'Grupos de modelos';
+
+  @override
+  String get llmModelsCapabilitiesHeading => 'Modelos e capacidades';
+
+  @override
+  String llmNoAccountCanProcessModel(String model) {
+    return 'Nenhuma conta pode processar $model.';
+  }
+
+  @override
+  String get llmNoModelGroups => 'Ainda não há grupos de modelos.';
+
+  @override
+  String get llmNoModelsConfigured => 'Nenhum modelo configurado';
+
+  @override
+  String get llmOpenferenceCatalogNote =>
+      'Os modelos disponíveis dependem do plano Openference. Um catálogo offline não concede acesso.';
+
+  @override
+  String get llmPriorityTierLabel => 'Nível de prioridade';
+
+  @override
+  String llmPriorityTierValue(int tier) {
+    return 'Nível $tier';
+  }
+
+  @override
+  String get llmQwenCloudRegionHelp =>
+      'A chave de API está vinculada a uma região. Compatíveis: ap-southeast-1, cn-beijing, eu-central-1, cn-hongkong, ap-northeast-1, us-east-1.';
+
+  @override
+  String get llmRemainingQuotaFloorLabel => 'Cota restante mínima';
+
+  @override
+  String get llmRequestUsedAccount => 'Conta usada nesta solicitação';
+
+  @override
+  String get llmRouteDecisionAccountIdInvalid =>
+      'Identificador de conta inválido';
+
+  @override
+  String get llmRouteDecisionAccountMissing => 'A conta foi excluída';
+
+  @override
+  String get llmRouteDecisionAccountUnavailable =>
+      'A conta foi suspensa ou precisa ser autenticada novamente';
+
+  @override
+  String get llmRouteDecisionBalanceAtOrBelowReserve =>
+      'O saldo atingiu ou está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionBalanceUnknownOrIncomparable =>
+      'Limite desconhecido ou unidades de medida não comparáveis';
+
+  @override
+  String get llmRouteDecisionCapabilityMismatch =>
+      'O modelo da conta não oferece suporte aos recursos necessários para esta solicitação';
+
+  @override
+  String get llmRouteDecisionConcurrencyLimit =>
+      'A conta ou o grupo de modelos atingiu o limite máximo de concorrência';
+
+  @override
+  String get llmRouteDecisionConnectionUnknown =>
+      'Status da conexão desconhecido';
+
+  @override
+  String get llmRouteDecisionConnectorProtocolIncompatible =>
+      'O protocolo do conector não é aplicável a este modelo de chat';
+
+  @override
+  String get llmRouteDecisionConversationIdInvalid =>
+      'O identificador da conversa é inválido e a afinidade de sessão não foi usada';
+
+  @override
+  String get llmRouteDecisionCooldown =>
+      'A conta ainda está no período de espera após falha';
+
+  @override
+  String get llmRouteDecisionExplicitAccountSelection =>
+      'Roteamento de acordo com a conta selecionada pelo usuário';
+
+  @override
+  String get llmRouteDecisionFallbackScope =>
+      'O escopo de reversão não permite a troca para este conector';
+
+  @override
+  String get llmRouteDecisionInvalidWindowTimezone =>
+      'A configuração do fuso horário da janela de limite é inválida';
+
+  @override
+  String get llmRouteDecisionModelGroupAmbiguous =>
+      'Este modelo está associado a vários grupos de modelos ao mesmo tempo';
+
+  @override
+  String get llmRouteDecisionModelGroupMissing =>
+      'Nenhum grupo de modelos estável foi encontrado para este modelo';
+
+  @override
+  String get llmRouteDecisionModelMappingMismatch =>
+      'A conta não está mapeada para o modelo selecionado';
+
+  @override
+  String get llmRouteDecisionModelNotMapped =>
+      'Não foi encontrado o modelo upstream correspondente na conta';
+
+  @override
+  String get llmRouteDecisionRequestCancelled => 'Solicitação cancelada';
+
+  @override
+  String get llmRouteDecisionRequestConnection =>
+      'Falha na conexão com o servidor upstream';
+
+  @override
+  String get llmRouteDecisionRequestInvalidRequest =>
+      'O upstream rejeitou os parâmetros da solicitação';
+
+  @override
+  String get llmRouteDecisionRequestOther =>
+      'Falha na solicitação do sistema superior';
+
+  @override
+  String get llmRouteDecisionRequestQuotaExhausted =>
+      'O sistema upstream informou que o limite foi esgotado';
+
+  @override
+  String get llmRouteDecisionRequestRateLimited =>
+      'Limitação de fluxo upstream';
+
+  @override
+  String get llmRouteDecisionRequestServer => 'Erro no serviço upstream';
+
+  @override
+  String get llmRouteDecisionReserveBalanceUnknown =>
+      'O limite restante é desconhecido, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveFloor =>
+      'O limite restante está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveFloorReached =>
+      'O limite restante está abaixo do limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveInFlightUsageUnknown =>
+      'O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknown =>
+      'O limite total é desconhecido e não é possível calcular a linha de reserva';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknownOrIncomparable =>
+      'O limite total é desconhecido ou não pode ser comparado';
+
+  @override
+  String get llmRouteDecisionReserveUnitUnknownOrIncomparable =>
+      'A unidade de medida do limite de reserva é desconhecida ou não pode ser comparada';
+
+  @override
+  String get llmRouteDecisionReserveUsageEstimateUnknown =>
+      'A estimativa de uso da solicitação é desconhecida, portanto, não é possível determinar o limite de reserva';
+
+  @override
+  String get llmRouteDecisionSelectedAccountOutsideGroup =>
+      'A conta selecionada não pertence ao grupo de modelos atual';
+
+  @override
+  String get llmRouteDecisionSessionAffinity =>
+      'Usar a conta mais recente que teve sucesso nesta conversa';
+
+  @override
+  String get llmRouteDecisionSessionAffinityPersistenceFailed =>
+      'Não foi possível salvar a continuidade desta conta';
+
+  @override
+  String get llmRouteDecisionUsageCeiling => 'O limite de uso foi atingido';
+
+  @override
+  String get llmRouteDecisionUsageCeilingReached =>
+      'O limite de uso foi atingido';
+
+  @override
+  String get llmRouteDecisionUsageCeilingTotalUnknown =>
+      'O valor total de uso é desconhecido, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageEstimateUnknown =>
+      'A estimativa do uso da solicitação é desconhecida, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageInFlightUnknown =>
+      'O uso da solicitação em andamento é desconhecido, portanto, não é possível determinar o limite máximo';
+
+  @override
+  String get llmRouteDecisionUsageSourceMismatch =>
+      'A quantidade utilizada não corresponde à fonte dos dados do limite';
+
+  @override
+  String get llmRouteDecisionUsageUnitMismatch =>
+      'A unidade de medida do uso não corresponde';
+
+  @override
+  String get llmRouteDecisionUsageUnknown =>
+      'O uso é desconhecido, portanto, não é possível determinar o limite';
+
+  @override
+  String llmRoutingPolicyTitle(Object target) {
+    return 'Política de roteamento para $target';
+  }
+
+  @override
+  String get llmSamePrioritySelectionLabel =>
+      'Seleção entre contas com a mesma prioridade';
+
+  @override
+  String get llmSave => 'Salvar';
+
+  @override
+  String get llmSaveBeforeModelRefresh =>
+      'Salve a conta e as alterações antes de atualizar o catálogo de modelos.';
+
+  @override
+  String get llmSavePolicy => 'Salvar política';
+
+  @override
+  String llmTestLocalCli(Object cli) {
+    return 'Testar CLI local do $cli';
+  }
+
+  @override
+  String get llmTypeLabel => 'Tipo';
+
+  @override
+  String get llmUpstreamModelLabel => 'Modelo upstream';
+
+  @override
+  String get llmUsageQuotaHeading => 'Uso e cota';
+
+  @override
+  String get llmValueLabel => 'Valor';
+
+  @override
+  String get llmWindowModeLabel => 'Modo de janela';
+
+  @override
+  String get llmWindowUsageCeilingLabel => 'Limite de uso da janela';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configurações da conta';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membros',
+      one: '1 membro',
+      zero: 'Nenhum membro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nome do modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origem do catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Herdar protocolo padrão da conta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Um membro precisa de atenção';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gerenciar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar conta';
+
+  @override
+  String get llmAccountUiResume => 'Retomar conta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nome ou ID upstream';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Nenhum modelo correspondente.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta conta já usa essa referência de modelo local neste grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visão';
+
+  @override
+  String get llmAccountCapabilityTools => 'Ferramentas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raciocínio';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Áudio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmissão contínua';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Somente texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatíveis';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuração';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acesso pessoal';
+
+  @override
+  String get siwcWelcomeTitle => 'You’re using your ChatGPT plan';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.';
+
+  @override
+  String get siwcWelcomeDismiss => 'Got it';
+
+  @override
+  String get siwcManageUsage => 'Manage usage';
+
+  @override
+  String get siwcManageUsageFailed =>
+      'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSignInGuide =>
+      'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.';
+
+  @override
+  String get llmChatGptSubscription => 'Assinatura do ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI local do Codex';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable =>
+      'Requires a local CLI on desktop; not available on web or mobile.';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return 'Use $alternative instead';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return 'Current action: $action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return 'Expected: $result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return 'If it fails: $recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => 'Prepare the local CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => 'Connect in Stroom';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady =>
+      'The account is saved and Stroom can start the local CLI.';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps =>
+      'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare =>
+      'Install and sign in from the official app or terminal.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect =>
+      'Save the account; run its check button first when available.';
+
+  @override
+  String get llmAccountUiLocalCliPrepared =>
+      'The local CLI is ready for Stroom to launch on this desktop.';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.';
+
+  @override
+  String get llmAccountUiQoderPatPrepared =>
+      'You have a private Qoder token that starts with pt-.';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      'Enter the pt- token in the Qoder PAT field below, then save the account.';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      'The saved token is ready for Qoder requests through the local qodercli.';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      'If the token is rejected, create a new pt- token in Qoder and replace the saved token.';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.';
+
+  @override
+  String get llmAccountGuidePrepare => 'Prepare';
+
+  @override
+  String get llmAccountGuideConnect => 'Enter and save';
+
+  @override
+  String get llmAccountGuideVerify => 'Verify models';
+
+  @override
+  String get llmAccountGuideAnonymous =>
+      'This mode needs no credential; only confirmed free models are available.';
+
+  @override
+  String get llmAccountGuideJson =>
+      'Download the matching service-account or cloud credential JSON from your provider’s cloud console.';
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.';
+
+  @override
+  String get llmAccountGuideOpenConsole => 'Open official key console';
+
+  @override
+  String get llmAccountGuidePaste => 'Paste';
+
+  @override
+  String get llmAccountGuideChooseJson => 'Choose JSON file';
+
+  @override
+  String get llmAccountGuideInvalidJson =>
+      'Credential content is not valid JSON for this authentication method.';
+
+  @override
+  String get llmAccountGuideClipboardFailed =>
+      'Could not read the clipboard. Copy the credential again and try Paste.';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      'Could not read that JSON file. Choose another file or paste the JSON.';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed =>
+      'Could not open the provider console. Try opening its official address in a browser.';
+
+  @override
+  String get llmAccountGoogleClientId => 'Google OAuth Desktop client ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth client secret';
+
+  @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth client ID (optional)';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth client ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth client secret';
+
+  @override
+  String get llmAccountGuideCookie =>
+      'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      'Enter an HTTPS API base URL with its version and no login details, query or fragment.';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.';
+
+  @override
+  String get llmAccountGuideOmniRoute =>
+      'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get llmOcrAccountSyncFailed =>
+      'Falha ao sincronizar as contas de OCR. Verifique as configurações no gerenciamento de contas.';
+
+  @override
+  String get llmAccountUiCrossAccount => 'Intervalo de reversão entre contas';
 }

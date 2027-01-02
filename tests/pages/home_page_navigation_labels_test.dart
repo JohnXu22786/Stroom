@@ -11,9 +11,12 @@ void main() {
       widget is SvgPicture &&
       widget.bytesLoader is SvgAssetLoader &&
       (widget.bytesLoader as SvgAssetLoader).assetName ==
-          'assets/icons/phosphor/$name.svg');
+          (name.startsWith('home_')
+              ? 'assets/icons/mingcute/$name.svg'
+              : 'assets/icons/phosphor/$name.svg'));
 
-  void expectDestination(WidgetTester tester, String name, bool selected) {
+  void expectDestination(WidgetTester tester, String name, bool selected,
+      {bool compact = false}) {
     final svg = icon('${name}_${selected ? 'fill' : 'regular'}');
     expect(svg, findsOneWidget);
     final colors = Theme.of(tester.element(svg)).colorScheme;
@@ -23,15 +26,17 @@ void main() {
             BlendMode.srcIn));
     final pill =
         find.ancestor(of: svg, matching: find.byType(AnimatedContainer)).first;
-    expect(tester.getSize(pill), const Size(66, 40));
+    expect(tester.getSize(pill),
+        compact ? const Size(62, 38) : const Size(66, 40));
     final decoration =
         tester.widget<AnimatedContainer>(pill).decoration! as BoxDecoration;
     expect(decoration.color,
         selected ? colors.surfaceContainerHighest : Colors.transparent);
+    expect(decoration.borderRadius, BorderRadius.circular(compact ? 19 : 20));
   }
 
   Future<void> pumpNavigation(WidgetTester tester, Size size,
-      {bool reduced = false}) async {
+      {bool reduced = false, double? bottomInset, double? textScale}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -42,7 +47,13 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: reduced,
+            textScaler: textScale == null ? null : TextScaler.linear(textScale),
+            padding: bottomInset == null
+                ? null
+                : EdgeInsets.only(bottom: bottomInset),
+          ),
           child: child!),
       home: const HomePage(),
     )));
@@ -73,7 +84,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pump();
     expect(find.byType(NavigationRail), findsNothing);
-    expectDestination(tester, 'files', true);
+    expectDestination(tester, 'files', true, compact: true);
     await tester.tap(icon('home_regular'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -102,6 +113,150 @@ void main() {
             of: icon('settings_fill'), matching: find.byType(AnimatedContainer))
         .first;
     expect(tester.widget<AnimatedContainer>(pill).duration, Duration.zero);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation clips ink to the floating capsule',
+      (tester) async {
+    await pumpNavigation(tester, const Size(390, 844), bottomInset: 24);
+
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final row = find.descendant(of: navigation, matching: find.byType(Row));
+    expect(tester.getSize(row).height, 56);
+    final navigationRect = tester.getRect(navigation);
+    expect(navigationRect.left, closeTo(44.14, .02));
+    expect(navigationRect.right, closeTo(345.86, .02));
+    expect(navigationRect.bottom, 812);
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
+    final navigationSurface = tester.widget<Material>(navigationMaterial);
+    expect(
+      navigationSurface.color,
+      Theme.of(tester.element(navigation)).colorScheme.surfaceContainerLowest,
+    );
+
+    expect(tester.getRect(navigationMaterial), navigationRect);
+    expect(navigationSurface.clipBehavior, Clip.antiAlias);
+    final shape = navigationSurface.shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(28));
+    expect(shape.side.width, .5);
+
+    final destinations = find.descendant(
+      of: row,
+      matching: find.byType(InkResponse),
+    );
+    expect(destinations, findsNWidgets(4));
+    for (final destination in destinations.evaluate()) {
+      final ink = destination.widget as InkResponse;
+      final target = tester.getSize(find.byWidget(ink));
+      expect(target.width, closeTo(navigationRect.width / 4, .01));
+      expect(target.height, 56);
+      expect(ink.containedInkWell, isFalse);
+      expect(ink.highlightShape, BoxShape.circle);
+      expect(ink.onTap, isNotNull);
+    }
+
+    await tester.tapAt(navigationRect.centerRight - const Offset(2, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expectDestination(tester, 'settings', true, compact: true);
+    await tester.tapAt(navigationRect.centerLeft + const Offset(2, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expectDestination(tester, 'home', true, compact: true);
+
+    await pumpNavigation(tester, const Size(320, 640),
+        reduced: true, textScale: 2);
+    final scaledNavigation =
+        find.byKey(const ValueKey('home-bottom-navigation'));
+    final scaledRow =
+        find.descendant(of: scaledNavigation, matching: find.byType(Row));
+    expect(tester.getSize(scaledRow).height, 56);
+    expect(tester.getRect(scaledNavigation).width, 288);
+    expect(
+      find.descendant(of: scaledRow, matching: find.byType(InkResponse)),
+      findsNWidgets(4),
+    );
+    expect(tester.takeException(), isNull);
+
+    await pumpNavigation(tester, const Size(387, 516), bottomInset: 24);
+    final shortPortraitNavigation =
+        find.byKey(const ValueKey('home-bottom-navigation'));
+    final shortPortraitRect = tester.getRect(shortPortraitNavigation);
+    expect(shortPortraitRect.left, closeTo(43.33, .02));
+    expect(shortPortraitRect.right, closeTo(343.67, .02));
+    expect(shortPortraitRect.bottom, 484);
+    final shortPortraitRow = find.descendant(
+      of: shortPortraitNavigation,
+      matching: find.byType(Row),
+    );
+    expect(tester.getSize(shortPortraitRow).height, 56);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation does not retain a pressed circle on hold',
+      (tester) async {
+    await pumpNavigation(tester, const Size(390, 844));
+
+    final destinations = find.byType(InkResponse);
+    expect(destinations, findsNWidgets(4));
+    for (var index = 0; index < 4; index++) {
+      final destination = destinations.at(index);
+      final gesture = await tester.startGesture(tester.getCenter(destination));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+
+      // The tap ripple may animate, but the separate pressed highlight must
+      // stay transparent while the pointer remains held.
+      expect(tester.widget<InkResponse>(destination).highlightColor,
+          Colors.transparent);
+
+      await gesture.cancel();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.widget<InkResponse>(destination).highlightColor,
+          Colors.transparent);
+    }
+  });
+
+  testWidgets('navigation width follows the approved piecewise interpolation',
+      (tester) async {
+    await pumpNavigation(tester, const Size(360, 1000));
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final cases = <(double, double)>[
+      (280, 256),
+      (360, 288),
+      (395, 304),
+      (430, 320),
+      (515, 332),
+      (600, 344),
+      (700, 372),
+      (800, 400),
+      (912, 424),
+      (1024, 448),
+      (1152, 464),
+      (1280, 480),
+      (1440, 480),
+    ];
+    for (final (width, expectedWidth) in cases) {
+      tester.view.physicalSize = Size(width, width + 400);
+      await tester.pump();
+      expect(tester.getRect(navigation).width, closeTo(expectedWidth, .02));
+      expect(tester.getRect(navigation).center.dx, closeTo(width / 2, .02));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dark bottom navigation uses a raised surface', (
+    tester,
+  ) async {
+    await pumpNavigation(tester, const Size(320, 640), reduced: true);
+    final navigation = find.byKey(const ValueKey('home-bottom-navigation'));
+    final navigationMaterial =
+        find.ancestor(of: navigation, matching: find.byType(Material)).first;
+    final colors = Theme.of(tester.element(navigation)).colorScheme;
+    expect(colors.brightness, Brightness.dark);
+    expect(tester.widget<Material>(navigationMaterial).color,
+        colors.surfaceContainerHigh);
     expect(tester.takeException(), isNull);
   });
 

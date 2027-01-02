@@ -3975,7 +3975,10 @@ void main() {
         find.byType(ConstrainedText).first,
       );
       expect(nameLabel.data, longName);
-      expect(tester.getSize(find.byType(ConstrainedText).first).width, 64);
+      // The chat attachment chip bounds an image's name column at 120 logical
+      // pixels (documents use 136); the full name is kept for the shared
+      // clipped-text marquee instead of being truncated before display.
+      expect(tester.getSize(find.byType(ConstrainedText).first).width, 120);
     });
 
     testWidgets('onTap is called when chip is tapped', (tester) async {

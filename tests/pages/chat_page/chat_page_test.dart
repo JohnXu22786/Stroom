@@ -77,6 +77,15 @@ List<ChatMessage> createTestMessages(int count) {
   return msgs;
 }
 
+Future<void> _revealModel(WidgetTester tester) async {
+  final model = find.byKey(const ValueKey('chat-model'));
+  if (model.evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('chat-input-hit-target')));
+    await tester.pumpAndSettle();
+  }
+  expect(model, findsOneWidget);
+}
+
 void main() {
   chatPageGroup1();
   chatPageGroup3();
@@ -246,7 +255,10 @@ void main() {
       // A legacy model-wide snapshot is backed up, not a chat edit.
       expect(container.read(customParamValuesProvider), isEmpty);
 
-      await tester.tap(find.text('Model B | RenamedProvider'));
+      await _revealModel(tester);
+      await tester.tap(find.text('Model B'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.sort));
       await tester.pumpAndSettle();
       final rows = find.descendant(
         of: find.byType(ReorderableListView),
@@ -389,7 +401,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared | OpenAI').first);
+        await _revealModel(tester);
+        await tester.tap(find.text('shared').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
 
         final rows = find.descendant(
@@ -499,7 +514,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('shared | OpenAI').first);
+        await _revealModel(tester);
+        await tester.tap(find.text('shared').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
 
         final rows = find.descendant(
@@ -580,7 +598,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('beta | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('beta'), findsOneWidget);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
         );
@@ -589,7 +608,9 @@ void main() {
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
 
-        await tester.tap(find.text('beta | OpenAI'));
+        await tester.tap(find.text('beta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final modelList = tester.widget<ReorderableListView>(
           find.byType(ReorderableListView),
@@ -602,7 +623,8 @@ void main() {
         // Closing and reopening rebuilds the panel from the persisted order.
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
-        expect(find.text('beta | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('beta'), findsOneWidget);
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
         final composermodelb =
@@ -643,7 +665,9 @@ void main() {
           {'providerConfigId': configId, 'modelId': 'model-a'},
         ]);
 
-        await tester.tap(find.text('beta | OpenAI'));
+        await tester.tap(find.text('beta'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final selectedCheck = tester.getRect(find.byIcon(Icons.check));
         final betaRow = tester.getRect(find.text('beta | OpenAI').last);
@@ -751,7 +775,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name | OpenAI'));
+        await _revealModel(tester);
+        await tester.tap(find.text('Shared name'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         expect(
           find.text('Shared name | OpenAI').evaluate().length,
@@ -760,7 +787,10 @@ void main() {
         await tester.tap(find.text('Shared name | OpenAI').last);
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Shared name | OpenAI'));
+        await _revealModel(tester);
+        await tester.tap(find.text('Shared name'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.sort));
         await tester.pumpAndSettle();
         final modelList = tester.widget<ReorderableListView>(
           find.byType(ReorderableListView),
@@ -768,7 +798,7 @@ void main() {
         // Move the first same-label entry below the second, then select the
         // moved entry. Its stable identity must follow the row through reorder.
         modelList.onReorderItem?.call(0, 1);
-        await tester.pump();
+        await tester.pumpAndSettle();
         await tester.tap(
           find
               .descendant(
@@ -859,13 +889,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer chip shows the first available model
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // Open the model panel and switch to the second model
-        await tester.tap(find.text('gpt-4o | OpenAI'));
+        await tester.tap(find.text('gpt-4o'));
         await tester.pumpAndSettle();
         expect(find.text('选择模型'), findsOneWidget);
-        await tester.tap(find.text('claude-3.5-sonnet | OpenAI'));
+        await tester.tap(find.text('claude-3.5-sonnet'));
         await tester.pumpAndSettle();
 
         // The switch is recorded per-conversation so re-entry restores it
@@ -966,12 +997,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer restores the conversation's own model
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // Switch to the second model
-        await tester.tap(find.text('gpt-4o | OpenAI'));
+        await tester.tap(find.text('gpt-4o'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('claude-3.5-sonnet | OpenAI'));
+        await tester.tap(find.text('claude-3.5-sonnet'));
         await tester.pumpAndSettle();
 
         // Per-conversation record updated…
@@ -1079,7 +1111,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Assistant default wins over the stale global index 1.
-        expect(find.text('claude-3.5-sonnet | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );
 
@@ -1155,7 +1188,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // 助手尚未加载：暂时落到列表第一个
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('gpt-4o'), findsOneWidget);
 
         // 助手列表异步加载完成（空 → 非空）→ 恢复链补跑 → 助手默认生效
         lateNotifier.state = [
@@ -1171,7 +1205,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('claude-3.5-sonnet | OpenAI'),
+          find.text('claude-3.5-sonnet'),
           findsOneWidget,
           reason: 'assistant list arriving late must re-trigger the restore '
               'chain so the assistant default wins over the temporary first '
@@ -1249,7 +1283,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // First model in the list — the stale index 1 is ignored entirely.
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('gpt-4o'), findsOneWidget);
       },
     );
 
@@ -1324,7 +1359,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Resolved through the absolute id, not the stale display name.
-        expect(find.text('claude-3.5-sonnet | OpenAI'), findsOneWidget);
+        await _revealModel(tester);
+        expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );
   });

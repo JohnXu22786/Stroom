@@ -11,6 +11,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/pages/assistant_selection_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/widgets/contextual_action_menu.dart';
 
 const captureBoundary = ValueKey('assistant-params-capture');
 
@@ -112,7 +113,7 @@ void main() {
                       .copyWith(textScaler: const TextScaler.linear(1.5)),
                   child: child!,
                 ),
-                home: const AssistantSelectionPage(),
+                home: const _AssistantParamsCaptureHarness(),
               ),
             ),
           ),
@@ -122,6 +123,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('编辑'));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('参数设置'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('参数设置'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -129,6 +132,8 @@ void main() {
           tester,
           'assistant-params-zh_CN-380x820-scale1_5-${dark ? 'dark' : 'light'}',
         );
+        await tester.ensureVisible(find.text('推理力度'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('推理力度'));
         await tester.pumpAndSettle();
         expect(find.text('X-High'), findsOneWidget);
@@ -141,6 +146,41 @@ void main() {
             'assistant-effort-zh_CN-380x820-scale1_5-${dark ? 'dark' : 'light'}');
         expect(tester.takeException(), isNull);
       },
+    );
+  }
+}
+
+/// Renders the assistant list tile entry point that v0.7 removed from the
+/// production selection page, so the assistant parameter dialog can still be
+/// captured through the same user flow.
+class _AssistantParamsCaptureHarness extends ConsumerWidget {
+  const _AssistantParamsCaptureHarness();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assistants = ref.watch(assistantProvider);
+    return Scaffold(
+      body: ListView(children: [
+        for (final assistant in assistants)
+          ListTile(
+            title: Text(assistant.name),
+            trailing: IconButton(
+              icon: const Icon(Icons.more_vert),
+              onPressed: () => showContextualActionMenu(
+                context: context,
+                title: assistant.name,
+                actions: [
+                  ContextualAction(
+                    icon: Icons.edit_outlined,
+                    label: '编辑',
+                    onPressed: () =>
+                        showAssistantFullEditDialog(context, ref, assistant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

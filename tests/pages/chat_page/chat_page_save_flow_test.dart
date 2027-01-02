@@ -74,7 +74,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
 
-      await tester.tap(find.byIcon(Icons.save));
+      await tester.tap(find.byTooltip('更多操作').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.save_outlined));
       await tester.pumpAndSettle();
 
       final appFiles = find.text('保存到应用文件');

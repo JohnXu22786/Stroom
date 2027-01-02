@@ -134,7 +134,6 @@ class AnthropicChatProvider extends BaseChatProvider {
   /// - 输出 = output_tokens。
   /// - cost：兼容 num 与数字字符串（部分网关）；重复上报时以后到的
   ///   usage 快照为准，绝不把同一请求的多次 total_cost 相加。
-  @visibleForTesting
   static void mergeAnthropicUsage(Map<String, dynamic> localUsage, Map usage) {
     final input = usageNumberToDouble(usage['input_tokens'])?.toInt() ?? 0;
     final cacheRead =

@@ -437,7 +437,7 @@
   "conversationKeep": "대화 유지",
   "conversationTemporaryStatus": "임시",
   "conversationTemporaryWarning": "곧 만료",
-  "conversationTemporaryExplanation": "이 대화는 1시간 후 삭제됩니다. 메시지를 보내면 타이머가 다시 시작됩니다. 임시 모드를 끄면 대화가 보존됩니다.",
+  "conversationTemporaryExplanation": "임시 모드를 켜면 타이머 캡슐이 즉시 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며, 선택한 시간이 지나면 삭제됩니다. 임시 모드를 끄면 대화가 보존됩니다.",
   "conversationEnableTemporary": "임시 모드 사용",
   "chatLoadingConversation": "대화 불러오는 중…",
   "chatEmptyConversation": "메시지를 보내 대화를 시작하세요.",
@@ -861,15 +861,6 @@
   "chatPreviewClose": "미리보기 닫기",
   "actionBack": "뒤로",
   "chatCannotLoadFile": "파일을 불러올 수 없습니다",
-  "chatThinkingNumbered": "생각 중 {index}",
-  "@chatThinkingNumbered": {
-    "description": "Label for a numbered reasoning section",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "taskFlowUiDiscardTitle": "저장하지 않은 변경 사항을 버릴까요?",
   "taskFlowUiDiscardBody": "돌아가면 저장하지 않은 변경 사항이 모두 사라집니다.",
   "taskFlowUiContinueEditing": "계속 편집",
@@ -1049,17 +1040,50 @@
   "taskFlowCardRetryAsNew": "다시 실행",
   "taskFlowCheckpointTitle": "파일 및 저장된 결과",
   "taskFlowCheckpointLastSuccess": "단계 결과: {step}",
-  "@taskFlowCheckpointLastSuccess": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointLastSuccess": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointInitialInput": "시작 입력",
   "taskFlowCheckpointOutput": "저장된 출력",
   "taskFlowCheckpointMappedStep": "{step}의 항목 결과",
-  "@taskFlowCheckpointMappedStep": {"placeholders": {"step": {"type": "String"}}},
+  "@taskFlowCheckpointMappedStep": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointItem": "항목 {index} · {source}",
-  "@taskFlowCheckpointItem": {"placeholders": {"index": {"type": "int"}, "source": {"type": "String"}}},
+  "@taskFlowCheckpointItem": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnavailable": "{type} · 사용할 수 없음",
-  "@taskFlowCheckpointUnavailable": {"placeholders": {"type": {"type": "String"}}},
+  "@taskFlowCheckpointUnavailable": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointMissingFile": "저장된 파일 “{name}”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.",
-  "@taskFlowCheckpointMissingFile": {"placeholders": {"name": {"type": "String"}}},
+  "@taskFlowCheckpointMissingFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowCheckpointUnknownFile": "파일",
   "taskFlowDetails": "세부 정보",
   "taskFlowDetailsUnavailable": "이 작업 기록은 더 이상 사용할 수 없습니다.",
@@ -1067,9 +1091,24 @@
   "taskFlowDetailsFiles": "입력 및 저장된 파일",
   "taskFlowTechnicalDetails": "기술 정보",
   "taskFlowTechnicalIds": "실행 ID: {executionId}\n흐름 ID: {flowId}",
-  "@taskFlowTechnicalIds": {"placeholders":{"executionId":{"type":"String"},"flowId":{"type":"String"}}},
+  "@taskFlowTechnicalIds": {
+    "placeholders": {
+      "executionId": {
+        "type": "String"
+      },
+      "flowId": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowTechnicalStatus": "상태: {status}",
-  "@taskFlowTechnicalStatus": {"placeholders":{"status":{"type":"String"}}},
+  "@taskFlowTechnicalStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "taskFlowDetailsCopied": "안전한 세부 정보 복사됨",
   "taskFlowDetailsCopySafe": "안전한 세부 정보 복사",
   "taskFlowCardDeleteRecord": "작업 흐름 기록 삭제",
@@ -4208,7 +4247,13 @@
   "ttsImportTextFiles": "TXT 또는 Markdown 파일 가져오기",
   "ttsClipboardEmpty": "클립보드에 텍스트가 없습니다.",
   "ttsTextImportFailed": "텍스트 가져오기 실패: {details}",
-  "@ttsTextImportFailed": {"placeholders": {"details": {"type": "String"}}},
+  "@ttsTextImportFailed": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
   "ttsLongPressToSort": "길게 눌러 드래그하여 정렬",
   "ttsReplaceText": "본문 바꾸기",
   "ttsAppendText": "끝에 추가",
@@ -5493,8 +5538,12 @@
   "bgTaskOcrRequestSizeExceeded": "OCR 요청 JSON 크기 {encodedBytes}바이트가 설정된 제한 {budgetBytes}바이트를 초과했습니다.",
   "@bgTaskOcrRequestSizeExceeded": {
     "placeholders": {
-      "encodedBytes": {"type": "int"},
-      "budgetBytes": {"type": "int"}
+      "encodedBytes": {
+        "type": "int"
+      },
+      "budgetBytes": {
+        "type": "int"
+      }
     }
   },
   "bgTaskOcrError": "OCR 실패: {details}",
@@ -5813,9 +5862,15 @@
   "notificationGroupSummary": "{typeLabel}: 완료 {completedCount}개, 실패 {failedCount}개",
   "@notificationGroupSummary": {
     "placeholders": {
-      "typeLabel": { "type": "String" },
-      "completedCount": { "type": "int" },
-      "failedCount": { "type": "int" }
+      "typeLabel": {
+        "type": "String"
+      },
+      "completedCount": {
+        "type": "int"
+      },
+      "failedCount": {
+        "type": "int"
+      }
     }
   },
   "notificationSystemTypeTask": "작업",
@@ -7265,11 +7320,17 @@
     }
   },
   "ocrSamplingTemperatureOutOfRange": "저장된 온도 값이 0–2 범위를 벗어났습니다. 저장하기 전에 슬라이더를 조정하거나 이 옵션을 끄세요.",
-  "@ocrSamplingTemperatureOutOfRange": {"description": "Explains how to repair an invalid stored OCR temperature."},
+  "@ocrSamplingTemperatureOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR temperature."
+  },
   "ocrSamplingTopPOutOfRange": "저장된 top-P 값이 0–1 범위를 벗어났습니다. 저장하기 전에 슬라이더를 조정하거나 이 옵션을 끄세요.",
-  "@ocrSamplingTopPOutOfRange": {"description": "Explains how to repair an invalid stored OCR top-P value."},
+  "@ocrSamplingTopPOutOfRange": {
+    "description": "Explains how to repair an invalid stored OCR top-P value."
+  },
   "ocrSamplingSliderRepairRequired": "범위를 벗어난 샘플링 슬라이더를 조정하거나 저장하기 전에 해당 옵션을 끄세요.",
-  "@ocrSamplingSliderRepairRequired": {"description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."},
+  "@ocrSamplingSliderRepairRequired": {
+    "description": "Explains why an invalid enabled OCR sampling setting must be repaired before saving."
+  },
   "endpointResponsesApi": "OpenAI Responses API",
   "providerResponsesEndpointHelp": "이 공급자에 설정된 Responses URL(예: /v1/responses)을 사용합니다. Stroom은 URL을 설정된 그대로 전송합니다.",
   "assistantSchemaNonEmptyString": "Non-empty string",
@@ -7511,9 +7572,2350 @@
   "notificationReadArchiveOpen": "열기",
   "notificationReadArchiveOpenUnavailable": "이 알림은 더 이상 사용할 수 없습니다.",
   "notificationReadArchiveSavedCount": "저장된 알림 {count}개",
-  "@notificationReadArchiveSavedCount": {"placeholders": {"count": {"type": "int"}}},
-  "notificationReadArchiveClearFailed": "읽은 기록을 지울 수 없습니다. 다시 시도해 주세요."
-,
+  "@notificationReadArchiveSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationReadArchiveClearFailed": "읽은 기록을 지울 수 없습니다. 다시 시도해 주세요.",
   "notificationActiveTaskCount": "활성 작업 {count}개",
-  "@notificationActiveTaskCount": {"placeholders": {"count": {"type": "int"}}}
+  "@notificationActiveTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantMarketLocalTemplates": "로컬 템플릿",
+  "assistantImportCurrentSkills": "현재 기술",
+  "assistantImportNewSkills": "새 기술",
+  "assistantImportNoSkills": "기술 없음",
+  "chatAttachmentTrayExpand": "첨부 파일 펼치기",
+  "chatAttachmentTrayCollapse": "첨부 파일 접기",
+  "chatAttachmentTrayImageCount": "이미지 {count}개",
+  "chatAttachmentTrayVideoCount": "동영상 {count}개",
+  "chatAttachmentTrayAudioCount": "오디오 파일 {count}개",
+  "chatAttachmentTrayFileCount": "파일 {count}개",
+  "chatAttachmentTraySelected": "선택한 첨부 파일 · {count}",
+  "chatAttachmentDetails": "첨부 파일 세부정보",
+  "chatSelectText": "텍스트 선택",
+  "chatToolRead": "읽기",
+  "chatToolWrite": "쓰기",
+  "chatToolRun": "실행",
+  "chatToolFetch": "가져오기",
+  "chatToolUpdateTasks": "작업 업데이트",
+  "chatToolViewTasks": "작업 보기",
+  "chatTurnSteps": "{count}단계",
+  "@chatTurnSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnTokens": "{count, plural, =1{{value} 토큰} other{{value} 토큰}}",
+  "@chatTurnTokens": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTurnToolCalls": "도구 호출 {count}회",
+  "@chatTurnToolCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnMessages": "메시지 {count}개",
+  "@chatTurnMessages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTurnThoughts": "생각 {count}개",
+  "@chatTurnThoughts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFavorites": "즐겨찾기",
+  "chatNoFavorites": "즐겨찾기가 없습니다. 모델에 별표를 표시하여 추가하세요.",
+  "chatAllProviders": "모든 제공업체",
+  "chatAssistants": "어시스턴트",
+  "chatTopics": "주제",
+  "chatManageTopics": "주제 관리",
+  "chatAddMenu": "첨부 파일 및 설정",
+  "chatTopicsPinned": "고정됨",
+  "chatTopicsToday": "오늘",
+  "chatTopicsYesterday": "어제",
+  "chatAssistantRail": "어시스턴트 사이드바",
+  "chatAssistantNames": "어시스턴트 이름 목록",
+  "chatDraftUnavailable": "대화를 사용할 수 없습니다. 닫기 전에 텍스트를 복사하세요.",
+  "chatSkills": "스킬",
+  "chatSkillsClear": "선택한 스킬 지우기",
+  "skillPickerTitle": "스킬 선택",
+  "skillPickerSearch": "스킬 검색",
+  "skillPickerSelected": "{count}개 선택됨",
+  "skillPickerNew": "새 스킬",
+  "skillPickerManage": "스킬 관리",
+  "skillPickerEmpty": "아직 스킬이 없습니다. 새 스킬을 만들어 시작하세요.",
+  "skillPickerNoMatches": "일치하는 스킬이 없습니다.",
+  "skillNameLabel": "이름",
+  "skillDescriptionLabel": "설명",
+  "skillDescriptionRequired": "설명은 필수입니다.",
+  "skillInstructionsLabel": "지침",
+  "skillCreateAction": "만들기",
+  "skillPickerOptions": "스킬 옵션",
+  "skillPickerCancel": "취소",
+  "skillPickerDone": "완료",
+  "@skillPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skillEditTitle": "스킬 편집",
+  "skillSaveAction": "변경 사항 저장",
+  "skillRevision": "개정 {revision}",
+  "skillDuplicateAction": "복제",
+  "@skillRevision": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "skillPickerMissingHelp": "이 스킬은 로컬 라이브러리에서 사용할 수 없습니다.",
+  "skillUnavailable": "사용할 수 없는 스킬: {id}",
+  "skillImportAction": "스킬 가져오기",
+  "skillImportPreviewTitle": "가져오기 미리보기",
+  "skillImportConflict": "\"{name}\" 이름의 스킬이 이미 있습니다.",
+  "skillImportCopyAction": "복사본으로 가져오기",
+  "skillImportReplaceAction": "기존 스킬 바꾸기",
+  "skillExportAction": "SKILL.md 내보내기",
+  "skillDeleteTitle": "스킬 삭제",
+  "skillDeleteConfirm": "\"{name}\"을(를) 삭제할까요?",
+  "skillDeleteReferenced": "\"{name}\" 스킬을 사용하는 어시스턴트:",
+  "skillDeleteUnlinkNotice": "삭제하면 나열된 각 어시스턴트에 사용할 수 없는 스킬 참조가 남습니다.",
+  "skillDeleteAction": "삭제",
+  "skillBackupSafetyNotice": "변경 전에 백업을 저장합니다.",
+  "skillRestoreTitle": "스킬 라이브러리 복원",
+  "skillRestoreConfirmTitle": "복원 확인",
+  "skillRestoreConfirm": "이 백업의 스킬 {count}개로 현재 라이브러리를 바꿀까요?",
+  "skillNoBackup": "사용 가능한 스킬 백업이 없습니다.",
+  "skillBackupEntry": "백업 {index}",
+  "skillOperationFailed": "스킬 작업 실패",
+  "@skillUnavailable": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillImportConflict": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillDeleteReferenced": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@skillRestoreConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@skillBackupEntry": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "assistantSkillsTitle": "기술",
+  "assistantCapabilitiesTitle": "기능",
+  "assistantSelectedSkillCount": "{count}개 선택됨",
+  "@assistantSelectedSkillCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSkillsUnavailable": "선택한 스킬을 이 어시스턴트에서 사용할 수 없습니다.",
+  "chatSkillsFailed": "선택한 스킬을 불러오지 못했습니다. 입력 내용은 유지됩니다.",
+  "chatSkillsTooLong": "선택한 스킬이 요청 크기 제한을 초과합니다.",
+  "chatSkillsSizeEstimate": "약 {count}자",
+  "@chatSkillsSizeEstimate": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "temporaryConversationRetention": "임시 대화 보관 기간",
+  "temporaryConversationRetentionDescription": "임시 대화를 켜면 즉시 타이머가 표시됩니다. 대화에서 나간 뒤에만 카운트다운이 시작되며 시간이 지나면 삭제됩니다.",
+  "temporaryConversationRetentionPickerTitle": "임시 대화 보관 기간",
+  "temporaryConversationRetentionResumeDescription": "임시 대화로 돌아오면 카운트다운이 일시 중지됩니다. 다음에 나갈 때 이 기간으로 다시 시작됩니다.",
+  "temporaryConversationDuration5Minutes": "5분",
+  "temporaryConversationDuration15Minutes": "15분",
+  "temporaryConversationDuration30Minutes": "30분",
+  "temporaryConversationDuration1Hour": "1시간",
+  "temporaryConversationDuration24Hours": "24시간",
+  "settingsSearchHint": "설정 검색",
+  "capabilitiesSettingsTitle": "기능 관리",
+  "settingsGroupGeneral": "일반",
+  "settingsGroupModelConversation": "모델 및 대화",
+  "settingsGroupDataApp": "데이터 및 앱",
+  "settingsDestinationNotificationsBackground": "알림 및 백그라운드",
+  "settingsDestinationProviderSettings": "공급자 설정",
+  "settingsDestinationSystemAssistantContext": "시스템 도우미 및 컨텍스트",
+  "settingsDestinationDataPrivacy": "데이터 및 개인정보",
+  "settingsDestinationAbout": "Stroom 정보",
+  "providerSearchServicesAndTools": "서비스 및 도구 검색",
+  "@providerSearchServicesAndTools": {
+    "placeholders": {}
+  },
+  "providerClearSearch": "검색 지우기",
+  "@providerClearSearch": {
+    "placeholders": {}
+  },
+  "providerManageGroups": "그룹 관리",
+  "@providerManageGroups": {
+    "placeholders": {}
+  },
+  "providerSearchGroupSummary": "도구 {count}개 · 웹 검색 및 검색 서비스",
+  "@providerSearchGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerMcpGroupSummary": "서비스 {count}개",
+  "@providerMcpGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "providerTodoToolTitle": "할 일",
+  "@providerTodoToolTitle": {
+    "placeholders": {}
+  },
+  "capabilitiesPageTitle": "기능 관리",
+  "capabilitiesSkillsTab": "스킬",
+  "capabilitiesToolsTab": "도구",
+  "capabilitiesBuiltInSection": "기본 제공 스킬",
+  "capabilitiesMySkillsSection": "내 스킬",
+  "capabilitiesGlobalSkills": "모든 스킬 활성화",
+  "capabilitiesNewSkillsDefaultAll": "새 스킬은 기본적으로 모든 어시스턴트에 활성화됩니다.",
+  "capabilitiesIntelligentUiDescription": "대화형 차트, 양식 및 데모를 만듭니다.",
+  "capabilitiesAllAssistants": "모든 어시스턴트에서 사용 가능",
+  "capabilitiesManageAssistants": "어시스턴트 권한 관리",
+  "capabilitiesAssistantAccessSubtitle": "여기에서 끄지 않으면 전역 권한을 따릅니다.",
+  "capabilitiesMcpServices": "서비스",
+  "capabilitiesRestoreGlobal": "전역 설정 복원",
+  "capabilitiesResetAssistant": "어시스턴트 기본 권한 복원",
+  "capabilitiesAssistantUsage": "어시스턴트 {count}개",
+  "@capabilitiesAssistantUsage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "capabilitiesAssistantScope": "적용 대상",
+  "capabilitiesAssistantFollowGlobal": "전역 설정 따름",
+  "capabilitiesAssistantEnabled": "이 어시스턴트에서 켬",
+  "capabilitiesAssistantDisabled": "이 어시스턴트에서 끔",
+  "capabilitiesDisabledGlobally": "전체 사용 중지",
+  "skillLoadedLabel": "스킬 로드 완료 · {name}",
+  "@skillLoadedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skillFailedLabel": "스킬 로드 실패 · {name}",
+  "@skillFailedLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatJumpTitle": "이동",
+  "chatJumpMessages": "메시지",
+  "chatJumpParagraphs": "제목",
+  "chatJumpNoHeadings": "이 메시지에는 제목이 없습니다",
+  "chatJumpAll": "전체",
+  "chatJumpUser": "사용자",
+  "chatJumpAssistant": "어시스턴트",
+  "chatJumpFirst": "첫 메시지",
+  "chatJumpMessageStart": "메시지 시작",
+  "@chatJumpMessageStart": {
+    "description": "Jump to the start of the selected message."
+  },
+  "chatJumpPrevious": "이전 메시지",
+  "chatJumpNext": "다음 메시지",
+  "chatJumpLast": "마지막 메시지",
+  "chatJumpLoadFailed": "메시지 기록을 불러오지 못했습니다. 다시 시도하세요.",
+  "chatNoTextMessage": "텍스트 없음",
+  "homeToolsGridView": "격자 보기",
+  "homeToolsListView": "목록 보기",
+  "homeOcrDescription": "사진과 스캔본에서 텍스트 추출",
+  "homeAsrDescription": "음성 녹음을 텍스트로 변환",
+  "homeWebDownloadDescription": "웹 페이지에서 동영상 또는 오디오 다운로드",
+  "homeAudioSeparationDescription": "동영상에서 오디오 트랙 추출",
+  "homeTtsDescription": "작성한 텍스트를 소리 내어 읽기",
+  "homeChartsDescription": "Mermaid로 다이어그램 만들기",
+  "homeMathDescription": "그래프에 함수 그리기",
+  "homeAnkiDescription": "간격 반복으로 카드 복습",
+  "cameraCaptureSettings": "사진 촬영",
+  "cameraCaptureStroom": "Stroom 카메라",
+  "cameraCaptureStroomDescription": "현재 화면 안에서 사진을 촬영합니다",
+  "cameraCaptureSystem": "시스템 카메라",
+  "cameraCaptureSystemDescription": "기기의 카메라 앱을 엽니다",
+  "cameraCaptureAppliesTo": "이 설정은 채팅, 갤러리 및 텍스트 인식에 적용됩니다.",
+  "inlineCameraUnavailable": "카메라를 사용할 수 없습니다",
+  "inlineCameraOpenSystem": "시스템 카메라 열기",
+  "inlineCameraFlash": "플래시",
+  "inlineCameraSwitch": "카메라 전환",
+  "inlineCameraCloseOptions": "카메라 옵션 닫기",
+  "inlineCameraBack": "뒤로",
+  "inlineCameraTakePhoto": "사진 촬영",
+  "inlineCameraMoreOptions": "추가 카메라 옵션",
+  "cameraCaptureSaveFailed": "카메라 설정을 저장하지 못했습니다.",
+  "builtInPromptSearch": "기본 어시스턴트 검색",
+  "builtInPromptCategoryAll": "전체",
+  "builtInPromptCategoryProgramming": "프로그래밍",
+  "builtInPromptCategoryLanguages": "언어",
+  "builtInPromptCategoryWriting": "글쓰기",
+  "builtInPromptCategoryLearning": "학습",
+  "builtInPromptAlreadyAdded": "추가됨",
+  "builtInPromptCreateCopy": "복사본 만들기",
+  "builtInPromptAddedSnackbar": "{name} 추가됨",
+  "builtInPromptAddFailed": "어시스턴트를 추가하지 못했습니다. 다시 시도하세요.",
+  "assistantRemoteCatalogTitle": "원격 어시스턴트 연결",
+  "assistantImportDirectFileTitle": "어시스턴트 파일 가져오기",
+  "assistantImportDirectFileUrlLabel": "어시스턴트 파일 URL",
+  "assistantImportDirectFileAction": "파일 가져오기",
+  "assistantRemoteCatalogUrlHint": "https://…/catalog.json",
+  "assistantImportDirectFileUrlHint": "https://…/assistant.json",
+  "assistantImportUrlLabel": "카탈로그 또는 어시스턴트 파일 URL",
+  "assistantImportAutomaticUpdates": "자동 업데이트",
+  "assistantImportAutomaticUpdatesHint": "가져온 어시스턴트의 업데이트를 확인합니다.",
+  "assistantUpdateSubscription": "이 어시스턴트 업데이트 구독",
+  "assistantCheckForUpdates": "업데이트 확인",
+  "assistantRestorePreviousVersion": "이전 버전 복원",
+  "assistantUpdatePreferenceSaveFailed": "업데이트 설정을 저장할 수 없습니다",
+  "assistantRestoreSaveFailed": "이전 버전 복원을 저장할 수 없습니다",
+  "assistantPreviousVersionRestored": "이전 버전을 복원했습니다",
+  "assistantImportSafetyReview": "안전성 검토",
+  "assistantImportSafetyReviewHint": "설정된 모델로 프롬프트를 검토합니다. API 사용량이 발생할 수 있습니다.",
+  "assistantImportFileSection": "어시스턴트 파일 직접 URL",
+  "assistantImportLoadCatalog": "카탈로그 읽기",
+  "assistantImportFileAction": "어시스턴트 파일 가져오기",
+  "assistantGoToChat": "채팅으로 이동",
+  "llmCliLogin": "브라우저로 로그인",
+  "llmWebsiteImportGuide": "내장 브라우저에서 로그인하고 계정을 확인하세요. 가져오기가 가능하면 가져온 후 여기에서 저장하세요. 직접 입력할 수도 있습니다.",
+  "llmWebsiteImported": "로그인 정보를 가져왔습니다. 계정을 확인하고 저장하세요.",
+  "llmWebsiteManualReturn": "로그인 후 여기로 돌아와 인증 정보를 직접 입력하고 저장하세요.",
+  "llmAccountAuthSource": "인증 출처: {source}",
+  "llmAccountUiAWSCredentials": "AWS 자격 증명 JSON",
+  "@llmAccountUiAWSCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuthenticationMethod": "인증방법",
+  "@llmAccountUiAuthenticationMethod": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckZed": "Zed 키체인을 확인하시겠습니까?",
+  "@llmAccountUiCheckZed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsNot": "자격 증명을 가져오지 못했습니다. 키체인 항목이 변경되었거나 액세스가 거부되었거나 보안 저장소를 사용할 수 없습니다.",
+  "@llmAccountUiCredentialsNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCredentialsText": "자격 증명",
+  "@llmAccountUiCredentialsText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyOAuth": "레거시 OAuth(지원되지 않음)",
+  "@llmAccountUiLegacyOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogIn": "Stroom 내에서 Trae SOLO에 로그인하세요.",
+  "@llmAccountUiLogIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginCallbacks": "로그인 콜백은 로컬에서만 수신되며 보안 자격 증명 저장소에 기록됩니다. 콜백 주소나 검색 기록은 저장되지 않습니다.",
+  "@llmAccountUiLoginCallbacks": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginMeta": "로그인 메타뮤즈 코드",
+  "@llmAccountUiLoginMeta": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginTo": "Kimi 코드 CLI에 로그인",
+  "@llmAccountUiLoginTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLoginToKilo": "킬로코드에 로그인하세요",
+  "@llmAccountUiLoginToKilo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMetaMuseOAuth": "Meta Muse OAuth는 API에서 구독 계정으로 얻은 모델 디렉터리만 엽니다.",
+  "@llmAccountUiMetaMuseOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYourCredentials": "자격 증명을 입력하세요.",
+  "@llmAccountUiPleaseEnterYourCredentials": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiProviderText": "공급자",
+  "@llmAccountUiProviderText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderOAuth": "Qoder OAuth에서는 서비스 관리자가 완전한 OAuth 인증, 토큰, 사용자 정보 URL 및 클라이언트 자격 증명을 제공해야 합니다. 승인 후에는 DashScope API 키와 민감한 OAuth 자격 증명만 플랫폼 보안 저장소에 저장됩니다. 브라우저 쿠키는 사용되지 않습니다. 새로 고침 부여는 업스트림으로 정의되지 않았습니다. 자격 증명이 만료되면 다시 인증하세요.",
+  "@llmAccountUiQoderOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReAuthentication": "재인증 필요",
+  "@llmAccountUiReAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReauthenticateThe": "이 계정에 대한 독립형 CLI 로그인 구성을 다시 인증하십시오.",
+  "@llmAccountUiReauthenticateThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceProvider": "서비스 제공업체 기본값",
+  "@llmAccountUiServiceProvider": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAuthentication": "이 인증 방법에는 자격 증명을 입력할 필요가 없습니다.",
+  "@llmAccountUiThisAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamAuthentication": "업스트림 인증 실패",
+  "@llmAccountUiUpstreamAuthentication": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiXAIOAuth": "xAI OAuth는 API에서 계정으로 얻은 모델 디렉터리만 엽니다.",
+  "@llmAccountUiXAIOAuth": {
+    "description": "Account management UI copy."
+  },
+  "llmAmazonQOAuthPrerequisites": "refresh_token이 포함된 AWS Builder ID OAuth 자격 증명 JSON을 가져오세요. access_token, clientId, clientSecret은 선택 항목입니다. 클라이언트 정보가 없으면 Stroom이 AWS OIDC로 클라이언트를 등록해 토큰을 갱신합니다. 토큰은 보안 저장소에 저장하며 브라우저 쿠키는 읽지 않습니다. 지원 리전: us-east-1, eu-central-1.",
+  "llmAuthenticationMethodLabel": "인증 방식",
+  "llmAuthorizationSource": "인증 출처: {source}",
+  "llmCheckZedKeychain": "Zed 키체인을 확인할까요?",
+  "llmConfirmDeleteAccountWithOAuth": "“{account}” 계정을 삭제하고 OAuth 승인을 취소하며 모델 그룹에서 제거할까요?",
+  "@llmConfirmDeleteAccountWithOAuth": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDevinReauthSubtitle": "이 계정의 별도 CLI 로그인을 다시 인증합니다.",
+  "llmDevinReauthTitle": "공식 Devin CLI 다시 로그인",
+  "llmGitlabOAuthPrerequisites": "GitLab Duo OAuth에는 콜백 http://localhost:20128/callback 및 ai_features read_user 권한으로 등록된 GitLab 앱이 필요합니다. client ID와 앱 유형에 따라 client secret을 입력하세요. 토큰은 안전하게 저장되며 지원되는 경우 갱신됩니다. PAT도 별도로 선택할 수 있습니다.",
+  "llmGoogleOAuthPrerequisites": "이 연결은 Google Generative Language API OAuth를 사용합니다. 사용자가 관리하는 Google Cloud 프로젝트, Generative Language API 활성화, 구성된 Desktop OAuth 클라이언트가 필요합니다. 요청은 해당 프로젝트에 청구되며 Code Assist나 AI Studio 웹 로그인을 사용하지 않습니다.",
+  "llmImportCredentialsConfirmTitle": "{provider} 자격 증명을 가져오시겠습니까?",
+  "llmImportStoppedAfterCredentialFailure": "계정 {count}개를 가져왔습니다. 키체인 항목이 변경되었거나 접근이 거부되었거나 보안 저장소를 사용할 수 없어 나머지 자격 증명은 가져오지 않았습니다.",
+  "@llmImportStoppedAfterCredentialFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportZedCredentials": "Zed에서 API 자격 증명 가져오기",
+  "llmKeepOAuthClientSecretHelp": "플랫폼 보안 저장소에만 저장됩니다. 기존 OAuth 클라이언트 암호를 유지하려면 비워 두세요.",
+  "llmOAuthInstructions": "{provider} 인증을 열고 아래 코드를 입력하세요. 인증 후 Stroom이 계정을 저장합니다.",
+  "llmOAuthLimitationSaveMessage": "{limitation}\n이 계정을 저장하기 전에 지원되는 인증 방식을 선택하세요.",
+  "@llmOAuthLimitationSaveMessage": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "limitation": {
+        "type": "String"
+      }
+    }
+  },
+  "llmOpenProviderAuthorization": "{provider} 열기",
+  "llmProviderAuthorizationFailed": "{provider} 인증에 실패했습니다. 다시 로그인을 시작하세요.",
+  "@llmProviderAuthorizationFailed": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderCredential": "{provider}에서 제공한 자격 증명",
+  "@llmProviderCredential": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderEnterpriseCredentials": "{provider}에서 제공한 기업 자격 증명",
+  "@llmProviderEnterpriseCredentials": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmProviderPresetLabel": "공급자 프리셋",
+  "llmProviderSessionToken": "{provider}에서 제공한 세션 토큰",
+  "@llmProviderSessionToken": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmPublicOauthClientSecretHelp": "플랫폼 보안 저장소에만 저장됩니다. 공개 클라이언트는 비워 둘 수 있습니다.",
+  "llmReauthorize": "재인증",
+  "llmRouteDecisionRequestAuthentication": "상위 단계에서 인증을 거부했습니다.",
+  "@llmRouteDecisionRequestAuthentication": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmSignInProvider": "{provider} 로그인",
+  "llmSupportedAuthRequired": "계정을 저장하기 전에 지원되는 인증 방식을 선택하세요.",
+  "traeAuthorizationLoadError": "로그인 페이지를 불러오지 못했습니다. 취소한 후 다시 시도하세요.",
+  "traeAuthorizationTitle": "Trae SOLO 연결",
+  "llmAccountUiEditCredentials": "API 자격 증명 업데이트",
+  "providerSetupTitle": "AI 공급자 추가",
+  "providerSetupDescription": "지원되는 API를 선택한 다음 엔드포인트와 필요한 경우 API 키를 입력하세요.",
+  "providerSetupChooseProvider": "공급자 선택",
+  "providerSetupSearchProviders": "공급자 검색",
+  "providerSetupFilterAll": "전체",
+  "providerSetupCustomEndpoint": "사용자 지정 엔드포인트",
+  "providerSetupNoProviders": "검색 결과가 없습니다.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic 메시지",
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiAuthUnavailable": "사용할 수 없음",
+  "@llmAccountUiAuthUnavailable": {
+    "description": "Account authentication label."
+  },
+  "llmSearchProvidersAndPresets": "제공업체 및 사전 설정 검색",
+  "providerSurfacesBack": "뒤로",
+  "providerSurfacesAdd": "추가",
+  "providerSurfacesProviders": "공급자",
+  "providerSurfacesModels": "모델",
+  "providerSurfacesClear": "검색 지우기",
+  "providerSurfacesSearchProviders": "공급자 검색",
+  "providerSurfacesSearchModels": "모델 검색",
+  "providerSurfacesNoResults": "검색 결과 없음",
+  "providerSurfacesAccountCount": "계정 수: {count}",
+  "providerSurfacesModelCount": "모델 수: {count}",
+  "providerSurfacesAccountActions": "계정 작업",
+  "providerSurfacesManageGroups": "모델 그룹 관리",
+  "providerSurfacesReuseAccount": "기존 계정 재사용",
+  "providerSurfacesAvailableAccounts": "사용 가능한 계정 수: {count}",
+  "providerSurfacesChooseAccount": "계정 선택",
+  "providerSurfacesClose": "닫기",
+  "providerSurfacesSearchAccounts": "계정 이름 검색",
+  "providerSurfacesNoAccountsFound": "일치하는 계정이 없습니다",
+  "providerSurfacesAccountName": "계정 이름",
+  "providerSurfacesApiKey": "API 키",
+  "providerSurfacesServiceUrl": "서비스 URL",
+  "providerSurfacesProtocol": "프로토콜",
+  "providerSurfacesHideKey": "API 키 숨기기",
+  "providerSurfacesShowKey": "API 키 표시",
+  "providerSurfacesAccountNameHint": "예: 내 계정",
+  "providerSurfacesApiKeyHint": "API 키를 붙여넣으세요",
+  "providerSurfacesServiceUrlHint": "https://api.example.com/v1",
+  "providerSurfacesRevealUnavailable": "API 키를 표시할 수 없습니다",
+  "@providerSurfacesAccountCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@providerSurfacesAvailableAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmChangeProvider": "Change",
+  "llmOAuthBrowserChoiceTitle": "Choose sign-in browser",
+  "llmOAuthBrowserInApp": "Built-in browser",
+  "llmOAuthBrowserSystem": "System browser",
+  "llmGoogleOAuthBilling": "Requests are billed to your Google Cloud project. Personal subscriptions do not apply.",
+  "llmGoogleOAuthSetup": "Google OAuth setup",
+  "llmOAuthGuideTitle": "Connect {provider}",
+  "llmOAuthGuideStepOne": "Open the authorization page.",
+  "llmOAuthGuideStepTwo": "Sign in and approve access on this same device. Keep Stroom open.",
+  "llmOAuthGuideStepThree": "Stroom waits for and validates the callback, then saves the account automatically.",
+  "llmOAuthGuideWaiting": "Waiting for authorization…",
+  "llmOAuthSystemOnly": "In-app sign-in is unavailable. Use the system browser.",
+  "llmOAuthCopyLink": "Copy sign-in link",
+  "llmOAuthGuideTroubleshootTitle": "If authorization does not return",
+  "llmOAuthGuideTroubleshoot": "Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.",
+  "llmOAuthGuideOpenAction": "Open authorization",
+  "llmOAuthGuideOpenAgain": "Open again",
+  "llmOAuthGuideOpenFailed": "Could not open the system browser. Try again or cancel.",
+  "llmOAuthGuideInAppSteps": "Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.",
+  "llmOAuthGuideOpenInApp": "Open in Stroom",
+  "llmOAuthGuideChatGpt": "This connects with your ChatGPT plan. Model access and usage limits follow that plan.",
+  "llmOAuthGuideGoogle": "Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.",
+  "llmOAuthGuideGitLab": "Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.",
+  "llmOAuthGuideQoder": "Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.",
+  "llmDeviceAuthorizationTitle": "Connect {provider}",
+  "@llmDeviceAuthorizationTitle": {
+    "description": "Device authorization guide title.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCompleteLink": "Open the {provider} link; it may fill in the code automatically.",
+  "@llmDeviceAuthorizationCompleteLink": {
+    "description": "Guidance when a provider returns a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationPasteCode": "Open {provider} verification and enter this code.",
+  "@llmDeviceAuthorizationPasteCode": {
+    "description": "Guidance when a provider does not return a complete verification URI.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationCopyCode": "Copy code",
+  "@llmDeviceAuthorizationCopyCode": {
+    "description": "Copy device verification code action."
+  },
+  "llmDeviceAuthorizationCodeCopied": "Verification code copied.",
+  "@llmDeviceAuthorizationCodeCopied": {
+    "description": "Copy confirmation for a device verification code."
+  },
+  "llmDeviceAuthorizationCopyFailed": "Could not copy the code. Select it above and copy it manually.",
+  "@llmDeviceAuthorizationCopyFailed": {
+    "description": "Manual recovery when copying a device verification code fails."
+  },
+  "llmDeviceAuthorizationExpiresIn": "Code expires in {time}",
+  "@llmDeviceAuthorizationExpiresIn": {
+    "description": "Remaining validity time for a device code.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpiryUnavailable": "The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.",
+  "@llmDeviceAuthorizationExpiryUnavailable": {
+    "description": "Honest device code guidance when the provider supplies no expiry."
+  },
+  "llmDeviceAuthorizationWaiting": "Waiting for {provider}…",
+  "@llmDeviceAuthorizationWaiting": {
+    "description": "Device authorization polling status.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationExpired": "This code has expired. Start a new authorization to get another code.",
+  "@llmDeviceAuthorizationExpired": {
+    "description": "Expired device code recovery guidance."
+  },
+  "llmDeviceAuthorizationRetry": "Get a new code",
+  "@llmDeviceAuthorizationRetry": {
+    "description": "Retry device authorization after failure or expiry."
+  },
+  "llmDeviceAuthorizationOpenFailed": "Could not open the verification page. Try the other browser option or copy the code.",
+  "@llmDeviceAuthorizationOpenFailed": {
+    "description": "Recovery guidance when opening a verification page fails."
+  },
+  "llmDeviceAuthorizationOpenInApp": "Open {provider} in Stroom",
+  "@llmDeviceAuthorizationOpenInApp": {
+    "description": "Open the named provider verification page in Stroom.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationOpenSystem": "Open {provider} in system browser",
+  "@llmDeviceAuthorizationOpenSystem": {
+    "description": "Open the named provider verification page in the system browser.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationInAppShort": "In Stroom",
+  "@llmDeviceAuthorizationInAppShort": {
+    "description": "Short label for opening provider verification inside Stroom."
+  },
+  "llmDeviceAuthorizationSystemBrowserShort": "System browser",
+  "@llmDeviceAuthorizationSystemBrowserShort": {
+    "description": "Short label for opening provider verification in the system browser."
+  },
+  "llmDeviceAuthorizationApproveStep": "Sign in to {provider} and approve access; enter the code if asked.",
+  "@llmDeviceAuthorizationApproveStep": {
+    "description": "Second step in device authorization.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationFinishStep": "Stroom checks for approval and saves the account automatically.",
+  "@llmDeviceAuthorizationFinishStep": {
+    "description": "Final step in device authorization."
+  },
+  "llmDeviceAuthorizationFinishing": "Approval received. Finishing {provider} setup…",
+  "@llmDeviceAuthorizationFinishing": {
+    "description": "Provider approval succeeded; Stroom is finishing account setup.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmDeviceAuthorizationLinuxBrowserFailed": "Could not open {provider}. Set a default system browser, then retry or copy the code.",
+  "@llmDeviceAuthorizationLinuxBrowserFailed": {
+    "description": "Linux fallback when opening a verification page fails and the in-app browser is unavailable.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideGetCredential": "Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.",
+  "@llmAccountGuideGetCredential": {
+    "description": "Where to obtain credentials for a provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "authentication": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountGuideOAuth": "For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.",
+  "@llmAccountGuideOAuth": {
+    "description": "OAuth setup guidance."
+  },
+  "llmAccountGuideNoCredential": "This authentication mode needs no credential. Confirm that the provider allows access without one.",
+  "@llmAccountGuideNoCredential": {
+    "description": "Guidance for routes that do not use a credential."
+  },
+  "llmAccountGuideCustomNoAuth": "Enter the service base URL below. Use this option only if the service accepts requests without an API key.",
+  "@llmAccountGuideCustomNoAuth": {
+    "description": "Guidance for custom endpoints that do not require authentication."
+  },
+  "llmAccountGuideCustomCredential": "Get the API key from the operator of the service at the configured endpoint.",
+  "@llmAccountGuideCustomCredential": {
+    "description": "API key source for custom endpoints."
+  },
+  "mediaProviderAddAccount": "Add {brand} account",
+  "@mediaProviderAddAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderEditAccount": "Edit {brand} account",
+  "@mediaProviderEditAccount": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderAccountService": "Account and {service} service",
+  "@mediaProviderAccountService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderProtocolOcr": "OpenAI Chat Completions",
+  "mediaProviderProtocolAsr": "OpenAI Audio Transcriptions",
+  "mediaProviderProtocolTts": "OpenAI Audio Speech",
+  "mediaProviderAdvancedSettings": "Advanced settings",
+  "mediaProviderReplaceCredential": "Replace API key",
+  "mediaProviderRequiredFields": "Enter an account name and a complete API endpoint.",
+  "mediaProviderSaveFailed": "Could not save the account configuration. Try again.",
+  "mediaProviderConfirmDestinationTitle": "Confirm service destination",
+  "mediaProviderConfirmDestinationMessage": "Stroom will send requests and, if provided, the API key to this service origin:\n{origin}\nContinue only if you trust it.",
+  "@mediaProviderConfirmDestinationMessage": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderRotateCredentialTitle": "Replace shared API key",
+  "mediaProviderRotateCredentialMessage": "This changes the API key used by {count} linked services: {services}.",
+  "@mediaProviderRotateCredentialMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "services": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaProviderConfirmButton": "Continue",
+  "mediaProviderTestSucceeded": "Connection test succeeded",
+  "mediaProviderTestFailed": "Connection test failed",
+  "mediaProviderNoCredential": "No API key",
+  "llmRouteSignIn": "로그인",
+  "llmRouteImport": "가져오기",
+  "llmRouteGateway": "게이트웨이",
+  "llmRouteWorkAccount": "Copilot 라이선스가 있는 회사 또는 학교 계정입니다. 메일, 채팅, 채널, 사용자, 사이트, 대화 기록 및 외부 항목에 대한 오프라인 액세스를 허용합니다. 메시지를 보낼 때마다 새 대화가 생성되어 보관됩니다.",
+  "llmWebCookieHint": "브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.",
+  "llmNotionRetention": "메시지를 보낼 때마다 Notion 워크스페이스에 새 대화가 저장됩니다.",
+  "llmPersonalSubscription": "개인 구독",
+  "llmPersonalUnavailable": "이 버전에서는 개인 계정으로 로그인할 수 없습니다. API 키로 이 계정을 다시 인증할 수 없습니다.",
+  "llmApiKeyBillingNotice": "이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.",
+  "llmPoeClientId": "Poe Client ID",
+  "llmPoePoints": "Uses your Poe points. You can also enter a key manually.",
+  "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",
+  "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
+  "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
+  "llmSubscriptionGateway": "{name} 구독 게이트웨이",
+  "llmSubscriptionGatewayGuide": "먼저 OmniRoute 또는 CLIProxyAPI에서 계정을 연결하세요. HTTPS /v1 URL과 게이트웨이 키만 입력하세요. 쿠키나 계정 토큰을 붙여넣지 마세요. 저장 후 모델을 새로 고치세요. 접두사가 없는 ID로는 구독 여부나 할당량을 확인할 수 없습니다. 게이트웨이에서 요금을 확인하고 유료 경로로의 전환을 끄세요.",
+  "llmGatewayKey": "Gateway key",
+  "llmGatewaySetup": "Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.",
+  "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
+  "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
+  "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
+  "llmGeminiCookieScope": "이 쿠키로 다른 Google 서비스에도 접근할 수 있습니다. Stroom은 gemini.google.com에만 쿠키를 전송합니다.",
+  "llmTwinMindRecovery": "동일한 Firebase 프로젝트와 사용자의 갱신 토큰을 사용하세요. 이전 인증 정보로 사용자를 확인할 수 없으면 새 계정을 추가하세요.",
+  "llmCliWaiting": "Complete sign-in in your browser…",
+  "llmCliDesktop": "Local CLI sign-in requires Windows, macOS or Linux.",
+  "llmCliHelp": "Show setup steps",
+  "llmCliSteps": "1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.",
+  "llmCliCopy": "Copy login command",
+  "llmCliCopied": "Command copied",
+  "llmCliFailed": "Check the official installation and login, then try again.",
+  "llmCliCancel": "Cancel sign-in",
+  "llmCliSuccess": "Signed in. Save the account to use it.",
+  "llmClaudeCliChecking": "Checking Claude Code sign-in…",
+  "llmClaudeCliCheck": "Check Claude Code sign-in",
+  "llmClaudeCliReady": "Claude Code is signed in.",
+  "llmCodingPlan": "코딩 플랜",
+  "llmApiRegion": "API 지역",
+  "llmDomesticRegion": "중국 본토",
+  "llmInternationalRegion": "국제",
+  "llmAccountAdd": "계정 추가",
+  "llmAccountCapabilitySupported": "지원됨",
+  "@llmAccountCapabilitySupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnknown": "알 수 없음",
+  "@llmAccountCapabilityUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountCapabilityUnsupported": "지원되지 않음",
+  "@llmAccountCapabilityUnsupported": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountEditTitleEdit": "LLM 계정 편집",
+  "llmAccountEmpty": "LLM 계정이 없습니다.",
+  "llmAccountForThisRequest": "이번 요청에 사용할 계정",
+  "llmAccountOverrideFallbackNotice": "이번 대화 차례에서는 선택한 계정을 우선 사용합니다. 사용할 수 없으면 모델 그룹의 다른 계정으로 대화와 도구 결과를 전송할 수 있습니다.",
+  "llmAccountGroupUsageSummary": "모델 그룹 로컬 사용량: {usage}",
+  "@llmAccountGroupUsageSummary": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "usage": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountLabel": "계정",
+  "llmAccountMetricUnitUnknown": "알 수 없는 단위",
+  "@llmAccountMetricUnitUnknown": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountName": "계정 이름",
+  "llmAccountRecentError": "최근 오류: {error}",
+  "llmAccountRemainingQuotaLabel": "잔여 할당량:",
+  "@llmAccountRemainingQuotaLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUiACPDoes": "ACP는 안정적인 모델 카탈로그를 제공하지 않습니다. 공식 CLI의 현재 기본 모델을 사용하세요.",
+  "@llmAccountUiACPDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHorde": "AI Horde는 고정된 HTTPS 채팅 엔드포인트를 사용합니다.",
+  "@llmAccountUiAIHorde": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeAPI": "AI Horde API 키(선택적 우선순위)",
+  "@llmAccountUiAIHordeAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAIHordeS": "AI Horde의 익명 키 또는 우선 순위 API 키는 고정된 채팅 서비스 엔드포인트로만 전송됩니다.",
+  "@llmAccountUiAIHordeS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAPIKeys": "API 키는 여러 개의 독립적인 연결로 추가되고 모델 그룹을 통해 폴링될 수 있습니다. 익명 모드는 확인된 무료 모델만 표시하고 호출합니다. 계정 디렉터리는 사용되지 않습니다.",
+  "@llmAccountUiAPIKeys": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSAccess": "AWS 액세스 + 비밀 키(세션 토큰 선택 사항)",
+  "@llmAccountUiAWSAccess": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBedrock": "AWS Bedrock 사용자 제공 정적 자격 증명",
+  "@llmAccountUiAWSBedrock": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSBuilder": "AWS 빌더 ID OAuth 자격 증명 JSON",
+  "@llmAccountUiAWSBuilder": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAWSDefault": "AWS 기본 자격 증명 체인",
+  "@llmAccountUiAWSDefault": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityUnknown": "능력 불명",
+  "@llmAccountUiAbilityUnknown": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAbilityValues": "능력 값은 참 또는 거짓일 수 있습니다.",
+  "@llmAccountUiAbilityValues": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountAnd": "계정 및 업스트림 모델",
+  "@llmAccountUiAccountAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountDeletion": "계정 삭제에 실패했습니다.",
+  "@llmAccountUiAccountDeletion": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountSaving": "계정 저장에 실패했습니다. 귀하의 계정 정보와 보안 보관 상태를 확인하시기 바랍니다.",
+  "@llmAccountUiAccountSaving": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAccountsCan": "계정은 모델 그룹 라우팅에 참여할 수 있습니다.",
+  "@llmAccountUiAccountsCan": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAddModel": "모델 그룹 추가",
+  "@llmAccountUiAddModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAmazonQ": "Amazon Q 개발자 지역",
+  "@llmAccountUiAmazonQ": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousFree": "익명(무료 모델만 해당)",
+  "@llmAccountUiAnonymousFree": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAnonymousMode": "익명 모드에서는 openrouter/free만 허용됩니다. 계정을 연결한 후 계정 디렉터리에 있는 모델을 사용할 수 있습니다.",
+  "@llmAccountUiAnonymousMode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLI": "Auggie CLI 모델 목록이 카탈로그를 반환하지 않았습니다. 고정 모델 카탈로그가 유지됩니다.",
+  "@llmAccountUiAuggieCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAuggieCLIIs": "Auggie CLI가 설치되어 실행 중입니다.",
+  "@llmAccountUiAuggieCLIIs": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiAvailableModels": "사용 가능한 모델은 Openference 계정 계획에 따라 다릅니다. 오프라인 모델 카탈로그는 인증을 의미하지 않습니다.",
+  "@llmAccountUiAvailableModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarTime": "달력 시간대",
+  "@llmAccountUiCalendarTime": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCalendarWindow": "달력 창",
+  "@llmAccountUiCalendarWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoes": "ChatAdapter는 현재 이 커넥터를 지원하지 않습니다.",
+  "@llmAccountUiChatAdapterDoes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiChatAdapterDoesNot": "ChatAdapter는 현재 이 커넥터를 지원하지 않습니다. 저장 후에는 계정의 모델 그룹이 채팅 및 작업 흐름 모델 선택기에 표시되지 않습니다.",
+  "@llmAccountUiChatAdapterDoesNot": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCheckLocal": "로컬 Codex CLI 로그인 상태 확인",
+  "@llmAccountUiCheckLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiClineUses": "Cline은 고정된 서비스 엔드포인트를 사용합니다.",
+  "@llmAccountUiClineUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCloudflareWorkers": "Cloudflare Workers AI는 검증된 고정 모델의 카탈로그만 제공합니다.",
+  "@llmAccountUiCloudflareWorkers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyDomestic": "CodeBuddy 국내기기 OAuth",
+  "@llmAccountUiCodeBuddyDomestic": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeBuddyInternational": "CodeBuddy 국제 장치 OAuth",
+  "@llmAccountUiCodeBuddyInternational": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodeReview": "남은 코드 검토 할당량",
+  "@llmAccountUiCodeReview": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCodexCLI": "Codex CLI가 로그인되어 실행할 준비가 되었습니다.",
+  "@llmAccountUiCodexCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCommandCode": "명령 코드 모델 기능은 업스트림 디렉터리에서만 선언할 수 있습니다.",
+  "@llmAccountUiCommandCode": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConcurrencyLimit": "동시성 제한",
+  "@llmAccountUiConcurrencyLimit": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatus": "연결 상태를 알 수 없음",
+  "@llmAccountUiConnectionStatus": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiConnectionStatusText": "연결 상태",
+  "@llmAccountUiConnectionStatusText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCopyThe": "공식 Devin 설치 위치에서 devin 실행 파일의 전체 경로를 복사합니다.",
+  "@llmAccountUiCopyThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCurrentModel": "현재 모델 그룹",
+  "@llmAccountUiCurrentModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiCustomOpenAI": "맞춤형 OpenAI 호환 엔드포인트",
+  "@llmAccountUiCustomOpenAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyQuota": "남은 일일 할당량",
+  "@llmAccountUiDailyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDailyText": "매일",
+  "@llmAccountUiDailyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDayWindow": "일 창",
+  "@llmAccountUiDayWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDefaultAPI": "기본 API 프로토콜",
+  "@llmAccountUiDefaultAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiDeleteModel": "모델 그룹 삭제",
+  "@llmAccountUiDeleteModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEachCline": "각 Cline API 키는 독립적인 계정으로 저장되어야 합니다. 모델 카탈로그는 Cline 또는 ClinePass에 의해 별도로 새로 고쳐집니다. 카탈로그 자체가 해당 계정에 구독 승인이 있다는 의미는 아닙니다.",
+  "@llmAccountUiEachCline": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEndpointAddress": "엔드포인트 주소(커넥터에서 요구하는 경우 입력)",
+  "@llmAccountUiEndpointAddress": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiEnterAzure": "Azure OpenAI 리소스 또는 Azure AI Foundry 호스트를 입력하세요. 배포 및 버전은 별도로 구성됩니다.",
+  "@llmAccountUiEnterAzure": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFailedTo": "모델 디렉터리를 읽지 못했습니다. 계정 인증 및 연결 설정을 확인하세요.",
+  "@llmAccountUiFailedTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountSaved": "계정이 저장되었습니다",
+  "llmAccountOptions": "이름, 모델 및 연결 설정",
+  "llmAccountCatalogRefreshed": "모델 목록이 새로 고쳐졌습니다",
+  "llmAccountSyncFailed": "계정이 저장되었지만 동기화에 실패했습니다. 설정을 확인하세요.",
+  "llmAccountUiFindThe": "Cloudflare Dashboard 오른쪽에서 계정 ID를 찾으세요.",
+  "@llmAccountUiFindThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPS": "명령 코드를 사용하여 HTTPS API 엔드포인트를 수정했습니다.",
+  "@llmAccountUiFixedHTTPS": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSChat": "Cline을 사용하여 HTTPS 채팅 완료 엔드포인트를 수정했습니다.",
+  "@llmAccountUiFixedHTTPSChat": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedHTTPSEndpoint": "Kilo Code 모델 게이트웨이를 사용하여 HTTPS 엔드포인트를 수정했습니다.",
+  "@llmAccountUiFixedHTTPSEndpoint": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedService": "고정 서비스 엔드포인트",
+  "@llmAccountUiFixedService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiFixedValue": "고정값",
+  "@llmAccountUiFixedValue": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiForExample": "예: 아시아/타이베이 또는 UTC",
+  "@llmAccountUiForExample": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGetThe": "Cursor.com/dashboard/api에서 사용자 API 키(crsr_… 또는 grok_…)를 가져옵니다. 커서 IDE 로그인을 읽을 수 없습니다.",
+  "@llmAccountUiGetThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitHubEnterprise": "GitHub Enterprise Cloud 또는 서버에서는 Copilot을 활성화하고 장치 OAuth를 허용해야 합니다. HTTPS 인스턴스 주소를 사용하십시오. OAuth 애플리케이션 클라이언트 ID는 관리자가 제공할 수 있으며, 공개 클라이언트 ID를 사용하려면 공백으로 남겨둘 수 있습니다.",
+  "@llmAccountUiGitHubEnterprise": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGitLabUser": "GitLab 사용자 설정 → 응용 프로그램",
+  "@llmAccountUiGitLabUser": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleCloud": "Google Cloud 프로젝트 ID",
+  "@llmAccountUiGoogleCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGoogleService": "Google 서비스 계정",
+  "@llmAccountUiGoogleService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGrokBuild": "Grok Build는 검증된 구독 모델의 카탈로그만 엽니다.",
+  "@llmAccountUiGrokBuild": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiGroupMembers": "동일한 모델 참조 아래의 그룹 구성원은 동일한 채팅 프로토콜을 사용해야 합니다.",
+  "@llmAccountUiGroupMembers": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHourWindow": "5시간 창",
+  "@llmAccountUiHourWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiHoursText": "5시간",
+  "@llmAccountUiHoursText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiIHave": "Devin 공식 채널에서 이 실행 파일을 설치하고 신뢰했습니다.",
+  "@llmAccountUiIHave": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportAPI": "Zed에서 API 자격 증명 가져오기",
+  "@llmAccountUiImportAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiImportThis": "이 계정 가져오기",
+  "@llmAccountUiImportThis": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInheritAccount": "계정 기본 계약 상속",
+  "@llmAccountUiInheritAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiInsufficientUpstream": "업스트림 할당량이 부족합니다.",
+  "@llmAccountUiInsufficientUpstream": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKeepChecking": "계속 확인하세요",
+  "@llmAccountUiKeepChecking": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeDevice": "Kilo 코드 장치 OAuth",
+  "@llmAccountUiKiloCodeDevice": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKiloCodeUses": "Kilo Code는 고정된 서비스 엔드포인트를 사용합니다.",
+  "@llmAccountUiKiloCodeUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeAccounts": "Kimi 코드 계정은 검증된 코딩 계획 모델만 사용할 수 있습니다.",
+  "@llmAccountUiKimiCodeAccounts": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiKimiCodeCLI": "Kimi Code CLI는 검증된 코딩 계획 모델 디렉터리만 엽니다.",
+  "@llmAccountUiKimiCodeCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLLMAccount": "LLM 계정 및 모델 그룹",
+  "@llmAccountUiLLMAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeastUsed": "가장 적게 사용됨",
+  "@llmAccountUiLeastUsed": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlank": "이 계정 유형에 대한 공식 모델 카탈로그 및 API 엔드포인트를 사용하려면 비워 두세요.",
+  "@llmAccountUiLeaveBlank": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankTo": "현재 보안 자격 증명을 유지하려면 비워 두세요.",
+  "@llmAccountUiLeaveBlankTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLeaveBlankToIndicate": "제한이 없음을 나타내려면 비워 두십시오. 계정과 모델 그룹은 별도로 구성됩니다.",
+  "@llmAccountUiLeaveBlankToIndicate": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAI": "레거시 AI Studio 릴레이(단종)",
+  "@llmAccountUiLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLegacyAIStudio": "기존 AI Studio 웹 세션 연결이 중단되었습니다. 대신 API 키 또는 지원되는 OAuth를 사용하세요.",
+  "@llmAccountUiLegacyAIStudio": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalModel": "로컬 모델 참조 ID",
+  "@llmAccountUiLocalModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalObservationUsage": "로컬 관측 사용량을 알 수 없음(라우팅 기록을 읽을 수 없음)",
+  "@llmAccountUiLocalObservationUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalReferences": "로컬 참조는 기존 세션 모델 ID와의 호환성을 위해 사용됩니다. 계정 구성원은 이 안정적인 그룹 내에서만 선택에 참여합니다.",
+  "@llmAccountUiLocalReferences": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLocalStatistics": "지난 62일 동안의 지역 통계는 계정 잔액을 나타내지 않습니다.",
+  "@llmAccountUiLocalStatistics": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiLogBack": "공식 Devin CLI에 다시 로그인하세요.",
+  "@llmAccountUiLogBack": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMacOSDenied": "macOS가 키체인 요청을 거부하면 해당 항목은 건너뜁니다.",
+  "@llmAccountUiMacOSDenied": {
+    "description": "Zed keychain import behavior when macOS denies an item request."
+  },
+  "llmAccountUiMacOSMay": "macOS는 가져오기 가능한 매니페스트를 생성할 때 Stroom이 일치하는 키체인 항목을 확인하도록 허용할지 여부를 항목별로 물을 수 있습니다.",
+  "@llmAccountUiMacOSMay": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMainWindow": "메인 창 잔여 잔액",
+  "@llmAccountUiMainWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelAPI": "모델 API 프로토콜",
+  "@llmAccountUiModelAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroup": "모델 그룹 삭제에 실패했습니다.",
+  "@llmAccountUiModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocal": "모델그룹 로컬 누적 사용량: 알 수 없음",
+  "@llmAccountUiModelGroupLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupLocalCumulative": "모델그룹 로컬 누적 사용량 : 알 수 없음(라우팅 기록을 읽을 수 없음)",
+  "@llmAccountUiModelGroupLocalCumulative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelGroupName": "모델 그룹 이름",
+  "@llmAccountUiModelGroupName": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelID": "모델 ID와 컨텍스트 길이는 고정 카탈로그에서 나옵니다. 다른 기능은 아직 알려지지 않았습니다.",
+  "@llmAccountUiModelID": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelTo": "구성할 모델",
+  "@llmAccountUiModelTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsAndCapabilities": "모델과 기능은 업스트림 디렉터리에서 나옵니다. 위에서 각 모델에 대해 지원한다고 선언한 API 프로토콜을 선택하세요.",
+  "@llmAccountUiModelsAndCapabilities": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsCome": "모델은 Kilo Code 디렉토리에서 제공됩니다. API 키와 장치 OAuth는 저장된 자체 자격 증명을 사용합니다.",
+  "@llmAccountUiModelsCome": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiModelsComeFrom": "모델은 Cline의 Chat Completions 카탈로그에서 제공됩니다. 가용성은 해당 계정 및 구독에 따라 결정됩니다.",
+  "@llmAccountUiModelsComeFrom": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthWindow": "월 창",
+  "@llmAccountUiMonthWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyQuota": "남은 월별 할당량",
+  "@llmAccountUiMonthlyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiMonthlyText": "매달",
+  "@llmAccountUiMonthlyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNativeCompatible": "기본 호환 엔드포인트, 자격 증명 없음",
+  "@llmAccountUiNativeCompatible": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoAPI": "API 키가 필요하지 않습니다. 옵션 키는 식별용으로만 사용됩니다.",
+  "@llmAccountUiNoAPI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoCertification": "인증 없음",
+  "@llmAccountUiNoCertification": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoLocal": "로컬 기록 없음(지난 62일)",
+  "@llmAccountUiNoLocal": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiNoReadable": "읽을 수 있는 Zed OpenAI, Anthropic, Google, Mistral 또는 xAI 자격 증명을 찾을 수 없습니다.",
+  "@llmAccountUiNoReadable": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevin": "공식 Devin CLI 독립 로그인",
+  "@llmAccountUiOfficialDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOfficialDevinCLI": "공식 Devin CLI 실행 가능 절대 경로",
+  "@llmAccountUiOfficialDevinCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOldSession": "이전 세션 참조가 필요한 구성원",
+  "@llmAccountUiOldSession": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnePer": "한 줄에 하나씩: 모델 ID, 스트리밍, 비전, 도구",
+  "@llmAccountUiOnePer": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyLaunch": "공식 devin CLI만 실행하세요. 로그인 구성은 이 계정과 별개로 Stroom 애플리케이션 디렉터리에 저장됩니다. 호스트 Devin 로그인 또는 API 키는 읽혀지지 않습니다.",
+  "@llmAccountUiOnlyLaunch": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlySaved": "플랫폼 보안 저장소에만 저장됩니다. 공용 클라이언트의 경우 비워 둘 수 있습니다.",
+  "@llmAccountUiOnlySaved": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiOnlyStored": "플랫폼 보안 저장소에만 저장됩니다.",
+  "@llmAccountUiOnlyStored": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteCloud": "Cloud-IDE-JWT 붙여넣기",
+  "@llmAccountUiPasteCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPasteThe": "JWT 자체 또는 전체 'Cloud-IDE-JWT <token>' 요청 헤더 값을 붙여넣습니다. 가져오기 토큰은 자동으로 새로 고쳐지지 않습니다. 인앱 Trae 로그인에 대한 자격 증명은 만료되면 자동으로 새로 고쳐집니다.",
+  "@llmAccountUiPasteThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPercentageText": "백분율",
+  "@llmAccountUiPercentageText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseAdd": "먼저 계정에 모델을 추가한 후 모델 그룹을 생성하세요.",
+  "@llmAccountUiPleaseAdd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseConfirm": "이 실행 파일이 Devin 공식 설치 채널에서 제공되는지 확인하세요.",
+  "@llmAccountUiPleaseConfirm": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnter": "계정 이름을 입력하세요.",
+  "@llmAccountUiPleaseEnter": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterA": "유효한 HTTPS Qoder OAuth 관리 엔드포인트를 입력하세요.",
+  "@llmAccountUiPleaseEnterA": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValid": "유효한 Azure HTTPS 리소스 호스트, 배포 ID 및 API 버전을 입력하세요.",
+  "@llmAccountUiPleaseEnterAValid": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidAmazon": "유효한 Amazon Q OAuth 자격 증명 JSON과 지원되는 지역을 입력하세요.",
+  "@llmAccountUiPleaseEnterAValidAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidCloudflare": "유효한 Cloudflare 계정 ID를 입력하세요.",
+  "@llmAccountUiPleaseEnterAValidCloudflare": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterAValidGitHub": "유효한 GitHub Enterprise HTTPS 인스턴스 주소를 입력하세요.",
+  "@llmAccountUiPleaseEnterAValidGitHub": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterQODER": "QODER_OAUTH_CLIENT_ID 및 클라이언트 비밀번호를 입력하세요.",
+  "@llmAccountUiPleaseEnterQODER": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterThe": "crsr_로 시작하는 커서 사용자 API 키를 입력하세요.",
+  "@llmAccountUiPleaseEnterThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterTheAmazon": "AWS Builder ID 새로 고침 토큰이 포함된 Amazon Q 자격 증명 JSON을 입력하십시오.",
+  "@llmAccountUiPleaseEnterTheAmazon": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseEnterYour": "GitLab Duo OAuth 클라이언트 ID를 입력하세요.",
+  "@llmAccountUiPleaseEnterYour": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseFill": "공식 Devin CLI 실행 파일의 전체 경로를 입력하세요.",
+  "@llmAccountUiPleaseFill": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseProvide": "Google OAuth 데스크톱 클라이언트 ID와 해당 클라이언트 비밀번호를 입력하세요.",
+  "@llmAccountUiPleaseProvide": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseRefresh": "먼저 모델 디렉터리를 새로 고치고 지원되는 ApiProtocols에서 프로토콜을 선택하세요.",
+  "@llmAccountUiPleaseRefresh": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPleaseSelect": "이 계정을 저장하기 전에 지원되는 인증 방법을 선택하세요.",
+  "@llmAccountUiPleaseSelect": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPollingText": "폴링",
+  "@llmAccountUiPollingText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeConsumption": "낮은 잔액의 소비 우선순위",
+  "@llmAccountUiPrioritizeConsumption": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiPrioritizeHigher": "더 높은 잔액에 우선순위를 두세요",
+  "@llmAccountUiPrioritizeHigher": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQoderAdministrator": "Qoder 관리자가 OAuth를 구성합니다.",
+  "@llmAccountUiQoderAdministrator": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAnd": "할당량 및 동시성 전략",
+  "@llmAccountUiQuotaAnd": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndFallback": "할당량 및 대체 전략",
+  "@llmAccountUiQuotaAndFallback": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQuotaAndUsage": "할당량 및 사용량 한도는 음수가 아니어야 합니다. 백분율은 100을 초과할 수 없습니다.",
+  "@llmAccountUiQuotaAndUsage": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiQwenCloud": "Qwen Cloud 지역 ID",
+  "@llmAccountUiQwenCloud": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiReadyText": "준비",
+  "@llmAccountUiReadyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRefreshModel": "모델 디렉터리 새로 고침",
+  "@llmAccountUiRefreshModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRemoveMember": "회원 삭제",
+  "@llmAccountUiRemoveMember": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestCanceled": "요청이 취소되었습니다.",
+  "@llmAccountUiRequestCanceled": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRequestText": "요청",
+  "@llmAccountUiRequestText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRetrustCurrent": "현재 CLI 실행 파일을 다시 신뢰하고 SHA-256을 업데이트하세요.",
+  "@llmAccountUiRetrustCurrent": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiRollingWindow": "롤링 윈도우",
+  "@llmAccountUiRollingWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSOLOUses": "SOLO는 고정된 Trae 서비스 엔드포인트를 사용합니다. 해당 엔드포인트에만 Cloud-IDE-JWT를 보냅니다. 붙여넣은 토큰은 약 14일 후에 다시 입력해야 합니다.",
+  "@llmAccountUiSOLOUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSameConnector": "동일한 커넥터 계정",
+  "@llmAccountUiSameConnector": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSamePriority": "동일한 우선순위 선택",
+  "@llmAccountUiSamePriority": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSavedIn": "플랫폼 보안 저장소에 저장됨",
+  "@llmAccountUiSavedIn": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiServiceAccount": "서비스 계정 JSON",
+  "@llmAccountUiServiceAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSessionToken": "세션 토큰",
+  "@llmAccountUiSessionToken": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomDevin": "이 계정에 대해 별도로 생성된 Stroom Devin CLI 로그인 구성",
+  "@llmAccountUiStroomDevin": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiStroomFixes": "Stroom은 현재 파일의 SHA-256을 수정합니다. 파일이 변경되면 시작을 거부합니다.",
+  "@llmAccountUiStroomFixes": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubmitTo": "플랫폼 보안 저장소에만 제출하세요. 기존 OAuth 클라이언트 비밀번호를 유지하려면 비워두세요.",
+  "@llmAccountUiSubmitTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSubscribeTo": "OAuth 구독",
+  "@llmAccountUiSubscribeTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiSuspendedText": "정지됨",
+  "@llmAccountUiSuspendedText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTestThe": "로컬 Auggie CLI 테스트",
+  "@llmAccountUiTestThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAbility": "능력은 명시적으로 선언됩니다. 이를 명시적으로 비활성화하려면 Vision=false를 사용하고, 입력하지 않은 경우 알 수 없는 상태로 두십시오.",
+  "@llmAccountUiTheAbility": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccount": "계정이 삭제되었지만 이전 구성을 정리하지 못했습니다.",
+  "@llmAccountUiTheAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountHas": "계정이 정지되었으며 라우팅에 참여하지 않습니다.",
+  "@llmAccountUiTheAccountHas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountNeeds": "라우팅에 참여하려면 먼저 계정을 다시 인증해야 합니다.",
+  "@llmAccountUiTheAccountNeeds": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountOr": "계정 또는 모델 그룹을 읽을 수 없습니다.",
+  "@llmAccountUiTheAccountOr": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheAccountWas": "계정이 삭제되었지만 OAuth 취소에 실패했습니다. 승인을 취소하려면 공급자 계정 설정으로 이동하세요.",
+  "@llmAccountUiTheAccountWas": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCalendar": "달력 창에 시간대를 입력해야 합니다.",
+  "@llmAccountUiTheCalendar": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConcurrency": "동시성 상한은 양의 정수여야 하며, 제한이 없음을 나타내려면 공백으로 두어야 합니다.",
+  "@llmAccountUiTheConcurrency": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheConnection": "연결 상태를 알 수 없습니다. 경로가 여전히 요청을 시도할 수 있으므로 요청 결과에 따라 상태를 업데이트하세요.",
+  "@llmAccountUiTheConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheCorresponding": "이전 세션 모델 참조의 해당 멤버 및 로컬 참조 ID를 유지해야 합니다.",
+  "@llmAccountUiTheCorresponding": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheDeployment": "배포 ID는 계정의 고유한 업스트림 모델 ID로 사용됩니다.",
+  "@llmAccountUiTheDeployment": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheLegacyAI": "레거시 AI Studio 웹 세션 연결이 중단되었습니다. API 키 또는 지원되는 OAuth를 선택하고 다시 승인하세요.",
+  "@llmAccountUiTheLegacyAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModel": "모델 그룹을 저장하지 못했습니다. 해당 업스트림 모델이 회원 계정에 존재하는지 확인하세요.",
+  "@llmAccountUiTheModel": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelDirectory": "계정 및 수정 사항을 저장한 후 모델 디렉터리를 새로 고칠 수 있습니다.",
+  "@llmAccountUiTheModelDirectory": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheModelGroup": "현재 모델 그룹에는 구성원이 없습니다.",
+  "@llmAccountUiTheModelGroup": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheOptional": "선택적 AI Horde API 키는 대기열 우선순위(kudos)만 높이고 모델 권한은 높이지 않습니다. 익명 모드를 사용하려면 \"인증 없음\"을 선택하세요.",
+  "@llmAccountUiTheOptional": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRemaining": "하위 창의 남은 금액",
+  "@llmAccountUiTheRemaining": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheRouting": "라우팅 정책을 저장하지 못했습니다.",
+  "@llmAccountUiTheRouting": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTheSelected": "선택한 CLI 경로가 잘못되었거나 실행 가능하지 않습니다.",
+  "@llmAccountUiTheSelected": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThereAre": "라우팅 가능한 계정 구성원이 없습니다.",
+  "@llmAccountUiThereAre": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisAccount": "이 계정의 모델 그룹은 채팅 및 작업 흐름 모델 선택기에 표시되지 않습니다.",
+  "@llmAccountUiThisAccount": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiThisStep": "이 단계에서는 계정이 저장되지 않습니다. 나중에 가져오려는 계정을 하나씩 확인해야 합니다.",
+  "@llmAccountUiThisStep": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiTraeThe": "Trae 로그인이 완료되지 않았습니다. 다시 시도하거나 Cloud-IDE-JWT를 사용하여 수동으로 가져오세요.",
+  "@llmAccountUiTraeThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnableTo": "시스템 키체인을 읽을 수 없습니다. 시스템 키체인 액세스 권한을 확인하고 다시 시도하세요.",
+  "@llmAccountUiUnableTo": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUncloseAIUses": "UncloseAI는 고정된 OpenAI 채팅 완료 엔드포인트를 사용합니다.",
+  "@llmAccountUiUncloseAIUses": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUnitText": "단위",
+  "@llmAccountUiUnitText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamConnection": "업스트림 연결 실패",
+  "@llmAccountUiUpstreamConnection": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamModels": "업스트림 모델 및 기능",
+  "@llmAccountUiUpstreamModels": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRejects": "업스트림이 요청을 거부함",
+  "@llmAccountUiUpstreamRejects": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequest": "업스트림 요청이 실패했습니다.",
+  "@llmAccountUiUpstreamRequest": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamRequests": "업스트림 요청이 제한됩니다.",
+  "@llmAccountUiUpstreamRequests": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUpstreamService": "업스트림 서비스 오류",
+  "@llmAccountUiUpstreamService": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseThe": "기본 Codex CLI를 사용하세요. 먼저 터미널에서 codex 로그인을 실행하세요. Stroom은 CLI 로그인 데이터를 읽거나 저장하지 않습니다.",
+  "@llmAccountUiUseThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUseTheNative": "기본 ZCode 앱 서버 및 GLM 코딩 계획을 사용하세요. 필요한 경우 먼저 공식 ZCode 앱에 로그인하세요. Stroom은 ZCode 로그인 데이터를 읽거나 저장하지 않습니다.",
+  "@llmAccountUiUseTheNative": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiUsingThe": "실행 환경에 AWS 기본 자격 증명 체인 사용",
+  "@llmAccountUiUsingThe": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAI": "Vertex AI 파트너에는 유효한 Google Cloud 프로젝트와 권한이 있는 서비스 계정이 필요합니다. Express API 키는 Gemini만 지원합니다.",
+  "@llmAccountUiVertexAI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiVertexAIPartners": "Vertex AI 파트너에는 유효한 프로젝트 ID가 필요합니다. 서비스 계정은 JSON에서 읽을 수 있으며 API 키는 프로젝트에 바인딩되어야 합니다.",
+  "@llmAccountUiVertexAIPartners": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyQuota": "남은 주간 할당량",
+  "@llmAccountUiWeeklyQuota": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyText": "매주",
+  "@llmAccountUiWeeklyText": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWeeklyWindow": "주간 기간",
+  "@llmAccountUiWeeklyWindow": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUiWorkBuddyCLI": "WorkBuddy CLI 장치 OAuth",
+  "@llmAccountUiWorkBuddyCLI": {
+    "description": "Account management UI copy."
+  },
+  "llmAccountUsageRemainingLabel": "남음",
+  "@llmAccountUsageRemainingLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageTotalLabel": "합계",
+  "@llmAccountUsageTotalLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUsageUsedLabel": "사용됨",
+  "@llmAccountUsageUsedLabel": {
+    "description": "Account usage and capability labels."
+  },
+  "llmAccountUseModelGroup": "모델 그룹 라우팅 사용",
+  "llmAccountsTab": "계정",
+  "llmAddMember": "구성원 추가",
+  "llmAddModelGroupMemberTitle": "모델 그룹 구성원 추가",
+  "llmAzureApiVersionLabel": "Azure API 버전",
+  "@llmAzureApiVersionLabel": {
+    "description": "Azure account API version field label."
+  },
+  "llmAzureDeploymentIdLabel": "Azure 배포 ID",
+  "@llmAzureDeploymentIdLabel": {
+    "description": "Azure account deployment field label."
+  },
+  "llmAzureApiVersionHelp": "기본값은 Azure 모델 카탈로그 구성을 따릅니다.",
+  "llmCancel": "취소",
+  "llmCliReady": "{cli} CLI가 설치되어 사용할 수 있습니다.",
+  "llmCloudflareAccountIdLabel": "Cloudflare 계정 ID",
+  "llmConcurrencyLimitLabel": "동시성 제한",
+  "llmConfirmDeleteAccount": "“{account}” 계정을 삭제하고 모델 그룹에서 제거할까요?",
+  "@llmConfirmDeleteAccount": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConfirmDeleteModelGroup": "“{group}” 라우팅을 삭제할까요? 기존 대화의 모델 참조는 변경되지 않습니다.",
+  "@llmConfirmDeleteModelGroup": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "llmConnectionStatusLabel": "연결 상태",
+  "llmDelete": "삭제",
+  "llmEdit": "편집",
+  "llmFallbackScopeLabel": "계정 간 대체 범위",
+  "llmImportStoppedAfterLegacySyncFailure": "계정 {count}개를 가져왔지만 이전 구성을 동기화하지 못했습니다.",
+  "@llmImportStoppedAfterLegacySyncFailure": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmImportedAccounts": "공급자 계정 {count}개를 안전하게 가져왔습니다.",
+  "llmKeepLegacyGroup": "이전 대화를 위해 모델 그룹 유지",
+  "llmKeychainImportAccountSource": "로컬 키체인에서 “{account}”을(를) Stroom {provider} API 계정으로 가져옵니다.",
+  "@llmKeychainImportAccountSource": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "llmKeychainImportExistingAccountNotice": "Stroom 계정 키를 업데이트하고 이름, 모델, 라우팅 설정은 유지합니다.",
+  "@llmKeychainImportExistingAccountNotice": {
+    "description": "LLM account management UI text."
+  },
+  "llmKeychainImportSecurityNote": "확인 후 Stroom이 자격 증명을 다시 읽어 검증합니다. 키는 인터페이스에 표시되지 않습니다.",
+  "@llmKeychainImportSecurityNote": {
+    "description": "LLM account management UI text."
+  },
+  "llmLastAttemptedAccount": "마지막으로 시도한 계정",
+  "@llmLastAttemptedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmLocalObservedUsageHeading": "로컬 관측 사용량",
+  "llmMembersHeading": "구성원",
+  "llmModelApiProtocolLabel": "모델 API 프로토콜",
+  "llmModelGroupSettings": "모델 그룹 설정",
+  "llmModelGroupsTab": "모델 그룹",
+  "llmModelsCapabilitiesHeading": "모델 및 기능",
+  "llmNoAccountCanProcessModel": "{model}을(를) 처리할 수 있는 계정이 없습니다.",
+  "@llmNoAccountCanProcessModel": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "llmNoModelGroups": "모델 그룹이 없습니다.",
+  "llmNoModelsConfigured": "구성된 모델 없음",
+  "llmOpenferenceCatalogNote": "사용 가능한 모델은 Openference 계정 요금제에 따라 달라집니다. 오프라인 카탈로그는 이용 권한을 의미하지 않습니다.",
+  "llmPriorityTierLabel": "우선순위 단계",
+  "llmPriorityTierValue": "우선순위 {tier}",
+  "@llmPriorityTierValue": {
+    "description": "LLM account management UI text.",
+    "placeholders": {
+      "tier": {
+        "type": "int"
+      }
+    }
+  },
+  "llmQwenCloudRegionHelp": "API 키는 리전에 연결됩니다. 지원: ap-southeast-1, cn-beijing, eu-central-1, cn-hongkong, ap-northeast-1, us-east-1.",
+  "llmRemainingQuotaFloorLabel": "최소 잔여 할당량",
+  "llmRequestUsedAccount": "이번 요청에 사용된 계정",
+  "@llmRequestUsedAccount": {
+    "description": "LLM account import and route diagnostic text.",
+    "placeholders": {}
+  },
+  "llmRouteDecisionAccountIdInvalid": "계정 식별자가 유효하지 않음",
+  "@llmRouteDecisionAccountIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountMissing": "계정이 삭제되었습니다.",
+  "@llmRouteDecisionAccountMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionAccountUnavailable": "계정이 일시 중지되었거나 재인증이 필요합니다.",
+  "@llmRouteDecisionAccountUnavailable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceAtOrBelowReserve": "잔액이 보유 한도에 도달했거나 그 미만입니다.",
+  "@llmRouteDecisionBalanceAtOrBelowReserve": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionBalanceUnknownOrIncomparable": "한도를 알 수 없거나 측정 단위를 비교할 수 없습니다.",
+  "@llmRouteDecisionBalanceUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCapabilityMismatch": "계정 모델이 이 요청에 필요한 기능을 지원하지 않습니다.",
+  "@llmRouteDecisionCapabilityMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConcurrencyLimit": "계정 또는 모델 그룹이 동시 사용 한도에 도달했습니다.",
+  "@llmRouteDecisionConcurrencyLimit": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectionUnknown": "연결 상태를 알 수 없음",
+  "@llmRouteDecisionConnectionUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConnectorProtocolIncompatible": "커넥터 프로토콜이 이 채팅 모델에 적용되지 않습니다.",
+  "@llmRouteDecisionConnectorProtocolIncompatible": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionConversationIdInvalid": "대화 식별자가 유효하지 않으며 세션 선호도가 사용되지 않았습니다.",
+  "@llmRouteDecisionConversationIdInvalid": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionCooldown": "계정이 여전히 장애 쿨다운 기간에 있습니다.",
+  "@llmRouteDecisionCooldown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionExplicitAccountSelection": "사용자가 선택한 계정으로 라우팅",
+  "@llmRouteDecisionExplicitAccountSelection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionFallbackScope": "롤백 범위에서는 이 커넥터로 전환할 수 없습니다.",
+  "@llmRouteDecisionFallbackScope": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionInvalidWindowTimezone": "한도 창 시간대 설정이 유효하지 않습니다.",
+  "@llmRouteDecisionInvalidWindowTimezone": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupAmbiguous": "이 모델은 여러 모델 그룹과 동시에 연결되어 있습니다.",
+  "@llmRouteDecisionModelGroupAmbiguous": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelGroupMissing": "이 모델의 안정적인 모델 그룹을 찾을 수 없습니다.",
+  "@llmRouteDecisionModelGroupMissing": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelMappingMismatch": "계정이 선택한 모델에 매핑되지 않았습니다.",
+  "@llmRouteDecisionModelMappingMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionModelNotMapped": "계정에서 해당 상위 모델을 찾을 수 없습니다.",
+  "@llmRouteDecisionModelNotMapped": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestCancelled": "요청이 취소되었습니다.",
+  "@llmRouteDecisionRequestCancelled": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestConnection": "업스트림 연결 실패",
+  "@llmRouteDecisionRequestConnection": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestInvalidRequest": "상위 서비스에서 요청 파라미터를 거부했습니다.",
+  "@llmRouteDecisionRequestInvalidRequest": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestOther": "상위 요청 실패",
+  "@llmRouteDecisionRequestOther": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestQuotaExhausted": "상위 시스템에서 한도 소진을 보고함",
+  "@llmRouteDecisionRequestQuotaExhausted": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestRateLimited": "상위 트래픽 제한",
+  "@llmRouteDecisionRequestRateLimited": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionRequestServer": "상위 서비스 오류",
+  "@llmRouteDecisionRequestServer": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveBalanceUnknown": "잔여 한도가 알 수 없어 보류 한도를 판단할 수 없습니다.",
+  "@llmRouteDecisionReserveBalanceUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloor": "잔여 한도가 보유 한도보다 낮음",
+  "@llmRouteDecisionReserveFloor": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveFloorReached": "잔여 한도가 보류 한도보다 낮음",
+  "@llmRouteDecisionReserveFloorReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveInFlightUsageUnknown": "진행 중인 요청 사용량이 알 수 없어 보유 한도를 판단할 수 없습니다.",
+  "@llmRouteDecisionReserveInFlightUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknown": "한도 총량이 알 수 없어 보유 한도를 계산할 수 없습니다.",
+  "@llmRouteDecisionReserveTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveTotalUnknownOrIncomparable": "총 한도가 알 수 없거나 비교할 수 없음",
+  "@llmRouteDecisionReserveTotalUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUnitUnknownOrIncomparable": "유지 한도 측정 단위가 알 수 없거나 비교할 수 없음",
+  "@llmRouteDecisionReserveUnitUnknownOrIncomparable": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionReserveUsageEstimateUnknown": "요청 사용량 추정치가 알 수 없어 보류선을 판단할 수 없습니다.",
+  "@llmRouteDecisionReserveUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSelectedAccountOutsideGroup": "선택한 계정이 현재 모델 그룹에 속하지 않습니다.",
+  "@llmRouteDecisionSelectedAccountOutsideGroup": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinity": "이 대화에서 최근 성공한 계정 계속 사용",
+  "@llmRouteDecisionSessionAffinity": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionSessionAffinityPersistenceFailed": "이번 계정 연속성은 저장되지 않았습니다.",
+  "@llmRouteDecisionSessionAffinityPersistenceFailed": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeiling": "사용 한도에 도달했습니다.",
+  "@llmRouteDecisionUsageCeiling": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingReached": "사용 한도에 도달했습니다.",
+  "@llmRouteDecisionUsageCeilingReached": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageCeilingTotalUnknown": "총 사용량이 알려지지 않아 상한선을 판단할 수 없습니다.",
+  "@llmRouteDecisionUsageCeilingTotalUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageEstimateUnknown": "요청 사용량 추정치가 알 수 없어 상한을 판단할 수 없습니다.",
+  "@llmRouteDecisionUsageEstimateUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageInFlightUnknown": "진행 중인 요청 사용량이 알 수 없어 상한을 판단할 수 없습니다.",
+  "@llmRouteDecisionUsageInFlightUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageSourceMismatch": "사용량과 한도 데이터 출처가 일치하지 않습니다.",
+  "@llmRouteDecisionUsageSourceMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnitMismatch": "사용량 측정 단위가 일치하지 않음",
+  "@llmRouteDecisionUsageUnitMismatch": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRouteDecisionUsageUnknown": "사용량이 알려지지 않아 한도를 판단할 수 없습니다.",
+  "@llmRouteDecisionUsageUnknown": {
+    "description": "Route diagnostic reason shown on account/model-group cards."
+  },
+  "llmRoutingPolicyTitle": "{target} 라우팅 정책",
+  "llmSamePrioritySelectionLabel": "같은 우선순위 계정 선택",
+  "llmSave": "저장",
+  "llmSaveBeforeModelRefresh": "모델 카탈로그를 새로 고치기 전에 계정과 변경 사항을 저장하세요.",
+  "llmSavePolicy": "정책 저장",
+  "llmTestLocalCli": "로컬 {cli} CLI 테스트",
+  "llmTypeLabel": "유형",
+  "llmUpstreamModelLabel": "상위 모델",
+  "llmUsageQuotaHeading": "사용량 및 할당량",
+  "llmValueLabel": "값",
+  "llmWindowModeLabel": "기간 모드",
+  "llmWindowUsageCeilingLabel": "기간 사용량 한도",
+  "llmAccountUiEditAccount": "계정 설정 편집",
+  "llmGroupMemberCount": "멤버 {count}명",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmAccountUiModelName": "모델 이름",
+  "llmAccountUiRemainingQuota": "남은 할당량",
+  "llmAccountUiCatalogSource": "카탈로그 출처",
+  "llmAccountUiInheritProtocol": "계정 기본 프로토콜 상속",
+  "llmGroupNeedsAttention": "확인이 필요한 멤버가 있습니다",
+  "llmAccountUiManageCatalog": "카탈로그 관리",
+  "llmAccountUiEditModel": "모델 편집",
+  "llmAccountUiPause": "계정 일시 중지",
+  "llmAccountUiResume": "계정 재개",
+  "llmAccountUiSearchModels": "모델 검색",
+  "llmAccountUiSearchModelsHint": "이름 또는 업스트림 ID",
+  "llmAccountUiCatalogGuidance": "공급자 카탈로그 항목을 새로고침할 수 있으며 로컬 모델 설정은 계속 편집할 수 있습니다.",
+  "llmAccountUiManualGuidance": "직접 추가한 모델은 카탈로그 편집기에서 관리할 수 있습니다.",
+  "llmAccountUiNoMatchingModels": "일치하는 모델이 없습니다.",
+  "llmAccountUiDuplicateAlias": "이 계정은 이 그룹에서 해당 로컬 모델 참조를 이미 사용하고 있습니다.",
+  "llmAccountCapabilityChat": "채팅",
+  "llmAccountCapabilityVision": "이미지 인식",
+  "llmAccountCapabilityTools": "도구",
+  "llmAccountCapabilityReasoning": "추론",
+  "llmAccountCapabilityAudio": "오디오",
+  "llmAccountCapabilityStreaming": "스트리밍",
+  "llmAccountCapabilityTextOnly": "텍스트 전용",
+  "llmAccountUiSupportedProtocols": "지원 프로토콜",
+  "llmAccountUiSetupToken": "설정 토큰",
+  "@llmAccountUiSetupToken": {
+    "description": "Account authentication label."
+  },
+  "llmAccountUiPersonalAccessToken": "개인 액세스 토큰",
+  "@llmAccountUiPersonalAccessToken": {
+    "description": "Account authentication label."
+  },
+  "siwcWelcomeTitle": "You’re using your ChatGPT plan",
+  "siwcWelcomeMessage": "Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.",
+  "siwcWelcomeDismiss": "Got it",
+  "siwcManageUsage": "Manage usage",
+  "siwcManageUsageFailed": "Could not open ChatGPT usage settings. Please try again.",
+  "llmChatGptSignInGuide": "Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.",
+  "llmChatGptSubscription": "ChatGPT 구독",
+  "llmLocalCodexCli": "로컬 Codex CLI",
+  "llmAccountUiLocalCliUnavailable": "Requires a local CLI on desktop; not available on web or mobile.",
+  "@llmAccountUiLocalCliUnavailable": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliAlternative": "Use {alternative} instead",
+  "@llmAccountUiLocalCliAlternative": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "alternative": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliCurrentAction": "Current action: {action}",
+  "@llmAccountUiLocalCliCurrentAction": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliExpected": "Expected: {result}",
+  "@llmAccountUiLocalCliExpected": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliRecovery": "If it fails: {recovery}",
+  "@llmAccountUiLocalCliRecovery": {
+    "description": "Local CLI onboarding and platform availability guidance.",
+    "placeholders": {
+      "recovery": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAccountUiLocalCliStepPrepare": "Prepare the local CLI",
+  "@llmAccountUiLocalCliStepPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepConnect": "Connect in Stroom",
+  "@llmAccountUiLocalCliStepConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliExpectedReady": "The account is saved and Stroom can start the local CLI.",
+  "@llmAccountUiLocalCliExpectedReady": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliRecoverySteps": "Confirm the official CLI is installed and signed in, then retry the check or save the account.",
+  "@llmAccountUiLocalCliRecoverySteps": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionPrepare": "Install and sign in from the official app or terminal.",
+  "@llmAccountUiLocalCliStepActionPrepare": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliStepActionConnect": "Save the account; run its check button first when available.",
+  "@llmAccountUiLocalCliStepActionConnect": {
+    "description": "Local CLI onboarding and platform availability guidance."
+  },
+  "llmAccountUiLocalCliPrepared": "The local CLI is ready for Stroom to launch on this desktop.",
+  "@llmAccountUiLocalCliPrepared": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliAuggiePreparation": "Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.",
+  "@llmAccountUiLocalCliAuggiePreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinPreparation": "Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.",
+  "@llmAccountUiLocalCliDevinPreparation": {
+    "description": "Local CLI onboarding guidance."
+  },
+  "llmAccountUiLocalCliDevinConnectAction": "New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.",
+  "@llmAccountUiLocalCliDevinConnectAction": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiLocalCliDevinRecovery": "Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.",
+  "@llmAccountUiLocalCliDevinRecovery": {
+    "description": "Devin CLI reconnection guidance."
+  },
+  "llmAccountUiQoderPatPreparation": "Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.",
+  "@llmAccountUiQoderPatPreparation": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatPrepared": "You have a private Qoder token that starts with pt-.",
+  "@llmAccountUiQoderPatPrepared": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatConnectAction": "Enter the pt- token in the Qoder PAT field below, then save the account.",
+  "@llmAccountUiQoderPatConnectAction": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatExpectedReady": "The saved token is ready for Qoder requests through the local qodercli.",
+  "@llmAccountUiQoderPatExpectedReady": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatRecovery": "If the token is rejected, create a new pt- token in Qoder and replace the saved token.",
+  "@llmAccountUiQoderPatRecovery": {
+    "description": "Qoder PAT setup steps."
+  },
+  "llmAccountUiQoderPatDetails": "Requests use the local qodercli, support text chat only, and can take up to 45 seconds.",
+  "@llmAccountUiQoderPatDetails": {
+    "description": "Qoder PAT capability details."
+  },
+  "llmAccountGuidePrepare": "Prepare",
+  "@llmAccountGuidePrepare": {
+    "description": "First step in the LLM account setup guide."
+  },
+  "llmAccountGuideConnect": "Enter and save",
+  "@llmAccountGuideConnect": {
+    "description": "Second step in the LLM account setup guide."
+  },
+  "llmAccountGuideVerify": "Verify models",
+  "@llmAccountGuideVerify": {
+    "description": "Third step in the LLM account setup guide."
+  },
+  "llmAccountGuideAnonymous": "This mode needs no credential; only confirmed free models are available.",
+  "@llmAccountGuideAnonymous": {
+    "description": "Guidance for anonymous provider access."
+  },
+  "llmAccountGuideJson": "Download the matching service-account or cloud credential JSON from your provider’s cloud console.",
+  "@llmAccountGuideJson": {
+    "description": "Where to obtain cloud credential JSON."
+  },
+  "llmAccountGuideFillAndSave": "Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.",
+  "@llmAccountGuideFillAndSave": {
+    "description": "How to save account credentials safely."
+  },
+  "llmAccountGuideModelRecovery": "Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.",
+  "@llmAccountGuideModelRecovery": {
+    "description": "How to verify model discovery and recover from errors."
+  },
+  "llmAccountGuideAzureModelRecovery": "Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.",
+  "@llmAccountGuideAzureModelRecovery": {
+    "description": "Azure model verification and recovery guidance."
+  },
+  "llmAccountGuideOpenConsole": "Open official key console",
+  "@llmAccountGuideOpenConsole": {
+    "description": "Button to open a verified official API key console."
+  },
+  "llmAccountGuidePaste": "Paste",
+  "@llmAccountGuidePaste": {
+    "description": "Paste a credential from the clipboard."
+  },
+  "llmAccountGuideChooseJson": "Choose JSON file",
+  "@llmAccountGuideChooseJson": {
+    "description": "Choose a JSON credential file."
+  },
+  "llmAccountGuideInvalidJson": "Credential content is not valid JSON for this authentication method.",
+  "@llmAccountGuideInvalidJson": {
+    "description": "Invalid JSON credential file feedback."
+  },
+  "llmAccountGuideClipboardFailed": "Could not read the clipboard. Copy the credential again and try Paste.",
+  "@llmAccountGuideClipboardFailed": {
+    "description": "Clipboard read failure shown below credential input."
+  },
+  "llmAccountGuideJsonImportFailed": "Could not read that JSON file. Choose another file or paste the JSON.",
+  "@llmAccountGuideJsonImportFailed": {
+    "description": "JSON credential file read failure feedback."
+  },
+  "llmAccountGuideOpenLinkFailed": "Could not open the provider console. Try opening its official address in a browser.",
+  "@llmAccountGuideOpenLinkFailed": {
+    "description": "Unable to open the official provider console."
+  },
+  "llmAccountGoogleClientId": "Google OAuth Desktop client ID",
+  "llmAccountGoogleClientSecret": "Google OAuth client secret",
+  "llmAccountGitHubEnterpriseClientId": "GitHub Enterprise OAuth client ID (optional)",
+  "llmAccountGitLabClientId": "GitLab Duo OAuth client ID",
+  "llmAccountGitLabClientSecret": "GitLab Duo OAuth client secret",
+  "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
+  "llmAccountGuideCookieUrl": "Enter an HTTPS API base URL with its version and no login details, query or fragment.",
+  "llmAccountGuideCookieInvalid": "Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.",
+  "llmAccountGuideOmniRoute": "Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.",
+  "llmAccountGuideLmStudio": "Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.",
+  "llmAccountGuideBaseUrl": "Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.",
+  "@llmAccountGuideBaseUrl": {
+    "description": "Custom compatible endpoint base URL format."
+  },
+  "llmAccountGuideAwsChain": "Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.",
+  "@llmAccountGuideAwsChain": {
+    "description": "AWS credential chain setup guidance."
+  },
+  "llmAccountGuideOllamaLocal": "For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.",
+  "@llmAccountGuideOllamaLocal": {
+    "description": "Ollama localhost guidance for mobile and desktop."
+  },
+  "llmAccountGuideCatalogManaged": "Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.",
+  "@llmAccountGuideCatalogManaged": {
+    "description": "Guidance for providers with managed or fixed model catalogs."
+  },
+  "llmAccountGuideBedrockJson": "Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.",
+  "@llmAccountGuideBedrockJson": {
+    "description": "Bedrock static AWS credential JSON fields and source."
+  },
+  "llmAccountGuideAmazonQJson": "Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.",
+  "@llmAccountGuideAmazonQJson": {
+    "description": "Amazon Q Builder ID OAuth JSON setup."
+  },
+  "llmOcrAccountSyncFailed": "OCR 계정을 동기화하지 못했습니다. 계정 관리에서 설정을 확인하세요.",
+  "llmAccountUiCrossAccount": "교차 계정 롤백 범위",
+  "@llmAccountUiCrossAccount": {
+    "description": "Account management UI copy."
+  },
+  "chatReferenceSearch": "Search skills or tools",
+  "chatReferenceNoMatches": "No matching skills or tools.",
+  "assistantMarketAdded": "Assistant added",
+  "assistantMarketGoToChat": "Go to chat",
+  "assistantMarketRetry": "Retry",
+  "assistantMarketSearchOfficial": "Search official assistants",
+  "assistantMarketRefreshCatalog": "Refresh catalog",
+  "assistantMarketUnavailable": "Official assistants are unavailable",
+  "assistantMarketNoMatches": "No matching assistants",
+  "assistantMarketPromptPreview": "Prompt preview",
+  "assistantMarketAddAssistant": "Add assistant",
+  "assistantImportPasteLink": "Paste link",
+  "assistantImportPasteHelp": "Paste one assistant HTTPS link, then preview it before adding.",
+  "assistantImportWebLimit": "The web app supports the official catalog only. Direct links are available on desktop and mobile.",
+  "assistantImportPreviewAssistant": "Preview assistant",
+  "assistantImportAlreadyCurrent": "This assistant is already at this version or newer.",
+  "assistantImportReviewUpdate": "Review assistant update",
+  "assistantImportCurrentPrompt": "Current prompt",
+  "assistantImportNewPrompt": "New prompt",
+  "assistantImportUpdateAction": "Update",
+  "assistantImportUpdateFailed": "Could not update assistant. Try again.",
+  "assistantImportAdded": "Assistant added",
+  "assistantImportFormatGuide": "View file format example",
+  "assistantImportFormatTitle": "Assistant file format",
+  "assistantImportStep1Title": "Create the assistant file",
+  "assistantImportStep1Description": "Create one Markdown file for each assistant.",
+  "assistantImportStep2Title": "Publish the HTTPS link",
+  "assistantImportStep2Description": "Use a public HTTPS URL that opens directly to the file contents.",
+  "assistantImportStep3Title": "Publish an update",
+  "assistantImportStep3Description": "Keep the URL and id stable. Increase version when you publish a change.",
+  "assistantImportExampleCopied": "Example copied",
+  "assistantImportCopyExample": "Copy example",
+  "assistantImportFullPrompt": "Full prompt",
+  "assistantImportSeeFullPrompt": "See full prompt",
+  "assistantImportSkillsLabel": "Skills",
+  "assistantImportSubscribeTitle": "Subscribe to assistant updates",
+  "assistantImportSubscribeDescription": "Notify me when a new version is available; I will confirm updates.",
+  "assistantMarketCachedFailure": "Showing the cached catalog; refresh failed."
 }

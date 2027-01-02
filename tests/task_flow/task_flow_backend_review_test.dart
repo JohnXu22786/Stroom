@@ -292,6 +292,10 @@ class _Manager extends ChatStreamManager {
       List<ChatMessage>? historyOnSuccess,
       bool replaceHistoryOnError = false,
       List<ToolDefinition> tools = const [],
+      List<String> manualSkillIds = const [],
+      Map<String, String> manualSkillNames = const {},
+      Set<String>? authorizedSkillIds,
+      String skillPrompt = '',
       bool reasoning = false,
       String reasoningEffort = 'medium',
       Map<String, String> reasoningParamValues = const {},
@@ -299,6 +303,7 @@ class _Manager extends ChatStreamManager {
       Assistant? assistant,
       Map<String, String>? customParamValues,
       ProviderEntriesState? entriesStateOverride,
+      String? selectedAccountId,
       bool userInitiated = false}) async {
     assistants.add(assistant);
     entries.add(entriesStateOverride);
@@ -842,6 +847,9 @@ void main() {
     final container = make(
         manager: manager,
         runner: (b, input, id, step) async => const FlowPayload.text('done'));
+    await container.read(providerEntriesProvider.notifier).ready;
+    // Preferences redact LLM credentials. Supply the live test state.
+    container.read(providerEntriesProvider.notifier).state = providers;
     final ids = await container
         .read(taskFlowExecutionServiceProvider)
         .launchFlowMany('flow', [const FlowRunInput(text: 'input')]);
@@ -909,6 +917,9 @@ void main() {
     await prefs.setString('provider_entries',
         jsonEncode(providers.entries.map((e) => e.toMap()).toList()));
     final container = make(manager: _Manager());
+    await container.read(providerEntriesProvider.notifier).ready;
+    // Preferences redact LLM credentials. Supply the live test state.
+    container.read(providerEntriesProvider.notifier).state = providers;
     final service = container.read(taskFlowExecutionServiceProvider);
     await expectLater(
         service.launchFlowMany('flow', [const FlowRunInput(text: 'input')]),

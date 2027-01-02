@@ -18,6 +18,7 @@ class Attachment {
   final DateTime createdAt;
   final String? thumbnailPath;
   final bool missingOriginal;
+  final Map<String, dynamic> extraFields;
 
   /// 缓存的文件 base64 数据（非持久化）。
   /// 文件上传时立即转换并缓存，发送时无需等待重复转换。
@@ -49,6 +50,7 @@ class Attachment {
     DateTime? createdAt,
     this.thumbnailPath,
     this.missingOriginal = false,
+    this.extraFields = const {},
     this.base64Data,
     this.conversationId,
   })  : id = id ?? const Uuid().v4(),
@@ -64,6 +66,7 @@ class Attachment {
         if (missingOriginal) 'missingOriginal': true,
         'fileSize': fileSize,
         'createdAt': createdAt.toIso8601String(),
+        ...extraFields,
         if (thumbnailPath != null) 'thumbnailPath': thumbnailPath,
         if (conversationId != null) 'conversationId': conversationId,
         // NOTE: base64Data 默认不序列化——历史消息的附件若带内存缓存
@@ -95,6 +98,22 @@ class Attachment {
       createdAt: createdAt,
       thumbnailPath: map['thumbnailPath'] as String?,
       missingOriginal: map['missingOriginal'] == true,
+      extraFields: Map<String, dynamic>.fromEntries(
+        map.entries.where((entry) => !const {
+              'id',
+              'fileName',
+              'mimeType',
+              'fileType',
+              'hash',
+              'storagePath',
+              'missingOriginal',
+              'fileSize',
+              'createdAt',
+              'thumbnailPath',
+              'conversationId',
+              'base64Data',
+            }.contains(entry.key)),
+      ),
       conversationId: map['conversationId'] as String?,
       // 仅对话草稿附件会序列化 base64Data（预压缩产物）；
       // 历史消息附件没有该字段，保持 null。
@@ -116,6 +135,7 @@ class Attachment {
     String? base64Data,
     String? conversationId,
     bool? compressedCachePersisted,
+    Map<String, dynamic>? extraFields,
   }) =>
       Attachment(
         id: id ?? this.id,
@@ -128,6 +148,7 @@ class Attachment {
         createdAt: createdAt ?? this.createdAt,
         thumbnailPath: thumbnailPath ?? this.thumbnailPath,
         missingOriginal: missingOriginal ?? this.missingOriginal,
+        extraFields: extraFields ?? this.extraFields,
         base64Data: base64Data ?? this.base64Data,
         conversationId: conversationId ?? this.conversationId,
       )..compressedCachePersisted =
@@ -179,9 +200,62 @@ class ChatMessagePart {
   }
 }
 
+class InlineMessageReference {
+  final String id;
+  final String name;
+  final bool skill;
+  final int start;
+  final int end;
+
+  /// Plain text representation used by persistence, requests and clipboard.
+  /// The composer renders the matching occurrence as an atomic icon chip.
+  String get displayText => '@$name';
+
+  const InlineMessageReference({
+    required this.id,
+    required this.name,
+    required this.skill,
+    required this.start,
+    required this.end,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'skill': skill,
+        'start': start,
+        'end': end,
+      };
+
+  static InlineMessageReference? fromMap(dynamic raw) {
+    if (raw is! Map ||
+        raw['id'] is! String ||
+        raw['name'] is! String ||
+        raw['skill'] is! bool ||
+        raw['start'] is! int ||
+        raw['end'] is! int) {
+      return null;
+    }
+    final start = raw['start'] as int;
+    final end = raw['end'] as int;
+    if (start < 0 || end <= start) return null;
+    return InlineMessageReference(
+      id: raw['id'] as String,
+      name: raw['name'] as String,
+      skill: raw['skill'] as bool,
+      start: start,
+      end: end,
+    );
+  }
+}
+
 class ChatMessage {
   final String id;
   final String role; // 'user' | 'assistant'
+  final String? originalRole;
+  final int schemaVersion;
+  final Map<String, dynamic> legacyFields;
+  final String? inputTranscript;
   final String? _content;
 
   /// The full text, materialized from [textSections] when needed.
@@ -203,6 +277,22 @@ class ChatMessage {
   /// Each entry captures the tool name, arguments, execution status, and result.
   /// Persisted alongside the message so tool call cards survive page reloads.
   final List<ToolCallData>? toolCalls;
+
+  /// Skill IDs activated while producing this response. Skill bodies are kept
+  /// separately as request snapshots so the visible result stays redacted.
+  final List<String> loadedSkillIds;
+
+  /// Explicit skill and tool references attached to this user message.
+  /// These are hints for this request only and never filter tool availability.
+  final List<String> referencedSkillIds;
+  final Map<String, String> referencedSkillNames;
+  final List<String> referencedToolNames;
+  final List<InlineMessageReference> inlineReferences;
+
+  /// Escaped skill payloads captured when this user message was sent, keyed by
+  /// stable skill ID. Visible message text remains clean; request construction
+  /// reattaches each snapshot to this exact turn.
+  final Map<String, String> manualSkillContentSnapshots;
 
   /// List of reasoning/thinking section texts, one per reasoning round.
   /// When tool calls create multiple reasoning rounds (multi-step chains),
@@ -237,6 +327,10 @@ class ChatMessage {
   ChatMessage({
     String? id,
     required this.role,
+    this.originalRole,
+    this.schemaVersion = 1,
+    Map<String, dynamic> legacyFields = const {},
+    this.inputTranscript,
     required String content,
     DateTime? createdAt,
     List<Attachment>? attachments,
@@ -247,6 +341,12 @@ class ChatMessage {
     this.rawRequest,
     this.rawResponse,
     this.toolCalls,
+    List<String> loadedSkillIds = const [],
+    List<String> referencedSkillIds = const [],
+    Map<String, String> referencedSkillNames = const {},
+    List<String> referencedToolNames = const [],
+    List<InlineMessageReference> inlineReferences = const [],
+    Map<String, String> manualSkillContentSnapshots = const {},
     this.reasoningSections,
     this.textSections,
     this.toolCallRoundStarts,
@@ -254,9 +354,18 @@ class ChatMessage {
     bool contentFromTextSections = false,
   })  : id = id ?? const Uuid().v4(),
         _content = contentFromTextSections ? null : content,
+        legacyFields = Map.unmodifiable(legacyFields),
         _reasoningContent = reasoningContent,
         createdAt = createdAt ?? DateTime.now(),
-        attachments = attachments ?? [];
+        attachments = attachments ?? [],
+        loadedSkillIds = loadedSkillIds.toSet().toList(),
+        referencedSkillIds = referencedSkillIds.toSet().toList(),
+        referencedSkillNames = Map.unmodifiable(referencedSkillNames),
+        referencedToolNames = referencedToolNames.toSet().toList(),
+        inlineReferences = List.unmodifiable(inlineReferences),
+        manualSkillContentSnapshots = Map.unmodifiable(
+          manualSkillContentSnapshots,
+        );
 
   /// Sanitize a raw data map for JSON serialization.
   ///
@@ -587,7 +696,7 @@ class ChatMessage {
     return true;
   }
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toMap({bool includeSkillContentSnapshots = false}) {
     final hasCanonicalSections = (toolCallRoundStarts?.isNotEmpty ?? false) ||
         ((toolCalls == null || toolCalls!.isEmpty) &&
             !(blocks?.any((block) => block is ToolCallBlock) ?? false) &&
@@ -598,13 +707,17 @@ class ChatMessage {
         : blocks;
     final savedReasoningContent = _reasoningContent;
     return {
+      ...legacyFields,
       'id': id,
       'role': role,
+      if (originalRole != null) 'originalRole': originalRole,
+      if (schemaVersion != 1) 'schemaVersion': schemaVersion,
+      if (inputTranscript != null) 'inputTranscript': inputTranscript,
       if (_content != null &&
-          !(_content!.isEmpty && (textSections?.isNotEmpty ?? false)) &&
+          !(_content.isEmpty && (textSections?.isNotEmpty ?? false)) &&
           !_matchesJoinedSections(
             textSections,
-            _content!,
+            _content,
             skipEmptySections:
                 toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty,
           ))
@@ -616,10 +729,13 @@ class ChatMessage {
       if (isStreaming) 'isStreaming': true,
       if (isError) 'isError': true,
       if (savedReasoningContent != null &&
-          !_matchesJoinedSections(reasoningSections, savedReasoningContent,
-              separator: '\n',
-              skipEmptySections:
-                  toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty))
+          !_matchesJoinedSections(
+            reasoningSections,
+            savedReasoningContent,
+            separator: '\n',
+            skipEmptySections:
+                toolCallRoundStarts == null || toolCallRoundStarts!.isEmpty,
+          ))
         'reasoningContent': savedReasoningContent,
       // Sanitize raw maps to ensure JSON-serializable output.
       // This prevents non-serializable types (Dio ResponseBody, DateTime,
@@ -629,7 +745,27 @@ class ChatMessage {
       if (rawResponse != null) 'rawResponse': _sanitizeRawMap(rawResponse),
       // Persist tool calls if present and non-empty.
       if (toolCalls != null && toolCalls!.isNotEmpty)
-        'toolCalls': toolCalls!.map((tc) => tc.toMap()).toList(),
+        'toolCalls': toolCalls!
+            .map(
+              (tc) => tc.toMap(
+                includeSkillContentSnapshot: includeSkillContentSnapshots,
+              ),
+            )
+            .toList(),
+      if (loadedSkillIds.isNotEmpty)
+        'loadedSkillIds': loadedSkillIds.toSet().toList(),
+      if (referencedSkillIds.isNotEmpty)
+        'referencedSkillIds': referencedSkillIds.toSet().toList(),
+      if (referencedSkillNames.isNotEmpty)
+        'referencedSkillNames': referencedSkillNames,
+      if (referencedToolNames.isNotEmpty)
+        'referencedToolNames': referencedToolNames.toSet().toList(),
+      if (inlineReferences.isNotEmpty)
+        'inlineReferences':
+            inlineReferences.map((reference) => reference.toMap()).toList(),
+      if (includeSkillContentSnapshots &&
+          manualSkillContentSnapshots.isNotEmpty)
+        'manualSkillContentSnapshots': manualSkillContentSnapshots,
       // Persist reasoning sections if present and non-empty.
       if (reasoningSections != null && reasoningSections!.isNotEmpty)
         'reasoningSections': reasoningSections!.toList(),
@@ -760,6 +896,12 @@ class ChatMessage {
     return ChatMessage(
       id: map['id'] is String ? map['id'] as String : null,
       role: roleStr,
+      originalRole: map['originalRole'] as String?,
+      schemaVersion: map['schemaVersion'] as int? ?? 1,
+      inputTranscript: map['inputTranscript'] as String?,
+      legacyFields: map['legacyFields'] is Map
+          ? Map<String, dynamic>.from(map['legacyFields'] as Map)
+          : const {},
       // 防御：content 非 String（损坏数据）时回退空串，
       // 不抛 TypeError 丢弃整条消息（与其他字段防御风格一致）
       content: content,
@@ -785,6 +927,37 @@ class ChatMessage {
       rawRequest: safeCastToMap(map['rawRequest']),
       rawResponse: safeCastToMap(map['rawResponse']),
       toolCalls: toolCalls,
+      loadedSkillIds: (map['loadedSkillIds'] is List
+              ? (map['loadedSkillIds'] as List).whereType<String>()
+              : const <String>[])
+          .toSet()
+          .toList(),
+      referencedSkillIds: (map['referencedSkillIds'] is List
+              ? (map['referencedSkillIds'] as List).whereType<String>()
+              : const <String>[])
+          .toSet()
+          .toList(),
+      referencedSkillNames: map['referencedSkillNames'] is Map
+          ? (map['referencedSkillNames'] as Map).map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : const <String, String>{},
+      referencedToolNames: (map['referencedToolNames'] is List
+              ? (map['referencedToolNames'] as List).whereType<String>()
+              : const <String>[])
+          .toSet()
+          .toList(),
+      inlineReferences: (map['inlineReferences'] is List
+          ? (map['inlineReferences'] as List)
+              .map(InlineMessageReference.fromMap)
+              .whereType<InlineMessageReference>()
+              .toList()
+          : const <InlineMessageReference>[]),
+      manualSkillContentSnapshots: map['manualSkillContentSnapshots'] is Map
+          ? (map['manualSkillContentSnapshots'] as Map).map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            )
+          : const <String, String>{},
       reasoningSections: reasoningSections,
       textSections: textSections,
       toolCallRoundStarts: toolCallRoundStarts,
@@ -818,6 +991,10 @@ class ChatMessage {
   /// 主要用于上下文管理（prune）时重建带压缩标记的消息。
   ChatMessage copyWith({
     String? role,
+    String? originalRole,
+    int? schemaVersion,
+    Map<String, dynamic>? legacyFields,
+    String? inputTranscript,
     String? content,
     DateTime? createdAt,
     List<Attachment>? attachments,
@@ -829,6 +1006,12 @@ class ChatMessage {
     Map<String, dynamic>? rawRequest,
     Map<String, dynamic>? rawResponse,
     List<ToolCallData>? toolCalls,
+    List<String>? loadedSkillIds,
+    List<String>? referencedSkillIds,
+    Map<String, String>? referencedSkillNames,
+    List<String>? referencedToolNames,
+    List<InlineMessageReference>? inlineReferences,
+    Map<String, String>? manualSkillContentSnapshots,
     List<String>? reasoningSections,
     List<String>? textSections,
     List<int>? toolCallRoundStarts,
@@ -837,6 +1020,10 @@ class ChatMessage {
       ChatMessage(
         id: id,
         role: role ?? this.role,
+        originalRole: originalRole ?? this.originalRole,
+        schemaVersion: schemaVersion ?? this.schemaVersion,
+        inputTranscript: inputTranscript ?? this.inputTranscript,
+        legacyFields: legacyFields ?? this.legacyFields,
         content: content ?? (_content == null ? '' : this.content),
         contentFromTextSections: _content == null && content == null,
         createdAt: createdAt ?? this.createdAt,
@@ -848,11 +1035,24 @@ class ChatMessage {
         rawRequest: stripRawData ? null : rawRequest ?? this.rawRequest,
         rawResponse: stripRawData ? null : rawResponse ?? this.rawResponse,
         toolCalls: toolCalls ?? this.toolCalls,
+        loadedSkillIds: loadedSkillIds ?? this.loadedSkillIds,
+        referencedSkillIds: referencedSkillIds ?? this.referencedSkillIds,
+        referencedSkillNames: referencedSkillNames ?? this.referencedSkillNames,
+        referencedToolNames: referencedToolNames ?? this.referencedToolNames,
+        inlineReferences: inlineReferences ?? this.inlineReferences,
+        manualSkillContentSnapshots:
+            manualSkillContentSnapshots ?? this.manualSkillContentSnapshots,
         reasoningSections: reasoningSections ?? this.reasoningSections,
         textSections: textSections ?? this.textSections,
         toolCallRoundStarts: toolCallRoundStarts ?? this.toolCallRoundStarts,
         blocks: blocks ?? this.blocks,
       );
+
+  ChatMessage withInputTranscript(String input) {
+    final transcript = input.trim();
+    if (transcript.isEmpty || transcript == inputTranscript) return this;
+    return copyWith(inputTranscript: transcript);
+  }
 
   @override
   String toString() => 'ChatMessage(id: $id, role: $role)';

@@ -15,6 +15,7 @@ import '../utils/cancellable_compute.dart';
 import '../utils/audio_utils.dart';
 import '../utils/format_file_size.dart';
 import '../utils/http_timeout.dart';
+import 'provider_credential_resolution.dart';
 import 'app_log_service.dart';
 import 'operation_log.dart';
 
@@ -163,6 +164,10 @@ class AsrConfig {
   final String model;
   final String apiKey;
   final String host;
+  final String? credentialRef;
+  final String? credentialOrigin;
+  final String? credentialConnector;
+  final String? credentialOwnerType;
   final String? language;
 
   /// Type-specific config (language, responseFormat, temperature, etc.)
@@ -210,6 +215,10 @@ class AsrConfig {
     this.model = 'whisper-1',
     required this.apiKey,
     required this.host,
+    this.credentialRef,
+    this.credentialOrigin,
+    this.credentialConnector,
+    this.credentialOwnerType,
     this.language,
     this.typeConfig = const {},
     this.customParams = const [],
@@ -248,6 +257,10 @@ class AsrConfig {
     String? model,
     String? apiKey,
     String? host,
+    String? credentialRef,
+    String? credentialOrigin,
+    String? credentialConnector,
+    String? credentialOwnerType,
     String? language,
     Map<String, dynamic>? typeConfig,
     List<CustomParam>? customParams,
@@ -262,6 +275,10 @@ class AsrConfig {
         model: model ?? this.model,
         apiKey: apiKey ?? this.apiKey,
         host: host ?? this.host,
+        credentialRef: credentialRef ?? this.credentialRef,
+        credentialOrigin: credentialOrigin ?? this.credentialOrigin,
+        credentialConnector: credentialConnector ?? this.credentialConnector,
+        credentialOwnerType: credentialOwnerType ?? this.credentialOwnerType,
         language: language ?? this.language,
         typeConfig: typeConfig ?? this.typeConfig,
         customParams: customParams ?? this.customParams,
@@ -1248,6 +1265,25 @@ class AsrService {
     _dio.options.receiveTimeout ??= receiveTimeoutFallback;
   }
 
+  Future<void> _resolveCredentialForRequest() async {
+    final reference = config.credentialRef;
+    if (reference == null) return;
+    final connector = config.credentialConnector;
+    final ownerType = config.credentialOwnerType;
+    final approvedOrigin = config.credentialOrigin;
+    if (connector == null || ownerType == null || approvedOrigin == null) {
+      throw StateError('Credential is not approved for this destination.');
+    }
+    final secret = await resolveProviderCredential(
+      reference: reference,
+      host: config.host,
+      approvedOrigin: approvedOrigin,
+      connectorType: connector,
+      ownerType: ownerType,
+    );
+    _dio.options.headers['Authorization'] = 'Bearer $secret';
+  }
+
   /// Dio default headers, exposed for testing.
   Map<String, dynamic> get defaultHeaders => _dio.options.headers;
 
@@ -1362,6 +1398,7 @@ class AsrService {
     AsrChunkResultCallback? onChunkResult,
     AsrChunkResultCallback? onChunkAttempt,
   }) async {
+    await _resolveCredentialForRequest();
     _completedRequestCount = 0;
     _completedChunkCount = 0;
     await AppLogService.info(
@@ -2368,6 +2405,7 @@ class AsrService {
     AsrChunkResultCallback? onChunkAttempt,
     AsrChunkResultCallback? onChunkResult,
   }) async {
+    await _resolveCredentialForRequest();
     _completedRequestCount = 0;
     _completedChunkCount = 0;
     if (config.host.isEmpty) {
@@ -2509,6 +2547,7 @@ class AsrService {
         data: requestBody,
         options: Options(
           headers: {'Content-Type': 'application/json'},
+          followRedirects: false,
           sendTimeout: sendTimeoutForBytes(utf8.encode(requestBody).length),
           receiveTimeout: _dio.options.receiveTimeout ?? receiveTimeoutFallback,
         ),
@@ -3376,6 +3415,7 @@ class AsrService {
           config.transcribeUrl,
           data: formData,
           options: Options(
+            followRedirects: false,
             sendTimeout: sendTimeoutForBytes(formData.length),
             receiveTimeout:
                 _dio.options.receiveTimeout ?? receiveTimeoutFallback,
@@ -3447,6 +3487,7 @@ class AsrService {
           data: requestBody,
           options: Options(
             headers: {'Content-Type': 'application/json'},
+            followRedirects: false,
             sendTimeout: sendTimeoutForBytes(actualRequestBodyBytes),
             receiveTimeout:
                 _dio.options.receiveTimeout ?? receiveTimeoutFallback,
@@ -3923,11 +3964,17 @@ AsrConfig createAsrConfigFromProviderModel({
   required String apiKey,
   required ModelConfig model,
   required Map<String, dynamic> providerTypeConfig,
+  String? credentialRef,
 }) {
   final maxFileSizeMb = providerTypeConfig['maxFileSizeMb'];
   return AsrConfig(
     host: host,
     apiKey: apiKey,
+    credentialRef:
+        credentialRef ?? providerTypeConfig['credentialRef'] as String?,
+    credentialOrigin: providerTypeConfig['credentialOrigin'] as String?,
+    credentialConnector: providerTypeConfig['credentialConnector'] as String?,
+    credentialOwnerType: providerTypeConfig['credentialOwnerType'] as String?,
     model: model.modelId,
     typeConfig: Map<String, dynamic>.from(model.typeConfig),
     customParams: model.customParams.map((param) => param.copy()).toList(),

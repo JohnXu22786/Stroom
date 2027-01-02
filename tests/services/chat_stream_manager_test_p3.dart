@@ -2,6 +2,77 @@ part of 'chat_stream_manager_test.dart';
 
 void chatStreamManagerGroup3() {
   group('ChatStreamManager - reasoning + toolCalls propagation', () {
+    for (final afterTool in [false, true]) {
+      test('short thought arrives before the answer, afterTool=$afterTool',
+          () async {
+        SharedPreferences.setMockInitialValues({});
+        final container = ProviderContainer(overrides: [
+          localeProvider.overrideWith(_EnglishLocaleController.new),
+        ]);
+        addTearDown(container.dispose);
+        final manager = container.read(chatStreamManagerProvider);
+        addTearDown(manager.dispose);
+        const id = 'buffered';
+        final events = <String>[];
+        container.listen(streamingReasoningAppendProvider(id), (_, delta) {
+          if (delta != null) events.add('${delta.sectionIndex}:${delta.text}');
+        });
+        container.listen(streamingHasFirstTokenProvider(id), (_, hasText) {
+          if (hasText) events.add('answer');
+        });
+        manager.adapter.forceService(_makeChatService(_MockProvider([
+          if (afterTool)
+            [
+              AIStreamEvent('', toolCalls: [
+                {
+                  'id': 'tc1',
+                  'type': 'function',
+                  'function': {'name': 'search', 'arguments': '{}'}
+                }
+              ]),
+            ],
+          [AIStreamEvent('short', isReasoning: true), AIStreamEvent('answer')],
+        ])));
+        await manager.startStreaming(
+            text: 'question',
+            convId: id,
+            history: [_userMsg('question', 'u1')]);
+        expect(events, ['${afterTool ? 1 : 0}:short', 'answer']);
+      });
+    }
+
+    test('a first thought after a tool stays after it on reload', () async {
+      SharedPreferences.setMockInitialValues({});
+      final manager = ChatStreamManager();
+      addTearDown(manager.dispose);
+      final provider = _MockProvider([
+        [
+          AIStreamEvent('intro'),
+          AIStreamEvent('', toolCalls: [
+            {
+              'id': 'tc1',
+              'type': 'function',
+              'function': {'name': 'search', 'arguments': '{}'},
+            }
+          ]),
+        ],
+        [
+          AIStreamEvent('first thought', isReasoning: true),
+          AIStreamEvent('answer')
+        ],
+      ]);
+      manager.adapter.forceService(_makeChatService(provider));
+      final result = await manager.startStreaming(
+          text: 'question',
+          convId: 'conv-later-thought',
+          history: [_userMsg('question', 'u1')]);
+      expect(result.reasoningSections, ['', 'first thought']);
+      final saved = ChatMessage.fromMap(result.assistantMessage!.toMap());
+      expect(saved.reasoningSections, ['', 'first thought']);
+      expect(saved.textSections, ['intro', 'answer']);
+      expect(saved.toolCallRoundStarts, [0]);
+    });
+
     test('reasoning sections and toolCalls appear in StreamResult', () async {
       SharedPreferences.setMockInitialValues({});
       final manager = ChatStreamManager();

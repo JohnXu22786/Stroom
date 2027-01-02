@@ -465,20 +465,25 @@ void main() {
 
     final themeIcon = tester.widget<Icon>(find.byIcon(Icons.palette_outlined));
     final notificationIcon = tester.widget<Icon>(
-      find.byIcon(Icons.notifications_active),
+      find.byIcon(Icons.notifications_active_outlined),
     );
-    final optimizationIcon = tester.widget<Icon>(find.byIcon(Icons.speed));
-    expect(themeIcon.color, Colors.deepPurple);
-    expect(notificationIcon.color, Colors.blue);
-    expect(optimizationIcon.color, Colors.teal);
-    expect({
-      themeIcon.color,
+    final primary = Theme.of(
+      tester.element(find.byIcon(Icons.palette_outlined)),
+    ).colorScheme.primary;
+    expect(themeIcon.color, primary);
+    expect(
       notificationIcon.color,
-      optimizationIcon.color,
-    }, hasLength(3));
+      Theme.of(tester.element(find.byIcon(Icons.palette_outlined)))
+          .colorScheme
+          .onSurfaceVariant,
+    );
+    expect({themeIcon.color, notificationIcon.color}, hasLength(2));
+    expect(find.byIcon(Icons.speed), findsNothing);
 
-    expect(find.text('主题与显示'), findsOneWidget);
+    expect(find.text('主题与显示'), findsNWidgets(2));
     expect(find.text('深色模式、显示语言'), findsNothing);
+    tester.view.physicalSize = const Size(390, 1500);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('主题与显示'));
     await tester.pumpAndSettle();
 
@@ -541,7 +546,9 @@ void main() {
     );
     semantics.dispose();
     await tester.enterText(
-        find.byKey(const Key('language-search-field')), 'sprache');
+      find.byKey(const Key('language-search-field')),
+      'sprache',
+    );
     await tester.pump();
     expect(field.controller?.text, 'sprache');
     expect(tester.testTextInput.hasAnyClients, isTrue);

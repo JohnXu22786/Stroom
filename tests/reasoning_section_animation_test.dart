@@ -79,6 +79,9 @@ Future<ProviderContainer> _openPanel(
 
   await tester.tap(find.text(buttonLabel));
   await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byIcon(Icons.open_in_full));
+  await tester.pump();
   // Let the dialog route transition settle before asserting.
   await tester.pump(const Duration(milliseconds: 300));
   return container;
@@ -186,7 +189,7 @@ void main() {
       'checkmark or spinner', (tester) async {
     await _openPanel(
       tester,
-      buttonLabel: '思考完成',
+      buttonLabel: '思考',
       streaming: false,
       hasFirstToken: true,
     );

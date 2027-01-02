@@ -439,7 +439,13 @@ Future<bool> preCompressImageForPendingAttachment(
   bool Function()? isStillRelevant,
 }) async {
   if (rawBytes.isEmpty || rawBytes.length <= maxBytes) return false;
-  final result = await compressImageForSend(rawBytes, maxBytes: maxBytes);
+  final result = await compressImageForSend(
+    rawBytes,
+    maxBytes: maxBytes,
+    dedupeKey: att.hash.isEmpty || rawBytes.length != att.fileSize
+        ? null
+        : '${att.hash}:${rawBytes.length}',
+  );
   if (!result.decodable || result.compressed == null) return false;
   if (isStillRelevant != null && !isStillRelevant()) return false;
   att.base64Data = base64Encode(result.compressed!.bytes);
@@ -592,7 +598,13 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
       mimeTypeOverride = _detectImagePayloadMimeType(bytes);
       att.compressedCachePersisted = true;
     } else {
-      final compression = await compressImageForSend(bytes, maxBytes: maxBytes);
+      final compression = await compressImageForSend(
+        bytes,
+        maxBytes: maxBytes,
+        dedupeKey: att.hash.isEmpty || bytes.length != att.fileSize
+            ? null
+            : '${att.hash}:${bytes.length}',
+      );
       if (compression.decodable && compression.compressed != null) {
         bytes = compression.compressed!.bytes;
         mimeTypeOverride = compression.compressed!.mimeType;
@@ -1258,17 +1270,27 @@ String truncateToolOutput(String text, {int? maxChars}) {
 
 /// 解析历史中单个工具结果的重建文本。
 ///
+/// 已完成的 load_skill 快照保留原始载荷，即使工具结果已被压缩。
 /// - 已压缩（compactedAt）：占位符（压缩结果占位语义，
 ///   数据仍保留，仅发送时替换）
 /// - 完成且有结果：原文（渲染截断，[maxChars] 语义同 [truncateToolOutput]）
 /// - 未完成/失败/结果缺失：中断占位（OpenAI/Anthropic 都要求
 ///   每个工具调用有配对结果，否则下一轮请求报错）
 String rebuildToolResultText(ToolCallData tc, {int? maxChars}) {
+  if (tc.status == ToolCallStatus.completed &&
+      tc.name == 'load_skill' &&
+      tc.loadedSkillId != null &&
+      tc.skillContentSnapshot != null) {
+    return tc.skillContentSnapshot!;
+  }
   if (tc.compactedAt != null) {
     return kCompactedToolResultPlaceholder;
   }
   if (tc.status == ToolCallStatus.completed && tc.result != null) {
-    return truncateToolOutput(tc.result!, maxChars: maxChars);
+    final result = tc.name == 'load_skill' && tc.loadedSkillId != null
+        ? tc.skillContentSnapshot ?? tc.result!
+        : tc.result!;
+    return truncateToolOutput(result, maxChars: maxChars);
   }
   return kInterruptedToolResultPlaceholder;
 }
@@ -1364,18 +1386,5 @@ extension RequestTools on ChatMessage {
     return calls
         .where((call) => !call.presentationOnly)
         .toList(growable: false);
-  }
-}
-
-/// Adjusts Responses round boundaries after timeline-only receipts are removed.
-extension RequestToolRounds on List<ToolCallData> {
-  List<int>? requestRoundStarts(List<int>? starts) {
-    if (starts == null || !any((call) => call.presentationOnly)) return starts;
-    return [
-      for (final start in starts)
-        take(start.clamp(0, length).toInt())
-            .where((call) => !call.presentationOnly)
-            .length,
-    ];
   }
 }

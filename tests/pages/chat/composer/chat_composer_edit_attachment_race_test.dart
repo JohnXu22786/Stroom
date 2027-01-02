@@ -345,7 +345,7 @@ void main() {
       finishCleanup.complete();
       await edit;
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
       expect(sent?.map((att) => att.id).toList(), [
         otherOriginal.id,
@@ -699,6 +699,7 @@ void main() {
       final original = await addImage(tester, 'original');
       await pumpComposer(tester, editingAttachment: original);
       final newlyAdded = await addImage(tester, 'newly-added');
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(
@@ -741,6 +742,7 @@ void main() {
         editingAttachment: original,
         conversationId: 'original-conversation',
       );
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(
@@ -755,7 +757,7 @@ void main() {
         conversationId: 'new-conversation',
       );
 
-      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
 
       expect(deletedCacheConversations, isNotEmpty);

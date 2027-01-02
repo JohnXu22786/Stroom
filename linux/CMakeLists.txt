@@ -94,11 +94,23 @@ set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 
+add_subdirectory(science)
+
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+# The Dart SQLite hook opens libsqlite3.so, but runtime-only distributions
+# install just the versioned library. Bundle the target library, not its symlink.
+find_library(SQLITE3_LIBRARY NAMES libsqlite3.so.0 sqlite3)
+if(NOT SQLITE3_LIBRARY)
+  message(FATAL_ERROR "SQLite 3 runtime library is required")
+endif()
+get_filename_component(SQLITE3_REAL_PATH "${SQLITE3_LIBRARY}" REALPATH)
+install(FILES "${SQLITE3_REAL_PATH}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  RENAME libsqlite3.so COMPONENT Runtime)
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
@@ -119,7 +131,9 @@ install(CODE "
   file(REMOVE_RECURSE \"${INSTALL_BUNDLE_DATA_DIR}/${FLUTTER_ASSET_DIR_NAME}\")
   " COMPONENT Runtime)
 install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
-  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime
+  # The Linux worker uses its own generated assets. Retain vendor notices.
+  REGEX "/assets/vendor/science/(engine[.]js|glyphs[.]js|render[.]html|render[.]js|smiles[.]min[.]js)$" EXCLUDE)
 
 # Install the AOT library on non-Debug builds only.
 if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")

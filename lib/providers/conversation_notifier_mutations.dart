@@ -1,4 +1,5 @@
 part of 'conversation_provider.dart';
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -15,6 +16,42 @@ void _markTemporaryConversationUpdated(
 }
 
 extension ConversationsNotifierMutationsExt on ConversationsNotifier {
+  Future<void> _initializeRecoveredTemporaryDeadlines() async {
+    if (!mounted ||
+        !state.any(
+          (conversation) =>
+              conversation.isTemporary &&
+              !_visibleTemporaryConversationIds.contains(conversation.id) &&
+              conversation.temporaryExpiresAt == null &&
+              conversation.temporaryPausedRemainingMilliseconds == null,
+        )) {
+      return;
+    }
+    final duration = await _temporaryRetentionDuration();
+    if (!mounted) return;
+    final now = DateTime.now();
+    var changed = false;
+    final recovered = state.map((conversation) {
+      if (conversation.isTemporary &&
+          !_visibleTemporaryConversationIds.contains(conversation.id) &&
+          conversation.temporaryExpiresAt == null &&
+          conversation.temporaryPausedRemainingMilliseconds == null) {
+        conversation.resetTemporaryExpiry(now, duration);
+        _markTemporaryConversationUpdated(conversation, now);
+        changed = true;
+      }
+      return conversation;
+    }).toList();
+    if (changed) {
+      state = recovered;
+      _syncTemporaryTimer();
+      await _persistNow();
+    }
+  }
+
+  Future<Duration> _temporaryRetentionDuration() =>
+      loadTemporaryConversationDuration();
+
   DateTime _nextConversationCheckpointTime(Iterable<String> conversationIds) {
     var timestamp = DateTime.now();
     for (final id in conversationIds) {
@@ -114,8 +151,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return;
     }
 
-    final markerIndex =
-        previousMessages.indexWhere((message) => message.id == markerId);
+    final markerIndex = previousMessages.indexWhere(
+      (message) => message.id == markerId,
+    );
     if (markerIndex < 0) return;
 
     final nextIds = nextMessages.map((message) => message.id).toSet();
@@ -194,16 +232,19 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       lastUsedProviderName: assistant?.defaultProviderName,
     );
     state = pinnedFirstStable([conv, ...state]);
-    unawaited(_appendJournalBarrier({
-      'kind': 'conversationCreated',
-      'conversationId': conv.id,
-      'createdAt': now.toIso8601String(),
-    }).catchError((Object error) {
-      debugPrint('Failed to record conversation creation: $error');
-    }));
+    unawaited(
+      _appendJournalBarrier({
+        'kind': 'conversationCreated',
+        'conversationId': conv.id,
+        'createdAt': now.toIso8601String(),
+      }).catchError((Object error) {
+        debugPrint('Failed to record conversation creation: $error');
+      }),
+    );
     if (activate) {
+      final previousId = _ref.read(activeConversationIdProvider);
       _ref.read(activeConversationIdProvider.notifier).state = conv.id;
-      _persistActiveId();
+      _persistActiveId(previousId: previousId);
     }
     // 立即持久化新对话（_persistNow 而非防抖 _persist）：空对话在
     // 未发消息前被杀进程即永久丢失；防抖还会在测试/快速连续创建时
@@ -235,6 +276,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return false;
     }
     _conversationDeletionTimestamps[id] = deletedAt;
+    await ScienceRenderer.shared.forget({id});
     if (!mounted) return true;
     if (_ref.read(activeConversationIdProvider) == id) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
@@ -260,7 +302,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           await _appendJournalBarrier({
             'kind': 'conversationRestored',
             'conversationId': conversation.id,
-            'conversation': conversation.toMap(),
+            'conversation': conversation.toMap(
+              includeSkillContentSnapshots: true,
+            ),
             'index': originalOrder.indexOf(conversation),
             'restoredAt': restoredAt.toIso8601String(),
           });
@@ -269,7 +313,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           _pendingRestoredConversations[conversation.id] =
               '${conversation.createdAt.toIso8601String()}|${restoredAt.toIso8601String()}';
           _pendingRestoredConversationSnapshots[conversation.id] = {
-            'conversation': conversation.toMap(),
+            'conversation': conversation.toMap(
+              includeSkillContentSnapshots: true,
+            ),
             'index': originalOrder.indexOf(conversation),
             'restoredAt': restoredAt.toIso8601String(),
           };
@@ -286,8 +332,10 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     }
 
     final missing = conversations
-        .where((conversation) =>
-            !state.any((current) => current.id == conversation.id))
+        .where(
+          (conversation) =>
+              !state.any((current) => current.id == conversation.id),
+        )
         .toList();
     if (missing.isEmpty) return;
 
@@ -308,7 +356,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         await _appendJournalBarrier({
           'kind': 'conversationRestored',
           'conversationId': conversation.id,
-          'conversation': conversation.toMap(),
+          'conversation': conversation.toMap(
+            includeSkillContentSnapshots: true,
+          ),
           'index': originalOrder.indexOf(conversation),
           'restoredAt': restoredAt.toIso8601String(),
         });
@@ -317,7 +367,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         _pendingRestoredConversations[conversation.id] =
             '${conversation.createdAt.toIso8601String()}|${restoredAt.toIso8601String()}';
         _pendingRestoredConversationSnapshots[conversation.id] = {
-          'conversation': conversation.toMap(),
+          'conversation': conversation.toMap(
+            includeSkillContentSnapshots: true,
+          ),
           'index': originalOrder.indexOf(conversation),
           'restoredAt': restoredAt.toIso8601String(),
         };
@@ -418,6 +470,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
+    await ScienceRenderer.shared.forget({id});
     for (final conversation in old) {
       await _cleanupConversationFiles(conversation);
     }
@@ -425,22 +478,29 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }
 
   /// Selects a conversation by [id], setting it as the active one.
-  void selectConversation(String id) {
-    var markedRead = false;
-    for (final conversation in state) {
-      if (conversation.id != id) continue;
-      markedRead = _markLatestAssistantMessageRead(
-            conversation,
-            clearManualUnread: true,
-          ) ||
-          markedRead;
+  void selectConversation(String id, {String? bindIfUnassigned}) {
+    // A queued switch may outlive a temporary destination.
+    final conversation = state.where((c) => c.id == id).firstOrNull;
+    if (conversation == null) return;
+    var changed = false;
+    // A task-flow transcript can be created without an assistant after
+    // startup migration. Bind it once on first entry, never on a switch.
+    if (conversation.assistantId == null && bindIfUnassigned != null) {
+      conversation.assistantId = bindIfUnassigned;
+      changed = true;
     }
+    changed = _markLatestAssistantMessageRead(
+          conversation,
+          clearManualUnread: true,
+        ) ||
+        changed;
+    final previousId = _ref.read(activeConversationIdProvider);
     _ref.read(activeConversationIdProvider.notifier).state = id;
-    if (markedRead) {
+    if (changed) {
       state = List<Conversation>.from(state);
       _persist();
     }
-    _persistActiveId();
+    _persistActiveId(previousId: previousId);
   }
 
   /// Toggles a conversation's explicit unread override from the topic menu.
@@ -519,64 +579,121 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// 开启/关闭临时对话模式。
   ///
-  /// 开启：从当前时刻起倒计时 [kTemporaryConversationDuration]（1 小时），
-  /// 到期自动删除；关闭：清除倒计时，对话本身保留。重新开启会得到
-  /// 一个全新的 1 小时窗口（倒计时的重置方式之一）。
-  Future<void> toggleTemporary(String id) async {
+  /// Enables a visible conversation without starting its countdown. Enabling
+  /// from a list starts the configured retention window immediately.
+  Future<void> toggleTemporary(
+    String id, {
+    bool conversationVisible = false,
+  }) async {
+    // Record the caller's initial visibility before awaiting preferences. A
+    // route or app lifecycle transition can arrive while that read is pending.
+    if (conversationVisible) {
+      _visibleTemporaryConversationIds.add(id);
+    } else {
+      _visibleTemporaryConversationIds.remove(id);
+    }
+    final duration = await _temporaryRetentionDuration();
+    final now = DateTime.now();
     state = state.map((c) {
       if (c.id != id) return c;
       final turnOn = !c.isTemporary;
       c.isTemporary = turnOn;
       if (turnOn) {
-        c.resetTemporaryExpiry(DateTime.now());
+        final isVisible = _visibleTemporaryConversationIds.contains(id);
+        c.temporaryExpiresAt = isVisible ? null : now.add(duration);
+        c.temporaryPausedRemainingMilliseconds = null;
+        c.temporaryExpiryVersion = kTemporaryConversationDurationVersion;
+        c.temporaryExpiryRevision++;
       } else {
+        _visibleTemporaryConversationIds.remove(id);
         c.temporaryExpiresAt = null;
         c.temporaryPausedRemainingMilliseconds = null;
       }
-      _markTemporaryConversationUpdated(c, DateTime.now());
+      _markTemporaryConversationUpdated(c, now);
       return c;
     }).toList();
     _syncTemporaryTimer();
-    await _persist();
+    await Future.wait([
+      _persistNow(),
+      ScienceRenderer.shared.forget({id}),
+    ]);
   }
 
-  /// Freezes the current one-hour countdown while a reply is being generated.
-  Future<void> pauseTemporaryCountdown(String id) async {
+  /// Starts a fresh deadline on departure and cancels it when the user returns
+  /// before expiry. An expired conversation can never be revived.
+  Future<void> setTemporaryConversationVisible(String id, bool visible) async {
     if (!mounted) return;
+    final request = (_temporaryVisibilityRequestById[id] ?? 0) + 1;
+    _temporaryVisibilityRequestById[id] = request;
+    if (visible) {
+      _visibleTemporaryConversationIds.add(id);
+    } else {
+      _visibleTemporaryConversationIds.remove(id);
+    }
+    final current =
+        state.where((conversation) => conversation.id == id).firstOrNull;
+    if (current == null || !current.isTemporary) return;
+    final needsDeadline = !visible && current.temporaryExpiresAt == null;
+    final duration = needsDeadline ? await _temporaryRetentionDuration() : null;
+    if (!mounted || _temporaryVisibilityRequestById[id] != request) return;
     final now = DateTime.now();
-    state = state.map((conversation) {
-      if (conversation.id == id) {
-        final wasPaused = conversation.temporaryPausedRemainingMilliseconds;
-        conversation.pauseTemporaryExpiry(now);
-        if (wasPaused == null &&
-            conversation.temporaryPausedRemainingMilliseconds != null) {
-          _markTemporaryConversationUpdated(conversation, now);
+    var changed = false;
+    final updated = state.map((conversation) {
+      if (conversation.id != id || !conversation.isTemporary) {
+        return conversation;
+      }
+      var conversationChanged = false;
+      if (visible) {
+        final expiresAt = conversation.temporaryExpiresAt;
+        if (expiresAt != null && expiresAt.isAfter(now)) {
+          conversation.temporaryExpiresAt = null;
+          conversationChanged = true;
         }
+        if (conversation.temporaryPausedRemainingMilliseconds != null) {
+          conversation.temporaryPausedRemainingMilliseconds = null;
+          conversationChanged = true;
+        }
+      } else if (conversation.temporaryExpiresAt == null) {
+        conversation.resetTemporaryExpiry(now, duration!);
+        conversationChanged = true;
+      }
+      if (conversationChanged) {
+        _markTemporaryConversationUpdated(conversation, now);
+        changed = true;
       }
       return conversation;
     }).toList();
-    await _persistNow();
+    if (changed) {
+      state = updated;
+      _syncTemporaryTimer();
+      await _persistNow();
+    }
+    unawaited(_checkTemporaryExpiry());
   }
 
-  /// Restarts the hour after a successful reply, or restores the time left
-  /// before sending when generation is cancelled or fails.
+  /// Holds an overdue conversation until an admitted generation completes.
+  Future<void> pauseTemporaryCountdown(String id) async {
+    if (!mounted) return;
+    _temporaryGenerationHoldsById.update(
+      id,
+      (count) => count + 1,
+      ifAbsent: () => 1,
+    );
+  }
+
+  /// Completion never restarts or extends the departure deadline.
   Future<void> finishTemporaryCountdown(
     String id, {
     required bool successful,
   }) async {
     if (!mounted) return;
-    final now = DateTime.now();
-    state = state.map((conversation) {
-      if (conversation.id == id) {
-        final wasPaused = conversation.temporaryPausedRemainingMilliseconds;
-        conversation.resumeTemporaryExpiry(now, successful: successful);
-        if (wasPaused != null) {
-          _markTemporaryConversationUpdated(conversation, now);
-        }
-      }
-      return conversation;
-    }).toList();
-    await _persistNow();
+    final holds = _temporaryGenerationHoldsById[id] ?? 0;
+    if (holds <= 1) {
+      _temporaryGenerationHoldsById.remove(id);
+    } else {
+      _temporaryGenerationHoldsById[id] = holds - 1;
+    }
+    unawaited(_checkTemporaryExpiry());
   }
 
   /// A process restart ends any in-flight generation. Continue paused
@@ -594,7 +711,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     state = state.map((conversation) {
       if (conversation.isTemporary &&
           conversation.temporaryPausedRemainingMilliseconds != null) {
-        conversation.resumeTemporaryExpiry(resumedAt, successful: false);
+        conversation.resumeTemporaryExpiry(resumedAt);
         _markTemporaryConversationUpdated(conversation, resumedAt);
         changed = true;
       }
@@ -648,6 +765,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     for (final conversation in deleted) {
       _conversationDeletionTimestamps[conversation.id] = deletedAt;
     }
+    await ScienceRenderer.shared.forget(idSet);
     if (!mounted) return true;
     if (idSet.contains(_ref.read(activeConversationIdProvider))) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
@@ -698,6 +816,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     List<ChatMessage> messages,
   ) async {
     if (!mounted) return false;
+    Future<void>? purge;
     var current = state.where((c) => c.id == conversationId).firstOrNull;
     if (current != null) {
       List<String> removedMessageIds() {
@@ -709,6 +828,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       }
 
       final allRemovedIds = removedMessageIds();
+      if (allRemovedIds.isNotEmpty) {
+        purge = ScienceRenderer.shared.forget({conversationId});
+      }
       final removedIds = allRemovedIds
           .where((id) => _hasStreamCheckpoint(conversationId, id))
           .toList();
@@ -754,8 +876,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               restoredDuringDelete,
             );
           }
-          final restorationsToClear =
-              supersededRestorations.difference(restoredDuringDelete.toSet());
+          final restorationsToClear = supersededRestorations.difference(
+            restoredDuringDelete.toSet(),
+          );
           if (restorationsToClear.isNotEmpty) {
             _removePendingMessageRestorations(
               conversationId,
@@ -777,8 +900,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           if (mounted &&
               latest != null &&
               identical(latest.messages, messages) &&
-              (_pendingMessageDeletionIds[conversationId]
-                      ?.containsAll(removedIds) ??
+              (_pendingMessageDeletionIds[conversationId]?.containsAll(
+                    removedIds,
+                  ) ??
                   false)) {
             _replaceMessages(conversationId, previousMessages);
             final restored = state
@@ -818,7 +942,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _replaceMessages(conversationId, messages);
     }
     if (!mounted) return false;
-    return _persistNowChecked();
+    final saved = await _persistNowChecked();
+    if (purge != null) await purge;
+    return saved;
   }
 
   /// Restores history after a failed destructive operation and records a
@@ -875,7 +1001,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       checkpoint['temporaryPausedRemainingMilliseconds'] =
           conversation.temporaryPausedRemainingMilliseconds;
       if (checkpoint['baseSnapshotPending'] == true) {
-        checkpoint['baseConversation'] = conversation.toMap();
+        checkpoint['baseConversation'] = conversation.toMap(
+          includeSkillContentSnapshots: true,
+        );
       }
     }
     await _persistStreamCheckpoint(checkpoint);
@@ -883,7 +1011,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// Confirm flow messages reached disk before sending or completing a step.
   Future<bool> updateFlowMessagesChecked(
-      String conversationId, List<ChatMessage> messages) async {
+    String conversationId,
+    List<ChatMessage> messages,
+  ) async {
     if (!mounted || !state.any((c) => c.id == conversationId)) return false;
     _replaceMessages(conversationId, messages);
     return _persistNowChecked();
@@ -935,10 +1065,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }) {
     final key = (conversationId: conversationId, hash: hash);
     if (waitFor == null) {
-      _pendingDraftAttachmentCacheDeletes.putIfAbsent(
-        key,
-        Future<void>.value,
-      );
+      _pendingDraftAttachmentCacheDeletes.putIfAbsent(key, Future<void>.value);
       return;
     }
 
@@ -952,18 +1079,40 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     required String conversationId,
     required String hash,
   }) {
-    _pendingDraftAttachmentCacheDeletes.remove(
-      (conversationId: conversationId, hash: hash),
-    );
+    _pendingDraftAttachmentCacheDeletes.remove((
+      conversationId: conversationId,
+      hash: hash,
+    ));
   }
 
   void saveDraft(
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
     _persist();
+  }
+
+  /// Saves a deferred old-conversation snapshot only if that conversation has
+  /// not received another draft mutation since the callback was queued.
+  bool saveDraftIfRevision(
+    String conversationId,
+    int expectedRevision,
+    String draftText, {
+    List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
+  }) {
+    if (draftRevision(conversationId) != expectedRevision) return false;
+    saveDraft(
+      conversationId,
+      draftText,
+      draftAttachments: draftAttachments,
+      draftInlineReferences: draftInlineReferences,
+    );
+    return true;
   }
 
   /// Updates the in-memory draft without scheduling a storage write.
@@ -975,8 +1124,10 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
   }
 
   /// Saves a draft and waits for the updated conversation snapshot to reach
@@ -985,8 +1136,10 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText, {
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   }) {
-    _updateDraft(conversationId, draftText, draftAttachments);
+    _updateDraft(
+        conversationId, draftText, draftAttachments, draftInlineReferences);
     return _persistNowChecked();
   }
 
@@ -998,10 +1151,19 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String conversationId,
     String draftText,
     List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
   ) {
+    if (!state.any((conversation) => conversation.id == conversationId)) {
+      return;
+    }
+    _teardownDrafts.remove(conversationId);
+    _draftRevisionByConversation[conversationId] =
+        draftRevision(conversationId) + 1;
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.draftText = draftText;
+      c.draftInlineReferences = draftInlineReferences ??
+          (draftText.isEmpty ? const [] : c.draftInlineReferences);
       if (draftAttachments != null) {
         // composer 传入的是快照副本（toMap/fromMap 深拷贝），与
         // pending 列表无引用共享——后续预压缩/编辑不会污染草稿。
@@ -1009,21 +1171,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       }
       return c;
     }).toList();
-  }
-
-  /// Updates the enabled MCP/built-in tool names for a conversation.
-  /// These are the tools the user has turned ON for this specific conversation.
-  /// Also marks the conversation as having an explicit tool selection so the
-  /// chat page won't auto-enable all tools on next load (preserves the
-  /// "user toggled every tool off" case).
-  void updateEnabledTools(String conversationId, Set<String> enabledTools) {
-    state = state.map((c) {
-      if (c.id != conversationId) return c;
-      c.enabledMcpToolNames = Set<String>.from(enabledTools);
-      c.hasExplicitEnabledMcpTools = true;
-      return c;
-    }).toList();
-    _persist();
   }
 
   /// Updates the last used model for a conversation.
@@ -1077,8 +1224,11 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }
 
   /// Updates the context compaction summary for a conversation.
-  Future<void> updateContextSummary(String conversationId, String summary,
-      {String? tailStartId}) async {
+  Future<void> updateContextSummary(
+    String conversationId,
+    String summary, {
+    String? tailStartId,
+  }) async {
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.contextSummary = summary;

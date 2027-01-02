@@ -3,12 +3,15 @@ part of 'chat_page.dart';
 extension _ChatPageBuildersExt on _ChatPageState {
   /// Builds the [Chat] widget with its message builders.
   Widget _buildChatWidget({
+    required Color canvas,
     required bool isDark,
     required bool isStreaming,
     required String? streamingMsgId,
     required String? activeId,
     required InMemoryChatController controller,
   }) {
+    final scheme = Theme.of(context).colorScheme;
+    final chatTheme = isDark ? ChatTheme.dark() : ChatTheme.light();
     return NotificationListener<ScrollMetricsNotification>(
       // The metrics notification fires for every scroll frame AND when the
       // content grows (streaming message, mermaid auto-fit, sliver extent
@@ -36,6 +39,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
         onNotification: _onChatScrollNotification,
         child: Chat(
           key: ValueKey(controller.hashCode),
+          crossCache: kIsWeb ? _ChatPageState._webChatCrossCache : null,
           currentUserId: _currentUser.id,
           resolveUser: (id) async {
             if (id == _currentUser.id) return _currentUser;
@@ -43,8 +47,19 @@ extension _ChatPageBuildersExt on _ChatPageState {
             return null;
           },
           chatController: controller,
+          backgroundColor: canvas,
           onMessageSend: (text) => _onMessageSend(text, []),
-          theme: isDark ? ChatTheme.dark() : ChatTheme.light(),
+          theme: chatTheme.copyWith(
+            colors: chatTheme.colors.copyWith(
+              primary: scheme.primary,
+              onPrimary: scheme.onPrimary,
+              surface: scheme.surfaceContainerLowest,
+              onSurface: scheme.onSurface,
+              surfaceContainerLow: scheme.surfaceContainerLow,
+              surfaceContainer: scheme.surfaceContainer,
+              surfaceContainerHigh: scheme.surfaceContainerHigh,
+            ),
+          ),
           timeFormat: DateFormat('yyyy-MM-dd HH:mm'),
           builders: Builders(
             chatAnimatedListBuilder: (context, itemBuilder) =>
@@ -68,9 +83,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
             // ensures the scroll area auto-adjusts as the
             // composer height changes (e.g. multi-line input).
             composerBuilder: (_) => const SizedBox.shrink(),
-            textMessageBuilder: (context, message, index,
-                    {required bool isSentByMe,
-                    MessageGroupStatus? groupStatus}) =>
+            textMessageBuilder: (
+              context,
+              message,
+              index, {
+              required bool isSentByMe,
+              MessageGroupStatus? groupStatus,
+            }) =>
                 _buildStreamingMessage(
               context,
               message,
@@ -82,9 +101,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
               activeId: activeId,
               controller: controller,
             ),
-            textStreamMessageBuilder: (context, message, index,
-                    {required bool isSentByMe,
-                    MessageGroupStatus? groupStatus}) =>
+            textStreamMessageBuilder: (
+              context,
+              message,
+              index, {
+              required bool isSentByMe,
+              MessageGroupStatus? groupStatus,
+            }) =>
                 _buildStreamingMessage(
               context,
               message,
@@ -115,7 +138,14 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? activeId,
     required InMemoryChatController controller,
   }) {
-    Widget buildMessage(Message message) {
+    TextMessage? cachedActionMessage;
+    MessageActionRow? cachedActionRow;
+    bool? cachedActionStreaming;
+    late final activeHistoryMessage = _history
+        .where((message) => message.id == initialMessage.id)
+        .firstOrNull;
+
+    Widget buildContents(Message message) {
       if (message is TextMessage) {
         return _buildTextMessage(
           context,
@@ -126,6 +156,15 @@ extension _ChatPageBuildersExt on _ChatPageState {
           isDark: isDark,
           isStreaming: isStreaming,
           activeId: activeId,
+          savedMessage: message.authorId == _aiUser.id
+              ? message.id == _streamingMsgId
+                  ? activeHistoryMessage
+                  : _historyMessageById(message.id)
+              : null,
+          cachedActions: identical(cachedActionMessage, message) &&
+                  cachedActionStreaming == isStreaming
+              ? cachedActionRow
+              : null,
         );
       }
       if (message is TextStreamMessage) {
@@ -144,6 +183,61 @@ extension _ChatPageBuildersExt on _ChatPageState {
       return const SizedBox.shrink();
     }
 
+    // The same turn can expose process rows before and after the first
+    // text token replaces TextStreamMessage with TextMessage.
+    Widget buildMessage(Message message) {
+      if (message is TextMessage) {
+        final hasVisibleText =
+            _chatSegments[message.id]?.whereType<TextSegment>().any(
+                      (segment) => segment.hasVisibleText,
+                    ) ==
+                true;
+        if (message.id == _streamingMsgId && hasVisibleText) {
+          if (!identical(cachedActionMessage, message) ||
+              cachedActionStreaming != isStreaming ||
+              cachedActionRow == null) {
+            cachedActionRow = _buildMessageActionButtons(
+              context: context,
+              message: message,
+              isAi: message.authorId == _aiUser.id,
+              isStreaming: isStreaming,
+            );
+            cachedActionMessage = message;
+            cachedActionStreaming = isStreaming;
+          }
+        } else {
+          cachedActionMessage = null;
+          cachedActionRow = null;
+          cachedActionStreaming = null;
+        }
+      }
+      final bubble = NotificationListener<ReadingSelectionStarted>(
+        onNotification: (selection) {
+          _readingSelections.add(selection);
+          selection.onEnd = () => _readingSelections.remove(selection);
+          return _onProcessExpansion(message.id);
+        },
+        child: buildContents(message),
+      );
+      final highlighted = message.id == _jumpTargetMessageId
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 1.5,
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: bubble,
+            )
+          : bubble;
+      if (isSentByMe) return highlighted;
+      return NotificationListener<ProcessExpansionNotification>(
+        onNotification: (_) => _onProcessExpansion(message.id),
+        child: highlighted,
+      );
+    }
+
     // The provider-backed ID can lag the local ID when the placeholder is
     // inserted, so use page state to attach the notifier on its first build.
     if (initialMessage.id != _streamingMsgId) {
@@ -152,10 +246,13 @@ extension _ChatPageBuildersExt on _ChatPageState {
     return ValueListenableBuilder<int>(
       valueListenable: _streamingBubbleRevision,
       builder: (context, _, __) {
-        final latestMessage = controller.messages
-                .where((message) => message.id == initialMessage.id)
-                .firstOrNull ??
-            initialMessage;
+        final latestMessage = index < controller.messages.length &&
+                controller.messages[index].id == initialMessage.id
+            ? controller.messages[index]
+            : controller.messages
+                    .where((message) => message.id == initialMessage.id)
+                    .firstOrNull ??
+                initialMessage;
         return buildMessage(latestMessage);
       },
     );
@@ -169,16 +266,33 @@ extension _ChatPageBuildersExt on _ChatPageState {
   /// default indicator is replaced with a matrix-based stretch
   /// ([TransformStretchOverscroll]) so the mermaid area stretches together
   /// with the rest of the message content.
-  Widget _buildChatAnimatedList(
-    BuildContext context,
-    ChatItem itemBuilder,
-  ) {
+  Widget _buildChatAnimatedList(BuildContext context, ChatItem itemBuilder) {
     final list = ChatAnimatedList(
       itemBuilder: itemBuilder,
+      // Short transcripts still need a user scroll notification when the
+      // reader pulls at the top. Replies no longer contain a nested list.
+      physics: const AlwaysScrollableScrollPhysics(),
       onEndReached: _loadMoreMessages,
       scrollController: _chatScrollController,
       // 顶部"没有更多内容了"提示（用户滚到顶部且无更早历史消息时显示）。
       topSliver: _buildNoMoreMessagesSliver(),
+      // The shell consumes the keyboard inset. Listen to the actual view
+      // only inside this spacer so keyboard frames never rebuild messages.
+      bottomSliver: SliverToBoxAdapter(
+        child: MediaQuery.fromView(
+          view: View.of(context),
+          child: Builder(
+            builder: (context) {
+              final keyboard = MediaQuery.viewInsetsOf(context).bottom >
+                  ChatOverlayButtons.keyboardVisibleThreshold;
+              // The list already leaves 20 dp below the last message.
+              return SizedBox(
+                height: keyboard ? ChatOverlayButtons.overlayButtonSize : 0,
+              );
+            },
+          ),
+        ),
+      ),
       // Scrolling the list must NOT dismiss the soft keyboard — the
       // keyboard stays up while the user reads/scrolls; it is dismissed
       // via the keyboard's own close key or the page's dismiss button.
@@ -277,12 +391,21 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required bool isDark,
     required bool isStreaming,
     required String? activeId,
+    required ChatMessage? savedMessage,
+    MessageActionRow? cachedActions,
   }) {
     final isAi = message.authorId == _aiUser.id;
 
-    Widget messageBubble;
+    final actions = cachedActions ??
+        _buildMessageActionButtons(
+          context: context,
+          message: message,
+          isAi: isAi,
+          isStreaming: isStreaming,
+        );
+    Widget? messageBubble;
     if (isAi) {
-      final chatMsg = _history.where((m) => m.id == message.id).firstOrNull;
+      final chatMsg = savedMessage;
       final hasStructuredPartialError = chatMsg?.isError == true &&
           chatMsg!.blocks?.any((block) => block is ErrorBlock) == true;
       if (!hasStructuredPartialError &&
@@ -291,7 +414,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
           context: context,
           message: message,
           chatMsg: chatMsg,
-          isDark: isDark,
+          onRetry: actions.onRetryOrEdit,
         );
       } else {
         messageBubble = _buildAiMessageBubble(
@@ -299,6 +422,7 @@ extension _ChatPageBuildersExt on _ChatPageState {
           isDark: isDark,
           isStreaming: isStreaming,
           activeId: activeId,
+          savedMessage: savedMessage,
         );
       }
     } else {
@@ -309,52 +433,31 @@ extension _ChatPageBuildersExt on _ChatPageState {
       );
     }
 
-    return Column(
-      crossAxisAlignment:
-          isSentByMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          key: _messageKeys.putIfAbsent(
-            message.id,
-            () => GlobalKey(),
-          ),
-          child: messageBubble,
-        ),
-        // Timestamp below bubble (user messages only),
-        // above action buttons, with theme-adaptive color.
-        if (!isAi)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 4,
-              top: 2,
-              bottom: 2,
-            ),
-            child: Text(
-              DateFormat('yyyy-MM-dd HH:mm').format(
-                (message.createdAt ?? message.resolvedTime ?? DateTime.now())
-                    .toLocal(),
-              ),
-              style: TextStyle(
-                fontSize: 11,
-                color: isDark ? Colors.grey[400] : Colors.grey[600],
+    return Container(
+      key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
+      child: isAi
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                messageBubble!,
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 2, bottom: 4),
+                  child: actions,
+                ),
+              ],
+            )
+          : Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: UserMessageMenu(
+                timestamp: DateFormat('yyyy-MM-dd HH:mm').format(
+                  (message.createdAt ?? message.resolvedTime ?? DateTime.now())
+                      .toLocal(),
+                ),
+                actions: actions,
+                child: messageBubble,
               ),
             ),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: 4,
-            top: 2,
-            bottom: 4,
-          ),
-          child: _buildMessageActionButtons(
-            context: context,
-            message: message,
-            isAi: isAi,
-            isDark: isDark,
-          ),
-        ),
-      ],
     );
   }
 
@@ -370,12 +473,8 @@ extension _ChatPageBuildersExt on _ChatPageState {
     required String? streamingMsgId,
     required bool isDark,
   }) {
-    Widget withAssistantBubbleSurface(Widget child) => Container(
+    Widget withAssistantSpacing(Widget child) => Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.grey[850] : Colors.grey[100],
-            borderRadius: BorderRadius.circular(8),
-          ),
           child: child,
         );
 
@@ -396,58 +495,44 @@ extension _ChatPageBuildersExt on _ChatPageState {
         !hasIncrementalLegacyReply &&
         (segments == null || segments.isEmpty) &&
         message.id == streamingMsgId) {
-      // This is the message currently being generated, so the streaming
-      // markdown config applies (mermaid blocks show "正在生成..." while
-      // the reply is still being produced — only while their fence is
-      // still open; closed blocks render immediately).
-      final streamingFenceInfoCache = _streamingFenceInfoCaches.putIfAbsent(
-        '${message.id}:textstream',
-        StreamingFenceInfoCache.new,
-      );
-      final config = buildMessageMarkdownConfig(
-        isDark: isDark,
-        conversationIsStreaming: isStreaming,
-        streamingMsgId: streamingMsgId,
-        messageId: message.id,
-        streamingText: streamingFullReply,
-        streamingFenceInfoCache: streamingFenceInfoCache,
-      );
-      return withAssistantBubbleSurface(
+      return withAssistantSpacing(
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: MarkdownWidget(
-            data: streamingFullReply,
-            selectable: true,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            config: config,
-            markdownGenerator: markdownGenerator,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: KeyedSubtree(
+            key: _jumpMarkdownKeys
+                .putIfAbsent(message.id, () => {})
+                .putIfAbsent(0, GlobalKey.new),
+            child: ChatMarkdown(data: streamingFullReply, streaming: true),
           ),
         ),
       );
     }
-    // While the message is still in the textStream phase (no text token
-    // has arrived yet), render the live segments — tool call cards and
-    // inline reasoning buttons — exactly like the text message bubble
-    // does. Previously only the reasoning section buttons were rendered
-    // here, so a model that thought and then called tools without any
-    // text showed a pile of "思考完成" buttons and hid the tool calls
-    // until the first text token converted the message to a text message.
+    // Match the text-message subtree before the first answer token.
+    // Otherwise the type transition disposes expanded thoughts and
+    // their native selections even when the message ID is unchanged.
     if (segments != null && segments.isNotEmpty) {
-      return withAssistantBubbleSurface(
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: _buildSegmentWidgets(
-              messageId: message.id,
-              segments: segments,
-              isDark: isDark,
-              isStreaming: isStreaming,
-              hasSearchMatch: false,
+      return Container(
+        key: _messageKeys.putIfAbsent(message.id, () => GlobalKey()),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: _buildSegmentWidgets(
+                  messageId: message.id,
+                  segments: segments,
+                  isDark: isDark,
+                  isStreaming: isStreaming,
+                  hasSearchMatch: false,
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       );
     }
@@ -458,9 +543,9 @@ extension _ChatPageBuildersExt on _ChatPageState {
     // textStream to text type.
     final reasoningSections = _reasoningContents[message.id];
     if (reasoningSections != null && reasoningSections.isNotEmpty) {
-      return withAssistantBubbleSurface(
+      return withAssistantSpacing(
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -486,17 +571,15 @@ extension _ChatPageBuildersExt on _ChatPageState {
         ),
       );
     }
-    return withAssistantBubbleSurface(
+    return withAssistantSpacing(
       TickerMode(
         enabled: TickerMode.of(context) && ChatTabVisibility.of(context),
         child: const Padding(
-          padding: EdgeInsets.all(12),
+          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           child: SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2),
           ),
         ),
       ),

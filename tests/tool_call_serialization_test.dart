@@ -133,6 +133,28 @@ void main() {
       expect(restored.result, original.result);
     });
 
+    test(
+      'successful skill metadata survives serialization only on success',
+      () {
+        final loaded = ToolCallData(
+          id: 'skill-call',
+          name: 'load_skill',
+          arguments: const {'id': 'skill-a'},
+          status: ToolCallStatus.completed,
+          loadedSkillId: 'skill-a',
+          loadedSkillName: 'Research',
+          presentationOnly: true,
+        );
+        final restored = ToolCallData.fromMap(loaded.toMap());
+        expect(restored.loadedSkillId, 'skill-a');
+        expect(restored.loadedSkillName, 'Research');
+        expect(restored.presentationOnly, isTrue);
+
+        final failed = loaded.copyWith(status: ToolCallStatus.error);
+        expect(failed.loadedSkillId, isNull);
+      },
+    );
+
     test('serialization round-trip preserves copyWith modifications', () {
       final original = ToolCallData(
         id: 'call_cw',

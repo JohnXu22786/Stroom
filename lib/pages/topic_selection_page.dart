@@ -15,7 +15,6 @@ import '../providers/provider_config.dart';
 import '../services/assistant_catalog_service.dart';
 import '../services/assistant_prompt_safety_review.dart';
 import '../services/assistant_update_service.dart';
-import '../services/assistant_tool_policy.dart';
 import '../widgets/llm/assistant_avatar.dart';
 import '../widgets/search_panel.dart';
 import '../widgets/topic_item.dart';
@@ -26,45 +25,44 @@ import '../widgets/constrained_text.dart';
 /// Merged page: after selecting an assistant, choose or create a conversation.
 /// Features: card-based UI, selection mode, pin, rename, reorder, search panel.
 class TopicSelectionPage extends ConsumerStatefulWidget {
-  const TopicSelectionPage({super.key});
+  const TopicSelectionPage({super.key, this.returnToChat = false});
+
+  final bool returnToChat;
 
   @override
   ConsumerState<TopicSelectionPage> createState() => _TopicSelectionPageState();
 }
 
-class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
-  bool _selectionMode = false;
-  final Set<String> _selectedIds = {};
-  bool _checkedRemoteAssistant = false;
-  final _renameHintStates = WidgetStatesController();
-  final _renameController = TextEditingController();
+/// Shared by the chat shell and standalone topic selection. Keep pending
+/// prompt review, remote update policy and safety checks on both paths.
+class AssistantEntryUpdate {
+  AssistantEntryUpdate(this.context, this.ref,
+      {this.stillSelected, this.onDeferred});
+  final VoidCallback? onDeferred;
+  final BuildContext context;
+  final WidgetRef ref;
+  final bool Function()? stillSelected;
+  bool get mounted => context.mounted && (stillSelected?.call() ?? true);
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkSelectedAssistantForUpdate();
-    });
-  }
+  // The provider replaces immutable assistant records on every edit. Only
+  // apply the prompt and version reviewed for the exact original record.
+  bool _unchanged(Assistant assistant) =>
+      mounted &&
+      ref.read(assistantProvider).any((item) => identical(item, assistant));
 
-  @override
-  void dispose() {
-    _renameController.dispose();
-    _renameHintStates.dispose();
-    super.dispose();
-  }
-
-  Future<void> _checkSelectedAssistantForUpdate() async {
-    if (_checkedRemoteAssistant || !mounted) return;
-    _checkedRemoteAssistant = true;
+  Future<void> check(Assistant assistant, {bool manual = false}) async {
     try {
-      await ref.read(assistantInitialLoadProvider.future);
-      if (!mounted) return;
-      final assistant = ref.read(selectedAssistantProvider);
-      if (assistant == null) return;
+      if (!AssistantUpdateService.shouldCheckOnOpen(assistant,
+          manual: manual)) {
+        return;
+      }
       if (assistant.pendingOfficialPrompt != null &&
           assistant.pendingOfficialVersion != null) {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
+        final pendingSkills = assistant.pendingOfficialSkills;
+        final pendingSkillsChanged = pendingSkills != null &&
+            AssistantUpdateService.skillsChanged(
+                assistant.skills, pendingSkills);
         final applyPending = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -87,6 +85,18 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
                   SelectableText(
                     '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${assistant.pendingOfficialPrompt}',
                   ),
+                  if (pendingSkillsChanged) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isZh
+                          ? '助手技能已更改，请审阅差异后再更新。'
+                          : 'Assistant skills changed. Review the differences before applying the update.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地技能' : 'Local skills'} ---\n${assistant.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}\n\n+++ ${isZh ? '来源技能' : 'Source skills'} +++\n${pendingSkills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}',
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -109,10 +119,13 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
             assistantId: assistant.officialCatalogId ??
                 assistant.remoteAssistantId ??
                 assistant.id,
-            prompt: prompt,
+            prompt: AssistantUpdateService.safetyReviewContent(
+              prompt,
+              pendingSkills,
+            ),
             settings: assistant.settings.toMap(),
           );
-          if (!approved) return;
+          if (!approved || !_unchanged(assistant)) return;
           final saved = await ref
               .read(assistantProvider.notifier)
               .applyPendingOfficialUpdate(assistant.id);
@@ -122,76 +135,105 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       }
       if (assistant.remoteAssistantId == null) return;
       final update = await AssistantUpdateService.checkForUpdate(assistant);
-      if (!mounted || update == null) return;
+      if (update == null) return;
+      if (!mounted) {
+        onDeferred?.call();
+        return;
+      }
+      if (!_unchanged(assistant)) return;
       final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
+      final promptChanged =
+          promptEdited || update.definition.prompt != assistant.prompt;
+      final skillsChanged = AssistantUpdateService.skillsChanged(
+        assistant.skills,
+        update.definition.skills,
+      );
       final officialVersionIsHigher = assistant.official &&
           AssistantUpdateService.isHigherVersion(
             assistant.remoteVersion,
             update.definition.version,
           );
-      final shouldAutoApply = assistant.official
-          ? officialVersionIsHigher
-          : assistant.remoteUpdatePolicy == 'automatic';
-      if (shouldAutoApply && !promptEdited) {
+      if (AssistantUpdateService.shouldAutoApply(
+        assistant: assistant,
+        officialVersionIsHigher: officialVersionIsHigher,
+        promptEdited: promptEdited,
+        promptChanged: promptChanged,
+        skillsChanged: skillsChanged,
+        manual: manual,
+      )) {
         await _applyRemoteUpdate(assistant, update);
-      } else {
-        final isZh = Localizations.localeOf(context).languageCode == 'zh';
-        final apply = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: ConstrainedText(
-              isZh ? '助手有更新' : 'Assistant update available',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    isZh
-                        ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
-                        : '${assistant.name} has version ${update.definition.version}. Review and update now?',
-                  ),
-                  if (promptEdited) ...[
-                    const SizedBox(height: 12),
+        return;
+      }
+      final isZh = Localizations.localeOf(context).languageCode == 'zh';
+      final apply = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: ConstrainedText(
+            isZh ? '助手有更新' : 'Assistant update available',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isZh
+                      ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
+                      : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+                ),
+                if (promptChanged || skillsChanged) ...[
+                  const SizedBox(height: 12),
+                  if (promptChanged) ...[
                     Text(
                       isZh
-                          ? '检测到本地提示词编辑；请先审阅差异。'
-                          : 'Local prompt edits were detected. Review the prompt diff before applying.',
+                          ? '提示词已更改，请审阅差异后再更新。'
+                          : 'The prompt changed. Review the differences before applying the update.',
                     ),
                     const SizedBox(height: 8),
                     SelectableText(
                       '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${update.definition.prompt}',
                     ),
                   ],
+                  if (skillsChanged) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      isZh
+                          ? '助手技能已更改，请审阅差异后再更新。'
+                          : 'Assistant skills changed. Review the differences before applying the update.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地技能' : 'Local skills'} ---\n${assistant.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}\n\n+++ ${isZh ? '来源技能' : 'Source skills'} +++\n${update.definition.skills.map((skill) => '${skill.name}\n${skill.description}\n${skill.body}').join('\n\n')}',
+                    ),
+                  ],
                 ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: ConstrainedText(
+                isZh ? '稍后' : 'Later',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: ConstrainedText(
-                  isZh ? '稍后' : 'Later',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: ConstrainedText(
+                isZh ? '更新' : 'Update',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: ConstrainedText(
-                  isZh ? '更新' : 'Update',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        );
-        if (apply == true && mounted) {
-          await _applyRemoteUpdate(assistant, update);
-        }
+            ),
+          ],
+        ),
+      );
+      if (apply == true && mounted) {
+        await _applyRemoteUpdate(assistant, update);
       }
     } catch (error) {
       if (mounted) {
@@ -210,24 +252,19 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     DownloadedRemoteAssistant update,
   ) async {
     final definition = update.definition;
-    final requestedTools = definition.defaultToolNames;
-    final supportedTools = supportedAssistantToolNames(
-      ref.read(providerEntriesProvider),
-    );
-    if (requestedTools != null && !supportedTools.containsAll(requestedTools)) {
-      throw FormatException('Update contains unsupported Stroom tool names.');
-    }
     final approved = await _reviewPromptIfRequired(
       assistant,
       assistantId: definition.id,
-      prompt: definition.prompt,
-      settings: definition.settings.toMap(),
+      prompt: AssistantUpdateService.safetyReviewContent(
+        definition.prompt,
+        definition.skills,
+      ),
+      settings: assistant.settings.toMap(),
     );
-    if (!approved) return;
+    if (!approved || !_unchanged(assistant)) return;
 
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
-      resolvedModel: null,
     );
     final saved =
         await ref.read(assistantProvider.notifier).updateRemoteAssistant(
@@ -288,6 +325,34 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       );
     }
     return false;
+  }
+}
+
+class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
+  final _renameHintStates = WidgetStatesController();
+  final _renameController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.returnToChat) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(assistantInitialLoadProvider.future);
+      if (!mounted) return;
+      final assistant = ref.read(selectedAssistantProvider);
+      if (assistant != null)
+        await AssistantEntryUpdate(context, ref).check(assistant);
+    });
+  }
+
+  @override
+  void dispose() {
+    _renameController.dispose();
+    _renameHintStates.dispose();
+    super.dispose();
   }
 
   /// 置顶优先、块内保持原有顺序（稳定排序——Dart 的 List.sort 在元素
@@ -635,12 +700,21 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         .read(conversationsProvider.notifier)
         .createConversation(assistantId: assistantId);
 
-    Navigator.of(context).pushNamed('/chat');
+    if (widget.returnToChat) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushNamed('/chat');
+    }
   }
 
   void _onTopicSelected(Conversation topic) {
-    ref.read(conversationsProvider.notifier).selectConversation(topic.id);
-    Navigator.of(context).pushNamed('/chat');
+    ref.read(conversationsProvider.notifier).selectConversation(topic.id,
+        bindIfUnassigned: ref.read(selectedAssistantProvider)?.id);
+    if (widget.returnToChat) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushNamed('/chat');
+    }
   }
 
   void _showSearchPanel() {
@@ -649,6 +723,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
 
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       constraints: modalBottomSheetWidthConstraints(context),
       isScrollControlled: true,
       useSafeArea: true,

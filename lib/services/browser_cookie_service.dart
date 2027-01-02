@@ -167,6 +167,15 @@ class BrowserCookieService {
   /// implemented, the persisted store is cleared and navigation remains usable.
   static Future<bool> prepareForBrowserPageLoad() {
     return _serializeRetentionOperation(() async {
+      try {
+        await _removeGoogleSessionCookiesFromFile();
+      } catch (_) {
+        // A bad saved snapshot must not prevent the requested browser page
+        // from loading. Restoration below is already best-effort.
+        debugPrint(
+          'BrowserCookieService.prepareForBrowserPageLoad could not scrub the saved cookie snapshot.',
+        );
+      }
       final retentionEnabled = await getRetentionMode();
       final backupRestorePending = await hasBackupRestorePending();
       if (retentionEnabled || backupRestorePending) {
@@ -188,7 +197,7 @@ class BrowserCookieService {
   ///
   /// Queuing this with preference writes ensures the final selected mode is
   /// applied before cookies are persisted or cleared.
-  static Future<void> handleBrowserClose() {
+  static Future<void> handleBrowserClose({bool sensitive = false}) {
     return _serializeRetentionOperation(() async {
       if (await BrowserProfileService.hasPendingAction()) {
         // The live WebView still uses the old profile; leave the imported
@@ -196,6 +205,7 @@ class BrowserCookieService {
         return;
       }
       if (await getRetentionMode()) {
+        if (sensitive) return;
         await _persistCookiesToFile();
         await clearBackupRestorePending();
       } else if (await consumeBackupRestorePending()) {
@@ -356,15 +366,18 @@ class BrowserCookieService {
       // If enumeration was impossible (e.g. no visited domains recorded on
       // a platform without getAllCookies), don't overwrite the existing file.
       if (result.cookies == null) {
-        operation.warn(OperationLogStage.fallback);
-        operation.success();
+        await _removeGoogleSessionCookiesFromFile();
         return;
       }
-      final collected = result.cookies!.map(_cookieToMap).toList();
+      final collected = _withoutGoogleSessionCookies(
+        result.cookies!.map(_cookieToMap).toList(),
+      );
       if (result.complete) {
         await _writeCookiesFile(collected);
       } else {
-        final fileCookies = await _readCookiesFile();
+        final fileCookies = _withoutGoogleSessionCookies(
+          await _readCookiesFile(),
+        );
         fileCookies.removeWhere(
           (cookie) =>
               _rootPathCookieAppliesToAnyHost(cookie, result.queriedHosts),
@@ -387,18 +400,31 @@ class BrowserCookieService {
     return _serializeRetentionOperation(() async {
       final retentionEnabled = await getRetentionMode();
       try {
+        try {
+          await _removeGoogleSessionCookiesFromFile();
+        } catch (e) {
+          debugPrint(
+            'BrowserCookieService.snapshotCookiesForBackup could not scrub the saved cookie snapshot: $e',
+          );
+        }
         final result = await _collectPlatformCookies();
         if (result.cookies == null) {
           if (!retentionEnabled) return null;
-          final persistedCookies = await _readCookiesFile();
+          final persistedCookies = _withoutGoogleSessionCookies(
+            await _readCookiesFileForBackup(),
+          );
           return persistedCookies.isEmpty ? null : persistedCookies;
         }
 
-        final currentCookies = result.cookies!.map(_cookieToMap).toList();
+        final currentCookies = _withoutGoogleSessionCookies(
+          result.cookies!.map(_cookieToMap).toList(),
+        );
         if (result.complete) return currentCookies;
         if (!retentionEnabled) return currentCookies;
 
-        final persistedCookies = await _readCookiesFile();
+        final persistedCookies = _withoutGoogleSessionCookies(
+          await _readCookiesFileForBackup(),
+        );
         persistedCookies.removeWhere(
           (cookie) =>
               _rootPathCookieAppliesToAnyHost(cookie, result.queriedHosts),
@@ -410,6 +436,17 @@ class BrowserCookieService {
         return null;
       }
     });
+  }
+
+  static Future<List<Map<String, dynamic>>> _readCookiesFileForBackup() async {
+    try {
+      return await _readCookiesFile();
+    } catch (e) {
+      debugPrint(
+        'BrowserCookieService.snapshotCookiesForBackup could not read the saved cookie snapshot: $e',
+      );
+      return [];
+    }
   }
 
   /// Restores cookies from the local JSON file to the platform CookieManager.
@@ -469,9 +506,10 @@ class BrowserCookieService {
     bool rollbackOnFailure = false,
   }) async {
     if (!force && !await getRetentionMode()) return true;
+    final safeCookies = _withoutGoogleSessionCookies(cookies);
     if (rollbackOnFailure) {
       try {
-        validateCookieSnapshotForRestore(cookies);
+        validateCookieSnapshotForRestore(safeCookies);
       } catch (e) {
         _discardUnsafeCookieDebugLog(
           'BrowserCookieService.restoreCookiesFromSnapshot invalid snapshot: $e',
@@ -480,14 +518,14 @@ class BrowserCookieService {
       }
     }
     final rollbackState = rollbackOnFailure
-        ? await _captureCookieRestoreRollbackState(cookies)
+        ? await _captureCookieRestoreRollbackState(safeCookies)
         : null;
     if (rollbackOnFailure && rollbackState == null) return false;
 
     final attemptedCookies = <_CookieRestoreRollbackEntry>[];
     var allCookiesRestored = true;
-    for (var index = 0; index < cookies.length; index++) {
-      final cookieMap = cookies[index];
+    for (var index = 0; index < safeCookies.length; index++) {
+      final cookieMap = safeCookies[index];
       try {
         final name = cookieMap['name'];
         final domain = cookieMap['domain'];
@@ -771,9 +809,10 @@ class BrowserCookieService {
 
     if (platformComplete) {
       // Authoritative snapshot — show it as-is (even when empty, so cookies
-      // deleted on the platform do not resurface from the file).
-      operation.success();
-      return _groupAndSort(platformCookies);
+      // deleted on the platform do not resurface from the file). Google
+      // session cookies stay in the platform WebView store and are hidden
+      // from the browser data settings page.
+      return _groupAndSort(_withoutGoogleSessionCookies(platformCookies));
     }
     if (!platformReadSucceeded && !fileReadSucceeded) {
       operation.fail(StateError('cookie sources unavailable'));
@@ -781,8 +820,12 @@ class BrowserCookieService {
     }
     // Partial or failed platform data: merge file + platform (platform wins
     // on conflicts).
-    operation.success();
-    return _groupAndSort(_mergeCookies(fileCookies, platformCookies));
+    return _groupAndSort(
+      _mergeCookies(
+        _withoutGoogleSessionCookies(fileCookies),
+        _withoutGoogleSessionCookies(platformCookies),
+      ),
+    );
   }
 
   /// Enumerates cookies for every visited host and visited URL path (in
@@ -1164,6 +1207,44 @@ class BrowserCookieService {
     return cookie.toJson();
   }
 
+  static const _googleSessionCookieDomains = <String>[
+    'google.com',
+    'googleapis.com',
+    'googleusercontent.com',
+  ];
+
+  /// Google sign-in cookies remain in the platform WebView store and must
+  /// never enter Stroom's cookie snapshot files or backups. LLM connectors use
+  /// stored API credentials independently of browser cookies.
+  static bool _isGoogleSessionCookie(Map<String, dynamic> cookie) {
+    final rawDomain = cookie['domain'];
+    if (rawDomain is! String) return false;
+    final domain =
+        rawDomain.toLowerCase().trim().replaceFirst(RegExp(r'^\.'), '');
+    if (domain.isEmpty) return false;
+    if (_googleSessionCookieDomains.any(
+      (suffix) => domain == suffix || domain.endsWith('.$suffix'),
+    )) {
+      return true;
+    }
+    return RegExp(r'(^|\.)google\.[a-z]{2,3}(\.[a-z]{2})?$').hasMatch(domain);
+  }
+
+  static List<Map<String, dynamic>> _withoutGoogleSessionCookies(
+    List<Map<String, dynamic>> cookies,
+  ) =>
+      cookies.where((cookie) => !_isGoogleSessionCookie(cookie)).toList();
+
+  /// Scrubs pre-existing Google session cookies when the browser starts and
+  /// before any snapshot or backup is written.
+  static Future<void> _removeGoogleSessionCookiesFromFile() async {
+    final cookies = await _readCookiesFile();
+    final safeCookies = _withoutGoogleSessionCookies(cookies);
+    if (safeCookies.length != cookies.length) {
+      await _writeCookiesFile(safeCookies);
+    }
+  }
+
   /// Groups a flat cookie list by domain (alphabetically sorted).
   static Map<String, List<Map<String, dynamic>>> _groupAndSort(
     List<Map<String, dynamic>> cookies,
@@ -1212,7 +1293,10 @@ class BrowserCookieService {
     List<Map<String, dynamic>> existing,
     List<Map<String, dynamic>> imported,
   ) =>
-      _mergeCookies(existing, imported);
+      _mergeCookies(
+        _withoutGoogleSessionCookies(existing),
+        _withoutGoogleSessionCookies(imported),
+      );
 
   /// Writes cookies atomically (temp file + rename) so a crash mid-write
   /// cannot corrupt the persisted store. The temp file gets a unique suffix

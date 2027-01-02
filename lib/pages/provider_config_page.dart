@@ -1,7 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:stroom/feedback/stroom_feedback.dart';
 
-import '../widgets/island_feedback.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,17 +10,22 @@ import '../models/tool_call.dart';
 import '../providers/provider_config.dart';
 import '../providers/provider_config_display_names.dart';
 import '../providers/provider_preset_localizations.dart';
+import '../ai_gateway/ai_gateway.dart';
+import '../services/llm_model_group_provider.dart';
 import '../services/connectivity_test_service.dart';
 import '../services/http_tool_service.dart';
 import '../services/todo_tool_service.dart';
 import '../services/web_search_service.dart';
 import 'connectivity_test_dialog.dart';
 import 'provider_config_detail_page.dart';
+import 'media_provider_setup_page.dart';
+import 'llm_account_management_page.dart';
 import 'mcp_server_config_page.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
 
 import '../widgets/constrained_text.dart';
+import '../widgets/provider_surfaces/provider_surfaces.dart';
 
 final _builtinToolDefinitions = [
   ...TodoToolService.toolDefinitions,
@@ -41,9 +47,34 @@ ToolDefinition? _httpToolDefinition(String providerName) {
   return null;
 }
 
+ProviderConfigItem syncLegacyLlmAccountCredentialReference(
+  ProviderConfigItem config,
+  AiGatewayAccount account,
+) {
+  final raw = config.toMap();
+  final credentialRef = account.credentialRef;
+  if (account.hasCredential) {
+    if (credentialRef != null) raw['credentialRef'] = credentialRef;
+  } else {
+    raw.remove('credentialRef');
+  }
+  return ProviderConfigItem.fromMap(raw);
+}
+
 class ProviderConfigPage extends ConsumerStatefulWidget {
   final String entryId;
-  const ProviderConfigPage({super.key, required this.entryId});
+  final bool showAppBar;
+  final String? groupId;
+  final bool showTodoOnly;
+  final bool showTypeBadges;
+  const ProviderConfigPage({
+    super.key,
+    required this.entryId,
+    this.showAppBar = true,
+    this.groupId,
+    this.showTodoOnly = false,
+    this.showTypeBadges = true,
+  });
 
   @override
   ConsumerState<ProviderConfigPage> createState() => _ProviderConfigPageState();
@@ -52,6 +83,27 @@ class ProviderConfigPage extends ConsumerStatefulWidget {
 class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
   final Map<String, bool> _expandedMcpGroups = {};
   bool _builtinToolsExpanded = true;
+  final _surfaceSearch = TextEditingController();
+  String _surfaceModelFilter = '';
+  final Set<String> _collapsedProviderGroups = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _surfaceSearch.addListener(_refreshMediaSurface);
+  }
+
+  void _refreshMediaSurface() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _surfaceSearch.removeListener(_refreshMediaSurface);
+    _surfaceSearch.dispose();
+    super.dispose();
+  }
+
   ProviderEntry? get _entry {
     if (widget.entryId == kBuiltinWebSearchEntryId) {
       return createBuiltinWebSearchEntry();
@@ -74,6 +126,18 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         entryId: widget.entryId,
         configIndex: -1,
         groupId: groupId,
+      );
+    } else if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      final preset = await showMediaProviderSetup(
+        context: context,
+        providerType: entry.type,
+      );
+      if (!mounted || preset == null) return;
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: widget.entryId,
+        providerType: entry.type,
+        preset: preset,
       );
     } else {
       await Navigator.push(
@@ -113,6 +177,36 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         entryId: widget.entryId,
         configIndex: configIndex,
       );
+    } else if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      final configId = entry.configs[configIndex].id;
+      await showMediaProviderConfigEditor(
+        context: context,
+        entryId: widget.entryId,
+        providerType: entry.type,
+        configId: configId,
+      );
+      final refreshed = _entry;
+      if (entry.type == 'ocr' && refreshed != null) {
+        final config =
+            refreshed.configs.where((item) => item.id == configId).firstOrNull;
+        if (config != null) {
+          try {
+            await ensureLegacyOcrProviderConfigGroups(
+              runtime: await AiGateway.sharedPlatform(),
+              config: config,
+            );
+          } catch (_) {
+            if (mounted) {
+              StroomFeedback.showText(
+                context,
+                AppLocalizations.of(context)?.llmOcrAccountSyncFailed ??
+                    'OCR account sync failed.',
+                kind: IslandFeedbackKind.error,
+              );
+            }
+          }
+        }
+      }
     } else {
       await Navigator.push(
         context,
@@ -177,6 +271,43 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     }
 
     final config = entry.configs[configIndex];
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      if (!await _confirmMediaTestDestination(entry.type, config)) return;
+      ProviderConfigItem resolved;
+      try {
+        resolved = await ref
+            .read(providerEntriesProvider.notifier)
+            .resolveServiceCredential(entry.id, config.id);
+      } catch (_) {
+        if (mounted) {
+          StroomFeedback.showText(
+            context,
+            AppLocalizations.of(context)!.connectivityTestHttpFailure,
+            kind: IslandFeedbackKind.error,
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      final localizations = AppLocalizations.of(context)!;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ConnectivityTestDialog(
+          title: config.providerName,
+          initialContent: jsonEncode({'method': 'GET', 'path': '/models'}),
+          note: localizations.providerTestSafetyNote,
+          onSave: (content) =>
+              _saveProviderConnectivityTest(configIndex, content),
+          onRun: (content) => ConnectivityTestService.runMediaProviderTest(
+            config: config,
+            apiKey: resolved.key,
+            testContent: content,
+            localizations: localizations,
+          ),
+        ),
+      );
+      return;
+    }
     final typeConfig = config.models.isNotEmpty
         ? config.models[0].typeConfig
         : config.typeConfig;
@@ -201,6 +332,57 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         ),
       ),
     );
+  }
+
+  Future<bool> _confirmMediaTestDestination(
+    String providerType,
+    ProviderConfigItem config,
+  ) async {
+    final uri = Uri.tryParse(config.host.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    final isDefaultPort = !uri.hasPort ||
+        (uri.scheme == 'https' && uri.port == 443) ||
+        (uri.scheme == 'http' && uri.port == 80);
+    final origin = '${uri.scheme.toLowerCase()}://${uri.host.toLowerCase()}'
+        '${isDefaultPort ? '' : ':${uri.port}'}';
+    final connector = config.typeConfig['credentialConnector'] as String? ??
+        config.typeConfig['providerConnectorType'] as String?;
+    final expectedPath = mediaModuleEndpointPath(providerType);
+    final trustedOpenAi = connector == 'openai-api' &&
+        origin == 'https://api.openai.com' &&
+        (uri.path == expectedPath ||
+            providerType == 'ocr' && uri.path == '/v1/responses') &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+    if (config.typeConfig['credentialOrigin'] == origin || trustedOpenAi) {
+      return true;
+    }
+
+    final l10n = AppLocalizations.of(context)!;
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.mediaProviderConfirmDestinationTitle),
+            content: Text(l10n.mediaProviderConfirmDestinationMessage(origin)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.batchDlgCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.mediaProviderConfirmButton),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _saveProviderConnectivityTest(
@@ -563,8 +745,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
 
   Future<void> _moveMcpConfig(ProviderConfigItem config) async {
     final groups = ref.read(providerEntriesProvider).mcpGroups;
-    final currentGroupId =
-        config.groupId ?? defaultMcpGroupIdForProvider(config.providerName);
+    final currentGroupId = config.groupId ?? defaultMcpGroupIdForConfig(config);
     final targetGroupId = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -675,8 +856,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       // stable key used by existing card finders.
       key: ValueKey('config_${widget.entryId}_$fullIndex'),
       isMcp: true,
-      isVendor: isVendor,
-      integrationType: integrationType,
+      isVendor: widget.showTypeBadges && isVendor,
+      integrationType: widget.showTypeBadges ? integrationType : '',
       providerName: providerName,
       leadIcon: leadIcon,
       iconColor: iconColor,
@@ -702,6 +883,7 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       onTest: () => _testProviderConnectivity(fullIndex),
       onMove: isVendor ? null : () => _moveMcpConfig(config),
       enabled: config.enabled,
+      showTypeBadges: widget.showTypeBadges,
       onEnabledChanged: (value) => _setMcpConfigEnabled(entry, config, value),
       onTap: () => _editConfig(fullIndex),
     );
@@ -711,66 +893,96 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     ProviderEntry entry,
     List<McpProviderGroup> groups,
   ) {
+    if (widget.groupId != null) {
+      groups = groups.where((group) => group.id == widget.groupId).toList();
+    } else if (widget.showTodoOnly) {
+      groups = const [];
+    }
     final webSearchDefinition = _builtinToolDefinitions.firstWhere(
       (definition) => definition.name == 'web_search',
     );
+    final builtinDetailTools = _builtinToolDefinitions.where((definition) {
+      if (widget.showTodoOnly) return definition.name == 'todowrite';
+      if (widget.groupId != null) return false;
+      return definition.name != 'web_search';
+    });
     final configsByGroup = <String, List<ProviderConfigItem>>{
       for (final group in groups)
         group.id: entry.configs.where((config) {
-          final groupId = config.groupId ??
-              defaultMcpGroupIdForProvider(config.providerName);
+          final groupId = config.groupId ?? defaultMcpGroupIdForConfig(config);
           return groupId == group.id;
         }).toList(),
     };
     return Scaffold(
-      appBar: AppBar(
-        title: ConstrainedText(
-          providerEntryDisplayName(entry, AppLocalizations.of(context)!),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: ConstrainedText(
+                widget.showTodoOnly
+                    ? AppLocalizations.of(context)!.providerTodoToolTitle
+                    : widget.groupId != null && groups.isNotEmpty
+                        ? mcpGroupDisplayName(
+                            groups.first,
+                            AppLocalizations.of(context)!,
+                          )
+                        : providerEntryDisplayName(
+                            entry,
+                            AppLocalizations.of(context)!,
+                          ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              centerTitle: true,
+            )
+          : null,
       body: CustomScrollView(
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: _McpPageIntro(colorScheme: Theme.of(context).colorScheme),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _McpMasterSwitchCard(
-                    enabled: entry.enabled,
-                    onChanged: _toggleMcpEnabled,
-                  ),
-                  const SizedBox(height: 24),
-                  _McpSectionHeader(
-                    title: AppLocalizations.of(context)!.providerServices,
-                    description: AppLocalizations.of(context)!
-                        .providerServicesDescription,
-                    count: entry.configs.length,
-                    action: FilledButton.tonalIcon(
-                      onPressed: _createMcpGroup,
-                      icon: const Icon(
-                        Icons.create_new_folder_outlined,
-                        size: 18,
-                      ),
-                      label: Text(
-                        AppLocalizations.of(context)!.providerCreateGroupAction,
-                      ),
-                    ),
-                  ),
-                ],
+          if (widget.groupId == null && !widget.showTodoOnly)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: _McpPageIntro(
+                  colorScheme: Theme.of(context).colorScheme,
+                ),
               ),
             ),
-          ),
-          if (entry.configs.isEmpty)
+          if (widget.groupId == null && !widget.showTodoOnly)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!widget.showTodoOnly)
+                      _McpMasterSwitchCard(
+                        enabled: entry.enabled,
+                        onChanged: _toggleMcpEnabled,
+                      ),
+                    if (!widget.showTodoOnly) const SizedBox(height: 24),
+                    if (!widget.showTodoOnly)
+                      _McpSectionHeader(
+                        title: AppLocalizations.of(context)!.providerServices,
+                        description: AppLocalizations.of(context)!
+                            .providerServicesDescription,
+                        count: entry.configs.length,
+                        action: FilledButton.tonalIcon(
+                          onPressed: _createMcpGroup,
+                          icon: const Icon(
+                            Icons.create_new_folder_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            AppLocalizations.of(context)!
+                                .providerCreateGroupAction,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (!widget.showTodoOnly &&
+              widget.groupId == null &&
+              entry.configs.isEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               sliver: SliverToBoxAdapter(
@@ -779,110 +991,114 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                 ),
               ),
             ),
-          for (final group in groups) ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: _McpGroupHeaderCard(
-                  group: group,
-                  itemCount: (configsByGroup[group.id]?.length ?? 0) +
-                      (group.id == builtinSearchMcpGroupId ? 1 : 0),
-                  onEnabledChanged: (value) =>
-                      _setMcpGroupEnabled(group, value),
-                  onAdd: () => _addConfig(groupId: group.id),
-                  onEdit: group.isBuiltin ? null : () => _editMcpGroup(group),
-                  onDelete:
-                      group.isBuiltin ? null : () => _deleteMcpGroup(group),
-                  isExpanded: _expandedMcpGroups[group.id] ?? true,
-                  onExpandedChanged: (expanded) => setState(
-                    () => _expandedMcpGroups[group.id] = expanded,
+          if (!widget.showTodoOnly)
+            for (final group in groups) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: _McpGroupHeaderCard(
+                    group: group,
+                    itemCount: (configsByGroup[group.id]?.length ?? 0) +
+                        (group.id == builtinSearchMcpGroupId ? 1 : 0),
+                    onEnabledChanged: (value) =>
+                        _setMcpGroupEnabled(group, value),
+                    onAdd: () => _addConfig(groupId: group.id),
+                    onEdit: group.isBuiltin ? null : () => _editMcpGroup(group),
+                    onDelete:
+                        group.isBuiltin ? null : () => _deleteMcpGroup(group),
+                    isExpanded: _expandedMcpGroups[group.id] ?? true,
+                    showBuiltinBadge: widget.showTypeBadges,
+                    onExpandedChanged: (expanded) =>
+                        setState(() => _expandedMcpGroups[group.id] = expanded),
                   ),
                 ),
               ),
-            ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                group.id == builtinSearchMcpGroupId)
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverToBoxAdapter(
-                  child: _buildBuiltinToolCard(webSearchDefinition),
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  group.id == builtinSearchMcpGroupId)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverToBoxAdapter(
+                    child: _buildBuiltinToolCard(webSearchDefinition),
+                  ),
                 ),
-              ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                (configsByGroup[group.id]?.isEmpty ?? true))
-              if (group.id != builtinSearchMcpGroupId)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Text(
-                      AppLocalizations.of(context)!.providerGroupEmpty,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  (configsByGroup[group.id]?.isEmpty ?? true))
+                if (group.id != builtinSearchMcpGroupId)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: Text(
+                        AppLocalizations.of(context)!.providerGroupEmpty,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            if ((_expandedMcpGroups[group.id] ?? true) &&
-                (configsByGroup[group.id]?.isNotEmpty ?? false))
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverReorderableList(
-                  itemCount: configsByGroup[group.id]!.length,
-                  onReorderItem: (oldIndex, newIndex) =>
-                      _reorderMcpGroupConfigs(
-                    entry,
-                    group.id,
-                    oldIndex,
-                    newIndex,
-                  ),
-                  proxyDecorator: (child, index, animation) => Material(
-                    elevation: 2,
-                    borderRadius: BorderRadius.circular(16),
-                    child: child,
-                  ),
-                  itemBuilder: (context, index) => _buildMcpConfigCard(
-                    entry,
-                    configsByGroup[group.id]![index],
-                    index,
-                  ),
-                ),
-              ),
-          ],
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _McpSectionHeader(
-                      title: AppLocalizations.of(context)!.providerBuiltinTools,
-                      description: AppLocalizations.of(context)!
-                          .providerBuiltinToolsDescription,
-                      count: _builtinToolDefinitions.length - 1,
+              if ((_expandedMcpGroups[group.id] ?? true) &&
+                  (configsByGroup[group.id]?.isNotEmpty ?? false))
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverReorderableList(
+                    itemCount: configsByGroup[group.id]!.length,
+                    onReorderItem: (oldIndex, newIndex) =>
+                        _reorderMcpGroupConfigs(
+                      entry,
+                      group.id,
+                      oldIndex,
+                      newIndex,
+                    ),
+                    proxyDecorator: (child, index, animation) => Material(
+                      elevation: 2,
+                      borderRadius: BorderRadius.circular(16),
+                      child: child,
+                    ),
+                    itemBuilder: (context, index) => _buildMcpConfigCard(
+                      entry,
+                      configsByGroup[group.id]![index],
+                      index,
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => setState(
-                        () => _builtinToolsExpanded = !_builtinToolsExpanded),
-                    icon: Icon(_builtinToolsExpanded
-                        ? Icons.expand_less
-                        : Icons.expand_more),
-                  ),
-                ],
+                ),
+            ],
+          if (widget.showTodoOnly || widget.groupId == null)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _McpSectionHeader(
+                        title:
+                            AppLocalizations.of(context)!.providerBuiltinTools,
+                        description: AppLocalizations.of(context)!
+                            .providerBuiltinToolsDescription,
+                        count: builtinDetailTools.length,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(
+                        () => _builtinToolsExpanded = !_builtinToolsExpanded,
+                      ),
+                      icon: Icon(
+                        _builtinToolsExpanded
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           if (_builtinToolsExpanded)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final definition = _builtinToolDefinitions
-                      .where((definition) => definition.name != 'web_search')
-                      .elementAt(index);
+                  final definition = builtinDetailTools.elementAt(index);
                   return _buildBuiltinToolCard(definition);
-                }, childCount: _builtinToolDefinitions.length - 1),
+                }, childCount: builtinDetailTools.length),
               ),
             ),
           const SliverPadding(padding: EdgeInsets.all(20)),
@@ -892,6 +1108,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
   }
 
   Widget _buildBuiltinToolCard(ToolDefinition definition) {
+    final state = ref.watch(providerEntriesProvider);
+    final enabled = !state.disabledBuiltinToolNames.contains(definition.name);
     return _McpConfigCard(
       key: ValueKey('builtin_tool_${definition.name}'),
       isMcp: true,
@@ -909,12 +1127,462 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       onSettings: () => _showBuiltinToolDetails(definition),
       onDelete: null,
       onTest: () => _testBuiltinTool(definition),
-      enabled: true,
+      enabled: enabled,
+      showTypeBadges: widget.showTypeBadges,
+      onEnabledChanged: (value) => ref
+          .read(providerEntriesProvider.notifier)
+          .setBuiltinToolEnabled(definition.name, value),
       onTap: () => _showBuiltinToolDetails(definition),
     );
   }
 
-  @override
+  Future<void> _syncLegacyLlmAccountConfig(AiGatewayAccount account) async {
+    final state = ref.read(providerEntriesProvider);
+    final entry = state.entries.where((item) => item.type == 'llm').firstOrNull;
+    if (entry == null ||
+        !entry.configs.any((config) => config.id == account.id)) {
+      return;
+    }
+    final configs = entry.configs.map((config) {
+      if (config.id != account.id) return config;
+      final raw = config.toMap()
+        ..['providerName'] = account.displayName
+        ..['connectorType'] = account.connectorType
+        ..['authType'] = account.authType
+        ..['apiProtocol'] = config.apiProtocol ??
+            apiProtocolFromLegacyEndpointType(config.endpointType)
+        ..['endpointType'] = legacyEndpointTypeForApiProtocol(
+          config.apiProtocol ??
+              apiProtocolFromLegacyEndpointType(config.endpointType),
+        )
+        ..['models'] = account.models.map((model) {
+          final modelConfig = Map<String, dynamic>.from(model.config)
+            ..['id'] = model.id
+            ..['name'] = model.displayName
+            ..['modelId'] = model.upstreamModelId
+            ..['capabilities'] = Map<String, dynamic>.from(
+              model.capabilities,
+            )
+            // Legacy imports default these two capabilities to true.
+            // Mark account-edited rows so an omitted value stays unknown.
+            ..['accountCapabilitiesEdited'] = true;
+          final streaming = model.capabilities['streaming'];
+          if (streaming is bool) {
+            modelConfig['supportStream'] = streaming;
+          } else {
+            modelConfig.remove('supportStream');
+          }
+          final instruction = model.capabilities['instruction'];
+          if (instruction is bool) {
+            modelConfig['supportInstruction'] = instruction;
+          } else {
+            modelConfig.remove('supportInstruction');
+          }
+          return modelConfig;
+        }).toList();
+      final endpoint = account.endpointConfig['baseUrl'] ??
+          account.endpointConfig['host'] ??
+          account.endpointConfig['apiBase'];
+      raw['host'] = endpoint is String ? endpoint : '';
+      for (final key in const ['baseUrl', 'apiBase']) {
+        final value = account.endpointConfig[key];
+        if (value is String && value.isNotEmpty) {
+          raw[key] = value;
+        } else {
+          raw.remove(key);
+        }
+      }
+      return syncLegacyLlmAccountCredentialReference(
+        ProviderConfigItem.fromMap(raw),
+        account,
+      );
+    }).toList(growable: false);
+    await ref.read(providerEntriesProvider.notifier).update(
+          entry.id,
+          ProviderEntry(
+            id: entry.id,
+            type: entry.type,
+            name: entry.name,
+            enabled: entry.enabled,
+            legacyFields: entry.legacyFields,
+            configs: configs,
+          ),
+        );
+  }
+
+  Future<void> _removeLegacyLlmAccountConfig(AiGatewayAccount account) async {
+    final state = ref.read(providerEntriesProvider);
+    final next = removeLegacyLlmAccountSourceConfigsById(
+      state,
+      accountId: account.id,
+      endpointConfig: account.endpointConfig,
+    );
+    if (identical(next, state)) return;
+    final notifier = ref.read(providerEntriesProvider.notifier);
+    for (final updated in next.entries) {
+      final previous =
+          state.entries.where((entry) => entry.id == updated.id).firstOrNull;
+      if (previous != null && !identical(previous, updated)) {
+        await notifier.update(updated.id, updated);
+      }
+    }
+  }
+
+  Widget _buildMediaProviderSurface(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final groups = <String, List<({int index, ProviderConfigItem config})>>{};
+    for (var index = 0; index < entry.configs.length; index++) {
+      final config = entry.configs[index];
+      final brand = _mediaBrandLabel(config, l10n);
+      groups.putIfAbsent(brand, () => []).add((index: index, config: config));
+    }
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final visibleGroups = groups.entries.where((group) {
+      return query.isEmpty ||
+          group.key.toLowerCase().contains(query) ||
+          group.value.any(
+            (item) =>
+                item.config.host.toLowerCase().contains(query) ||
+                item.config.models.any(
+                  (model) =>
+                      model.name.toLowerCase().contains(query) ||
+                      model.modelId.toLowerCase().contains(query),
+                ),
+          );
+    }).toList();
+
+    return Scaffold(
+      body: SafeArea(
+        child: ProviderSurfacesShell(
+          title: providerEntryDisplayName(entry, l10n),
+          onBack: () => Navigator.maybePop(context),
+          onAdd: () => _addConfig(),
+          onAddModel: () {
+            final candidates = entry.configs;
+            if (candidates.isNotEmpty) {
+              final matching = candidates
+                  .where((config) => config.id == _surfaceModelFilter)
+                  .firstOrNull;
+              _addModelForConfig((matching ?? candidates.first).id);
+            } else {
+              _addConfig();
+            }
+          },
+          providersBuilder: (_) => Column(
+            children: [
+              ProviderSurfaceSearchField(
+                controller: _surfaceSearch,
+                hintText: l10n.providerSurfacesSearchProviders,
+              ),
+              Expanded(
+                child: visibleGroups.isEmpty
+                    ? Center(child: Text(l10n.providerSurfacesNoResults))
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        children: [
+                          for (final group in visibleGroups)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: ProviderGroupCard(
+                                name: group.key,
+                                accountCount: group.value.length,
+                                logo: const Icon(Icons.dns_outlined),
+                                expanded: !_collapsedProviderGroups.contains(
+                                  group.key,
+                                ),
+                                onToggle: () => setState(() {
+                                  if (!_collapsedProviderGroups.add(
+                                    group.key,
+                                  )) {
+                                    _collapsedProviderGroups.remove(group.key);
+                                  }
+                                }),
+                                children: [
+                                  for (final item in group.value)
+                                    ProviderAccountRow(
+                                      title: item.config.providerName.isEmpty
+                                          ? l10n.providerUnnamed
+                                          : item.config.providerName,
+                                      authSummary:
+                                          item.config.credentialRef != null ||
+                                                  item.config.key.isNotEmpty
+                                              ? l10n.providerSurfacesApiKey
+                                              : l10n.mediaProviderNoCredential,
+                                      modelCount: item.config.models.length,
+                                      enabled: item.config.enabled,
+                                      onTap: () =>
+                                          _editConfigById(item.config.id),
+                                      onMenu: () => _showMediaAccountMenu(
+                                        entry,
+                                        item.config.id,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+          modelsBuilder: (_) => _buildMediaModels(entry),
+        ),
+      ),
+    );
+  }
+
+  void _editConfigById(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index >= 0) _editConfig(index);
+  }
+
+  void _addModelForConfig(String configId) {
+    final entry = _entry;
+    if (entry == null) return;
+    final index = entry.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProviderConfigDetailPage(
+          entryId: widget.entryId,
+          configIndex: index,
+          initialAddModel: true,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  Future<void> _showMediaAccountMenu(
+    ProviderEntry entry,
+    String configId,
+  ) async {
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final l10n = AppLocalizations.of(context)!;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SwitchListTile(
+              title: Text(l10n.providerEnabled),
+              value: entry.configs[configIndex].enabled,
+              onChanged: (value) async {
+                await _setMediaConfigEnabled(entry.id, configId, value);
+                if (sheetContext.mounted) Navigator.pop(sheetContext);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: Text(l10n.providerEditSettings),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.network_check),
+              title: Text(l10n.providerConnectivityTest),
+              onTap: () => Navigator.pop(sheetContext, 'test'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(l10n.providerDeleteTooltip),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final current = _entry;
+    final currentIndex =
+        current?.configs.indexWhere((config) => config.id == configId) ?? -1;
+    if (current == null || currentIndex < 0) return;
+    switch (action) {
+      case 'edit':
+        _openSettingsPanel(currentIndex);
+      case 'test':
+        _testProviderConnectivity(currentIndex);
+      case 'delete':
+        _deleteConfig(currentIndex);
+    }
+  }
+
+  Future<void> _setMediaConfigEnabled(
+    String entryId,
+    String configId,
+    bool enabled,
+  ) async {
+    final current = _entry;
+    if (current == null || current.id != entryId) return;
+    final index = current.configs.indexWhere((config) => config.id == configId);
+    if (index < 0) return;
+    final configs = current.configs.map((config) => config.copy()).toList();
+    configs[index].enabled = enabled;
+    await ref.read(providerEntriesProvider.notifier).update(
+          current.id,
+          ProviderEntry(
+            id: current.id,
+            type: current.type,
+            name: current.name,
+            configs: configs,
+            enabled: current.enabled,
+            legacyFields: current.legacyFields,
+          ),
+          requirePersistence: true,
+        );
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildMediaModels(ProviderEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final query = _surfaceSearch.text.trim().toLowerCase();
+    final labelsByConfigId = _mediaFilterLabels(entry.configs);
+    final filters = <String>['', ...entry.configs.map((config) => config.id)];
+    final filterLabels = <String, String>{
+      '': l10n.providerConfigurationHeading,
+      ...labelsByConfigId,
+    };
+    final selected = filters.contains(_surfaceModelFilter)
+        ? _surfaceModelFilter
+        : filters.first;
+    final configs = entry.configs.where((config) {
+      if (selected.isNotEmpty && config.id != selected) {
+        return false;
+      }
+      return query.isEmpty ||
+          config.providerName.toLowerCase().contains(query) ||
+          config.models.any(
+            (model) =>
+                model.name.toLowerCase().contains(query) ||
+                model.modelId.toLowerCase().contains(query),
+          );
+    }).toList();
+    return Column(
+      children: [
+        ProviderModelControls(
+          searchController: _surfaceSearch,
+          filters: filters,
+          filterLabels: filterLabels,
+          selectedFilter: selected,
+          onFilterChanged: (value) =>
+              setState(() => _surfaceModelFilter = value),
+        ),
+        Expanded(
+          child: configs.isEmpty ||
+                  configs.every(
+                    (config) => config.models
+                        .where(
+                          (model) =>
+                              query.isEmpty ||
+                              model.name.toLowerCase().contains(query) ||
+                              model.modelId.toLowerCase().contains(query),
+                        )
+                        .isEmpty,
+                  )
+              ? Center(
+                  child: Text(
+                    entry.configs.isNotEmpty && query.isEmpty
+                        ? l10n.providerNoModels
+                        : l10n.providerSurfacesNoResults,
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: [
+                    for (final config in configs)
+                      for (final model in config.models.where(
+                        (model) =>
+                            query.isEmpty ||
+                            model.name.toLowerCase().contains(query) ||
+                            model.modelId.toLowerCase().contains(query),
+                      ))
+                        ListTile(
+                          leading: const Icon(Icons.smart_toy_outlined),
+                          title: ConstrainedText(
+                            model.name.isEmpty ? model.modelId : model.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: ConstrainedText(
+                            '${config.providerName} · ${model.modelId}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _editModelForConfig(config.id, model),
+                        ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Map<String, String> _mediaFilterLabels(List<ProviderConfigItem> configs) {
+    final byBaseLabel = <String, List<ProviderConfigItem>>{};
+    for (final config in configs) {
+      final name = config.providerName.isEmpty
+          ? AppLocalizations.of(context)!.providerUnnamed
+          : config.providerName;
+      final host = Uri.tryParse(config.host.trim())?.host;
+      final baseLabel = host == null || host.isEmpty ? name : '$name · $host';
+      byBaseLabel.putIfAbsent(baseLabel, () => []).add(config);
+    }
+    return {
+      for (final group in byBaseLabel.entries)
+        for (var index = 0; index < group.value.length; index++)
+          group.value[index].id: group.value.length == 1
+              ? group.key
+              : '${group.key} · ${index + 1}',
+    };
+  }
+
+  String _mediaBrandLabel(ProviderConfigItem config, AppLocalizations l10n) {
+    final connector = config.typeConfig['providerConnectorType'] as String? ??
+        config.typeConfig['credentialConnector'] as String?;
+    return switch (connector) {
+      'openai-api' => 'OpenAI',
+      'openai-compatibility' => 'OpenAI-compatible endpoint',
+      _ => config.providerName.trim().isEmpty
+          ? l10n.providerUnnamed
+          : config.providerName.trim(),
+    };
+  }
+
+  void _editModelForConfig(String configId, ModelConfig model) {
+    final entry = _entry;
+    if (entry == null) return;
+    final configIndex = entry.configs.indexWhere(
+      (config) => config.id == configId,
+    );
+    if (configIndex < 0) return;
+    final modelIndex = entry.configs[configIndex].models.indexWhere(
+      (candidate) => candidate.id == model.id,
+    );
+    if (modelIndex >= 0) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProviderConfigDetailPage(
+            entryId: widget.entryId,
+            configIndex: configIndex,
+            initialModelConfigId:
+                entry.configs[configIndex].models[modelIndex].id,
+          ),
+        ),
+      );
+    }
+  }
+
   Widget build(BuildContext context) {
     final entriesState = ref.watch(providerEntriesProvider);
     final entry = widget.entryId == kBuiltinWebSearchEntryId
@@ -922,33 +1590,50 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         : entriesState.entries.where((e) => e.id == widget.entryId).firstOrNull;
     if (entry == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: ConstrainedText(
-            AppLocalizations.of(context)!.providerConfigTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+        appBar: widget.showAppBar
+            ? AppBar(
+                title: ConstrainedText(
+                  AppLocalizations.of(context)!.providerConfigTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              )
+            : null,
         body: Center(
           child: Text(AppLocalizations.of(context)!.providerNotFound),
         ),
       );
     }
+    if (entry.type == 'llm' &&
+        !entriesState.llmCredentialMigrationUnavailable &&
+        !entriesState.llmModelGroupCatalogUnavailable) {
+      return LlmAccountManagementPage(
+        onConfigurationChanged: () =>
+            ref.read(providerEntriesProvider.notifier).load(),
+        onAccountSaved: _syncLegacyLlmAccountConfig,
+        onAccountDeleted: _removeLegacyLlmAccountConfig,
+      );
+    }
     if (entry.type == 'mcp') {
       return _buildMcpGroupsPage(entry, entriesState.mcpGroups);
+    }
+    if (const {'ocr', 'asr', 'tts'}.contains(entry.type)) {
+      return _buildMediaProviderSurface(entry);
     }
     final isBuiltinWebSearch = entry.id == kBuiltinWebSearchEntryId;
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: ConstrainedText(
-          providerEntryDisplayName(entry, AppLocalizations.of(context)!),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: ConstrainedText(
+                providerEntryDisplayName(entry, AppLocalizations.of(context)!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              centerTitle: true,
+            )
+          : null,
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -1227,6 +1912,7 @@ class _McpConfigCard extends StatelessWidget {
   final VoidCallback? onMove;
   final bool? enabled;
   final ValueChanged<bool>? onEnabledChanged;
+  final bool showTypeBadges;
   final VoidCallback onTap;
 
   const _McpConfigCard({
@@ -1249,6 +1935,7 @@ class _McpConfigCard extends StatelessWidget {
     this.onMove,
     this.enabled,
     this.onEnabledChanged,
+    this.showTypeBadges = true,
     required this.onTap,
   });
 
@@ -1278,14 +1965,14 @@ class _McpConfigCard extends StatelessWidget {
             fontSize: 14,
           ),
         ) +
-        (isVendor
+        (showTypeBadges && isVendor
             ? 6 +
                 measureLabel(
                   l10n.providerBuiltinBadge,
                   inheritedTextStyle.copyWith(fontSize: 11),
                 )
             : 0) +
-        (integrationType.isNotEmpty
+        (showTypeBadges && integrationType.isNotEmpty
             ? 6 +
                 measureLabel(
                   integrationType,
@@ -1301,25 +1988,18 @@ class _McpConfigCard extends StatelessWidget {
         4 +
         24;
     final leadingWidth = 24 + 8 + (isMcp ? 0 : 22 + 14);
-    final minimumReadableTitleWidth = 48.0;
+    final minimumReadableTitleWidth = 120.0;
     final trailingActions = <Widget>[
       if (onSettings != null)
         IconButton(
-          icon: Icon(
-            settingsIcon,
-            size: 20,
-            color: cs.onSurfaceVariant,
-          ),
+          icon: Icon(settingsIcon, size: 20, color: cs.onSurfaceVariant),
           onPressed: onSettings,
           tooltip: settingsTooltip ?? AppLocalizations.of(context)!.appSettings,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
         ),
       if (enabled != null && onEnabledChanged != null)
-        Switch.adaptive(
-          value: enabled!,
-          onChanged: onEnabledChanged,
-        ),
+        Switch.adaptive(value: enabled!, onChanged: onEnabledChanged),
       if (onTest != null)
         IconButton(
           icon: const Icon(Icons.network_check, size: 20),
@@ -1345,11 +2025,7 @@ class _McpConfigCard extends StatelessWidget {
       if (onDelete != null) ...[
         const SizedBox(width: 4),
         IconButton(
-          icon: Icon(
-            Icons.delete_outline,
-            size: 20,
-            color: cs.error,
-          ),
+          icon: Icon(Icons.delete_outline, size: 20, color: cs.error),
           onPressed: onDelete,
           tooltip: AppLocalizations.of(context)!.providerDeleteTooltip,
           padding: EdgeInsets.zero,
@@ -1413,7 +2089,7 @@ class _McpConfigCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (isVendor) ...[
+                                if (showTypeBadges && isVendor) ...[
                                   ConstrainedText(
                                     AppLocalizations.of(context)!
                                         .providerBuiltinBadge,
@@ -1425,7 +2101,8 @@ class _McpConfigCard extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
-                                if (integrationType.isNotEmpty) ...[
+                                if (showTypeBadges &&
+                                    integrationType.isNotEmpty) ...[
                                   ConstrainedText(
                                     integrationType,
                                     style: TextStyle(
@@ -1438,40 +2115,43 @@ class _McpConfigCard extends StatelessWidget {
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 4),
-                            ConstrainedText(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (apiKeyHint != null &&
-                                apiKeyHint!.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                AppLocalizations.of(context)!
-                                    .providerApiKeyHint(apiKeyHint!),
+                            if (showTypeBadges) ...[
+                              const SizedBox(height: 4),
+                              ConstrainedText(
+                                subtitle,
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant
-                                      .withValues(alpha: 0.7),
-                                  fontStyle: FontStyle.italic,
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                              if (apiKeyHint != null &&
+                                  apiKeyHint!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  AppLocalizations.of(context)!
+                                      .providerApiKeyHint(apiKeyHint!),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
                             ],
                             if (mcpDescription != null &&
                                 mcpDescription!.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              ConstrainedText(
+                              Text(
                                 mcpDescription!,
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: cs.onSurfaceVariant,
                                 ),
-                                maxLines: 2,
+                                maxLines: showTypeBadges ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -1514,6 +2194,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final bool isExpanded;
   final ValueChanged<bool> onExpandedChanged;
+  final bool showBuiltinBadge;
 
   const _McpGroupHeaderCard({
     required this.group,
@@ -1524,6 +2205,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
     required this.onDelete,
     required this.isExpanded,
     required this.onExpandedChanged,
+    this.showBuiltinBadge = true,
   });
 
   @override
@@ -1564,7 +2246,7 @@ class _McpGroupHeaderCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      if (group.isBuiltin) ...[
+                      if (showBuiltinBadge && group.isBuiltin) ...[
                         ConstrainedText(
                           AppLocalizations.of(context)!.providerBuiltinBadge,
                           style: TextStyle(

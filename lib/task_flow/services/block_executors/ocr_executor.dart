@@ -10,6 +10,8 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/locale_provider.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/provider_config.dart';
+import '../../../ai_gateway/ai_gateway.dart';
+import '../../../services/llm_model_group_provider.dart';
 import '../../../providers/task_provider_shared.dart';
 import '../../../services/ocr_service.dart';
 import '../../../utils/http_timeout.dart';
@@ -38,6 +40,10 @@ String _localizedSafeOcrTaskError(
   required AppLocalizations localizations,
   Iterable<String> excludedValues = const [],
 }) {
+  var safeSummaryCandidate = error.toString();
+  while (safeSummaryCandidate.startsWith('Exception: ')) {
+    safeSummaryCandidate = safeSummaryCandidate.substring('Exception: '.length);
+  }
   final sanitized = OcrDiagnosticSnapshot.sanitizeStoredTaskError(
     error.toString(),
     excludedValues: excludedValues,
@@ -86,6 +92,34 @@ String _localizedSafeOcrTaskError(
       excludedValues: excludedValues,
     )) {
       return localizedError;
+    }
+  }
+
+  const safeFinishReasons = {
+    'unknown',
+    'stop',
+    'length',
+    'max_tokens',
+    'content_filter',
+    'function_call',
+    'tool_calls',
+  };
+  for (final locale in AppLocalizations.supportedLocales) {
+    final source = lookupAppLocalizations(locale);
+    for (final finishReason in safeFinishReasons) {
+      final summary = source.bgTaskOcrResultIncomplete(finishReason);
+      if (safeSummaryCandidate != summary && sanitized != summary) {
+        continue;
+      }
+      final localizedError = localizations.bgTaskOcrResultIncomplete(
+        finishReason,
+      );
+      if (!OcrDiagnosticSnapshot.containsCredential(
+        localizedError,
+        excludedValues: excludedValues,
+      )) {
+        return localizedError;
+      }
     }
   }
 
@@ -164,6 +198,7 @@ Future<String> executeOcrBlock({
 
   /// Shared Dio client for this request. The executor does not own or close it.
   Dio? ocrDio,
+  Future<AiGatewayFacade>? routingRuntime,
 }) async {
   final strings = localizations ?? appLocalizationsForLocale(null);
   final readableInputName = readableFlowInputName(
@@ -277,12 +312,29 @@ Future<String> executeOcrBlock({
     modelValue: model.typeConfig['requestSizeBudgetBytes'],
     providerValue: config.typeConfig['requestSizeBudgetBytes'],
   );
+  final selectedGroupId = llmModelGroupIdForConfig(config);
+  final isLegacyOcrConfig = selectedGroupId == null;
   final ocrConfig = OcrConfig(
     host: config.host,
     apiKey: config.key,
+    credentialRef: config.credentialRef,
+    credentialOrigin: config.typeConfig['credentialOrigin'] as String?,
+    credentialConnector: config.typeConfig['credentialConnector'] as String?,
+    credentialOwnerType: config.typeConfig['credentialOwnerType'] as String?,
     model: model.modelId,
     systemPrompt: strings.ocrDefaultSystemPrompt,
     requestSizeBudgetBytes: requestSizeBudgetBytes,
+    // An explicitly supplied Dio client is the caller's transport override.
+    // Keep it on the direct request path instead of routing around it through
+    // the shared connector runtime.
+    routingGroupId: ocrDio == null
+        ? selectedGroupId ?? llmOcrModelGroupIdForConfig(config.id, model.id)
+        : null,
+    routingLocalModelId: ocrDio == null ? model.id : null,
+    routingAccountId: ocrDio == null && isLegacyOcrConfig
+        ? llmOcrAccountIdForConfig(config.id)
+        : null,
+    routingDisplayName: '${config.providerName} · ${model.name}',
     typeConfig: model.typeConfig,
     customParams: model.customParams,
   );
@@ -513,6 +565,7 @@ Future<String> executeOcrBlock({
       final service = OcrService(
         config: ocrConfig,
         dio: ocrDio,
+        routingRuntime: routingRuntime,
         connectTimeout: connectTimeoutDefault,
         sendTimeout: sendTimeoutForBytes(
           sizeEstimator.encodedRequestSizeBytes(
