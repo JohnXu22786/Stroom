@@ -848,7 +848,10 @@ class FlowLaunchSnapshot {
                     ...config.toMap(),
                     ...Map<String, dynamic>.from(_resolvedCredentials(
                         configs.firstWhere((s) => s['id'] == config.id),
-                        config.toMap()) as Map),
+                        // Only the live run may hydrate secrets. Persisted
+                        // snapshots continue to use the redacted settings.
+                        config.toMap(redactCredentialFields: false)
+                          ..['key'] = config.key) as Map),
                     'models': [
                       for (final model in config.models)
                         if (references.contains((config.id, model.id)))

@@ -133,6 +133,9 @@ jobs:
               lib/services/assistant_catalog_transport_web.dart)
                 test_f="tests/services/assistant_catalog_transport_web_test.dart"
                 ;;
+              lib/services/omniroute_transport_web.dart)
+                test_f="tests/pages/llm_account_management_page_test.dart"
+                ;;
               lib/services/assistant_catalog_transport.dart|\
               lib/services/assistant_catalog_transport_io.dart|\
               lib/services/assistant_catalog_transport_stub.dart|\

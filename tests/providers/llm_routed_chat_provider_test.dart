@@ -218,22 +218,27 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
   @override
   final String provider;
   @override
-  Uri get authorizationEndpoint => Uri.https('$provider.invalid', '/authorize');
+  Uri get authorizationEndpoint => provider == 'gemini'
+      ? Uri.https('accounts.google.com', '/o/oauth2/v2/auth')
+      : Uri.https('$provider.invalid', '/authorize');
   @override
   String get clientId => 'test-$provider';
   @override
-  String get scope => 'fixture';
+  String get scope => provider == 'gemini'
+      ? 'https://www.googleapis.com/auth/cloud-platform'
+      : 'fixture';
   @override
   Future<String> exchange(String code, String verifier, Uri redirect) async {
     expect(code, 'test-code');
     expect(verifier.length, greaterThanOrEqualTo(43));
-    expect(redirect.path, '/auth/callback');
+    expect(redirect.path, expectedCallbackPath);
     final delay = nextExchange;
     nextExchange = null;
     await delay?.call();
     return 'private-$provider';
   }
 
+  String expectedCallbackPath = '/auth/callback';
   Future<void> Function()? nextExchange;
   Future<void> Function()? nextInspection;
   bool offline = false;
@@ -1159,7 +1164,7 @@ void main() {
               displayName: id,
               redirectUri: redirect,
               open: (uri) async {
-                expect(uri.host, '$id.invalid');
+                expect(uri.host, fixture.authorizationEndpoint.host);
                 expect(uri.queryParameters['code_challenge_method'], 'S256');
                 if (cancel) return null;
                 if (replay) return previous;
@@ -2076,11 +2081,15 @@ void main() {
         }));
         expect(paused.credentialRef, beforePause.credentialRef);
         expect(paused.status, LlmAccountStatus.paused);
+        // The default Gemini client uses Google's loopback callback.
+        final reconnectPath =
+            id == 'gemini' ? '/oauth2callback' : '/auth/callback';
+        fixture.expectedCallbackPath = reconnectPath;
         final reconnected = await runtime.oauthAuthorization.authorize(
           visible,
           openExternalAuthorization: (uri, callback, cancel) async {
             final target = Uri.parse(uri.queryParameters['redirect_uri']!);
-            expect(target.path, '/auth/callback');
+            expect(target.path, reconnectPath);
             callback.ignore();
             return target.replace(queryParameters: {
               'code': 'test-code',
@@ -2088,6 +2097,7 @@ void main() {
             });
           },
         );
+        fixture.expectedCallbackPath = redirect.path;
         expect(reconnected.authType, 'personal');
         expect(reconnected.id, id);
         final afterRenewal = (await accounts.getAccount(id))!;

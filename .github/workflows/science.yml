@@ -62,6 +62,11 @@ jobs:
           /usr/bin/python3 tools/science/linux_test.py build/linux/x64/debug/bundle/lib/stroom_science
       - name: Test WebView2 or WKWebView
         if: matrix.target == 'windows' || matrix.target == 'macos'
+        env:
+          # Flutter only disables macOS app sandboxing for CI runs when
+          # `--ci` or LUCI_CI=True is set; GitHub runners cannot answer the
+          # sandbox consent prompt, so the app exits before attaching.
+          LUCI_CI: ${{ matrix.target == 'macos' && 'True' || 'False' }}
         run: flutter test --no-pub -d ${{ matrix.target }} integration_test/science_offline_test.dart
       - name: Test iOS WKWebView
         if: matrix.target == 'ios'

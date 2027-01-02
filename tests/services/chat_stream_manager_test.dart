@@ -237,6 +237,7 @@ ChatMessage _userMsg(String content, [String? id]) {
 // ============================================================================
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   chatStreamManagerGroup1();
   chatStreamManagerGroup2();
   chatStreamManagerGroup3();

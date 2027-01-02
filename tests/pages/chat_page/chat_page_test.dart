@@ -77,6 +77,15 @@ List<ChatMessage> createTestMessages(int count) {
   return msgs;
 }
 
+Future<void> _revealModel(WidgetTester tester) async {
+  final model = find.byKey(const ValueKey('chat-model'));
+  if (model.evaluate().isEmpty) {
+    await tester.tap(find.byKey(const ValueKey('chat-input-hit-target')));
+    await tester.pumpAndSettle();
+  }
+  expect(model, findsOneWidget);
+}
+
 void main() {
   chatPageGroup1();
   chatPageGroup3();
@@ -246,6 +255,7 @@ void main() {
       // A legacy model-wide snapshot is backed up, not a chat edit.
       expect(container.read(customParamValuesProvider), isEmpty);
 
+      await _revealModel(tester);
       await tester.tap(find.text('Model B'));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.sort));
@@ -391,6 +401,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await _revealModel(tester);
         await tester.tap(find.text('shared').first);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -503,6 +514,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await _revealModel(tester);
         await tester.tap(find.text('shared').first);
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -586,6 +598,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await _revealModel(tester);
         expect(find.text('beta'), findsOneWidget);
         final container = ProviderScope.containerOf(
           tester.element(find.byType(ChatPage)),
@@ -610,6 +623,7 @@ void main() {
         // Closing and reopening rebuilds the panel from the persisted order.
         await tester.tapAt(const Offset(10, 10));
         await tester.pumpAndSettle();
+        await _revealModel(tester);
         expect(find.text('beta'), findsOneWidget);
         expect(container.read(reasoningEnabledProvider), isTrue);
         expect(container.read(reasoningEffortProvider), 'high');
@@ -761,6 +775,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await _revealModel(tester);
         await tester.tap(find.text('Shared name'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -772,6 +787,7 @@ void main() {
         await tester.tap(find.text('Shared name | OpenAI').last);
         await tester.pumpAndSettle();
 
+        await _revealModel(tester);
         await tester.tap(find.text('Shared name'));
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.sort));
@@ -873,6 +889,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer chip shows the first available model
+        await _revealModel(tester);
         expect(find.text('gpt-4o'), findsOneWidget);
 
         // Open the model panel and switch to the second model
@@ -980,6 +997,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Composer restores the conversation's own model
+        await _revealModel(tester);
         expect(find.text('gpt-4o'), findsOneWidget);
 
         // Switch to the second model
@@ -1093,6 +1111,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Assistant default wins over the stale global index 1.
+        await _revealModel(tester);
         expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );
@@ -1169,6 +1188,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 助手尚未加载：暂时落到列表第一个
+        await _revealModel(tester);
         expect(find.text('gpt-4o'), findsOneWidget);
 
         // 助手列表异步加载完成（空 → 非空）→ 恢复链补跑 → 助手默认生效
@@ -1263,6 +1283,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // First model in the list — the stale index 1 is ignored entirely.
+        await _revealModel(tester);
         expect(find.text('gpt-4o'), findsOneWidget);
       },
     );
@@ -1338,6 +1359,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Resolved through the absolute id, not the stale display name.
+        await _revealModel(tester);
         expect(find.text('claude-3.5-sonnet'), findsOneWidget);
       },
     );

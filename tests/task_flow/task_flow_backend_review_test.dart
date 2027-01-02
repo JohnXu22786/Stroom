@@ -847,6 +847,9 @@ void main() {
     final container = make(
         manager: manager,
         runner: (b, input, id, step) async => const FlowPayload.text('done'));
+    await container.read(providerEntriesProvider.notifier).ready;
+    // Preferences redact LLM credentials. Supply the live test state.
+    container.read(providerEntriesProvider.notifier).state = providers;
     final ids = await container
         .read(taskFlowExecutionServiceProvider)
         .launchFlowMany('flow', [const FlowRunInput(text: 'input')]);
@@ -914,6 +917,9 @@ void main() {
     await prefs.setString('provider_entries',
         jsonEncode(providers.entries.map((e) => e.toMap()).toList()));
     final container = make(manager: _Manager());
+    await container.read(providerEntriesProvider.notifier).ready;
+    // Preferences redact LLM credentials. Supply the live test state.
+    container.read(providerEntriesProvider.notifier).state = providers;
     final service = container.read(taskFlowExecutionServiceProvider);
     await expectLater(
         service.launchFlowMany('flow', [const FlowRunInput(text: 'input')]),

@@ -176,6 +176,8 @@ void main() {
         conversationsProvider.overrideWith((ref) => _FailingMessages(ref)),
     ]);
     await container.read(providerEntriesProvider.notifier).ready;
+    // Preferences redact LLM credentials. Supply the live test state.
+    container.read(providerEntriesProvider.notifier).state = providers;
   }
 
   Future<String> saveQueued(ProviderEntriesState providers,

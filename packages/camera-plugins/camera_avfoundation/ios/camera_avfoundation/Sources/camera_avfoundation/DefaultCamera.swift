@@ -268,7 +268,10 @@ final class DefaultCamera: NSObject, Camera {
   static func configureZeroShutterLag(_ output: CapturePhotoOutput) {
     if #available(iOS 17.0, *) {
       if output.isZeroShutterLagSupported && !output.isZeroShutterLagEnabled {
-        output.isZeroShutterLagEnabled = true
+        // `CapturePhotoOutput` is a non-class-bound protocol, so mutating a
+        // property through the `let` parameter does not compile. The concrete
+        // AVCapturePhotoOutput returned by `avOutput` is a reference type.
+        output.avOutput.isZeroShutterLagEnabled = true
       }
       os_log(
         "Photo zero shutter lag %@",
