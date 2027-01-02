@@ -2154,7 +2154,7 @@ void main() {
       lessThanOrEqualTo(general.top),
     );
     expect(
-      tester.getSemantics(find.byType(Switch).last).getSemanticsData().label,
+      tester.getSemantics(find.byType(Switch).first).getSemanticsData().label,
       contains('temperature'),
     );
     bool selected(String option) => tester
@@ -2234,10 +2234,10 @@ void main() {
 
     await activate(find.byKey(const ValueKey('chat-add')));
     await activate(find.text('Custom parameters'));
-    final empty = find.textContaining('No custom parameters');
-    await tester.ensureVisible(empty);
-    await tester.pumpAndSettle();
-    expect(empty, findsOneWidget);
+    // General parameters stay available even when the model configures no
+    // extra custom parameters.
+    expect(find.text('temperature'), findsOneWidget);
+    expect(find.textContaining('No custom parameters'), findsNothing);
     await activate(find.byIcon(Icons.arrow_back));
     expect(find.text('Attachments and settings'), findsOneWidget);
     await tester.binding.handlePopRoute();
@@ -2928,7 +2928,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('large French custom parameter explanation scrolls', (
+  testWidgets('large French general parameters scroll at 4x', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 640));
@@ -2944,12 +2944,15 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    final text = find.text(labels.chatCustomParamsNotConfigured);
-    final position = Scrollable.of(tester.element(text)).position;
+    final position = Scrollable.of(
+      tester.element(find.text('temperature')),
+    ).position;
     expect(position.maxScrollExtent, greaterThan(0));
     position.jumpTo(position.maxScrollExtent);
     await tester.pump();
-    expect(tester.getBottomLeft(text).dy, lessThanOrEqualTo(640));
+    final last = find.text('seed');
+    expect(last, findsOneWidget);
+    expect(tester.getBottomLeft(last).dy, lessThanOrEqualTo(640));
   });
 
   testWidgets(

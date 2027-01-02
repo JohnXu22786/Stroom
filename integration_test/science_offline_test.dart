@@ -28,6 +28,8 @@ void main() {
         disk: ScienceCache());
     addTearDown(() => renderer.forget({owner}));
     addTearDown(() => renderer.reset?.call());
+    // Cold WebView startup on CI runners can take longer than one render.
+    await worker.prepare('tex').timeout(const Duration(seconds: 90));
     await expectLater(
         renderer
             .render((language: 'tikz', source: r'\input{bad}', dark: false)),
@@ -78,5 +80,5 @@ void main() {
       final next = await worker.render('latex', 'a+b', false);
       expect(next, containsPair('png', isNotEmpty));
     }
-  });
+  }, semanticsEnabled: false);
 }

@@ -274,6 +274,14 @@ class _ChatPageState extends ConsumerState<ChatPage>
   bool _rootRouteVisible = true;
   bool _routeCurrent = true;
 
+  /// A widget test or early startup may not have received a lifecycle event
+  /// yet. Treat that unknown state as resumed, matching the pre-merge chat
+  /// visibility defaults; explicit background states still hide the chat.
+  bool get _isAppLifecycleResumed {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
   void _setVisibleConversation(String? conversationId) {
     if (_registeredVisibleConversationId == conversationId) return;
     _registeredVisibleConversationId = conversationId;
@@ -286,7 +294,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         _rootRouteVisible &&
         _routeCurrent &&
         ref.read(selectedPageProvider) == AppPage.chat &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+        _isAppLifecycleResumed;
     final activeId = isVisible ? ref.read(activeConversationIdProvider) : null;
     final conversationId = activeId != null &&
             ref
@@ -962,7 +970,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         _rootRouteVisible &&
         _routeCurrent &&
         _appIsResumed &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+        _isAppLifecycleResumed;
     _scheduleVisibleConversationSync();
     ref.listen(activeConversationIdProvider, (previous, next) {
       _syncVisibleConversationRegistration();

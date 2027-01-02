@@ -11,6 +11,8 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 
+import '../provider_test_store.dart';
+
 /// 预设一个含两个供应商三个模型的 LLM 配置。
 String _llmEntriesJson() => jsonEncode([
       {
@@ -70,7 +72,8 @@ Widget _buildSettingsTestApp() {
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         notifier.load();
         return notifier;
       }),

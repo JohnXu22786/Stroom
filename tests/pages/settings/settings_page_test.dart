@@ -32,6 +32,7 @@ import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 import '../../qa/round14_qa_font_loader.dart';
+import '../provider_test_store.dart';
 
 /// Builds the SettingsPage test app without notification override.
 /// Used by ASR / OCR / license groups.
@@ -43,7 +44,8 @@ Widget _buildSettingsTestApp({
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         // load() is normally called in the provider factory, so we call it here too.
         notifier.load();
         return notifier;
@@ -67,6 +69,14 @@ Widget _buildSettingsTestApp({
 Future<void> _scrollSettingsToEnd(WidgetTester tester) async {
   await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
   await tester.pumpAndSettle();
+}
+
+// Indeterminate update progress indicators never settle, so scrolling tests
+// that render one must pump a bounded duration instead of pumpAndSettle.
+Future<void> _scrollSettingsToEndWithoutSettling(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> _openSettingsDestination(WidgetTester tester, String title) async {
@@ -381,7 +391,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Task Completion Notifications'), findsOneWidget);
+    expect(find.text('System notifications'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     SharedPreferences.setMockInitialValues({});
@@ -402,7 +412,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('任务完成通知'), findsOneWidget);
+    expect(find.text('系统通知'), findsOneWidget);
   });
 
   testWidgets('denied iOS notification request stays disabled', (tester) async {
@@ -915,7 +925,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await _openSettingsDestination(tester, 'About Stroom');
-    await _scrollSettingsToEnd(tester);
+    await _scrollSettingsToEndWithoutSettling(tester);
 
     expect(find.text('Downloading update… 1.0 KB'), findsOneWidget);
     notifier.state = notifier.state.copyWith(downloadTotalBytes: 2048);
