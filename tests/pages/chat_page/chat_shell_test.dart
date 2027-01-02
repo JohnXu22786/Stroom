@@ -2944,19 +2944,17 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    final position = Scrollable.of(
-      tester.element(find.text('temperature')),
-    ).position;
+    final scrollable = Scrollable.of(tester.element(find.text('temperature')));
+    final position = scrollable.position;
     expect(position.maxScrollExtent, greaterThan(0));
+    // The rows build lazily and earlier rows scroll out of the tree, so keep
+    // the panel's scrollable element rather than re-finding it through text.
     await tester.scrollUntilVisible(
       find.text('seed'),
       200,
-      scrollable: find
-          .ancestor(
-            of: find.text('temperature'),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable: find.byElementPredicate(
+        (element) => element == scrollable.context,
+      ),
     );
     await tester.pumpAndSettle();
     final last = find.text('seed');
