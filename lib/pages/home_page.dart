@@ -35,7 +35,7 @@ import 'audio_separation_page.dart';
 import 'tts_create_page.dart';
 import 'mermaid_chart_page.dart';
 
-import 'package:visual_math/visual_math.dart';
+import 'stroom_math_page.dart';
 
 import 'anki_page.dart';
 
