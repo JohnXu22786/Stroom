@@ -764,3 +764,13 @@ jobs:
         run: flutter test --reporter expanded --platform chrome test/utils/tts_storage_service_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Upload golden failure images
+        if: ${{ failure() && steps.ready.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures-${{ matrix.group }}
+          path: |
+            tests/**/failures
+            test/**/failures
+          if-no-files-found: ignore
+          retention-days: 2
