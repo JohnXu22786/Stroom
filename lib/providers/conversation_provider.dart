@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../widgets/science/science_renderer.dart';
 import '../models/assistant.dart';
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
@@ -21,14 +22,16 @@ import '../services/storage_service.dart';
 import '../utils/web_file_store.dart';
 import 'assistant_provider.dart';
 import 'locale_provider.dart';
+import 'chat_stream_provider.dart' show streamingConversationsProvider;
+import 'temporary_conversation_settings_provider.dart'
+    show loadTemporaryConversationDuration;
 
 part 'conversation_notifier_persistence.dart';
 part 'conversation_notifier_mutations.dart';
 
-/// 临时对话的倒计时长度：最近一次消息（或开启时）起 1 小时，
-/// 到期后对话自动删除。
+/// Legacy default retention used to interpret old duration-version records.
 const Duration kTemporaryConversationDuration = Duration(hours: 1);
-const int kTemporaryConversationDurationVersion = 1;
+const int kTemporaryConversationDurationVersion = 2;
 
 // ============================================================================
 // Helper: auto-fix conversations with null assistantId
@@ -68,7 +71,10 @@ Future<bool> assignNullAssistantConversations(
     // Persist the fix
     if (changed) {
       final records = <dynamic>[
-        ...conversations.map((conversation) => conversation.toMap()),
+        ...conversations.map(
+          (conversation) =>
+              conversation.toMap(includeSkillContentSnapshots: true),
+        ),
         ...preservedRecords,
       ];
       await prefs.setString('conversations', jsonEncode(records));
@@ -115,7 +121,8 @@ Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
       }
     } on FormatException catch (e) {
       debugPrint(
-          'Ignoring malformed saved assistants while repairing chats: $e');
+        'Ignoring malformed saved assistants while repairing chats: $e',
+      );
       shouldBackUpAssistants = true;
     }
   }
@@ -169,6 +176,7 @@ class Conversation {
   int sortOrder;
   String? assistantId;
   String draftText;
+  List<InlineMessageReference> draftInlineReferences;
 
   /// 未发送的附件草稿（按对话隔离，与 [draftText] 一起持久化）。
   ///
@@ -268,16 +276,14 @@ class Conversation {
   /// 累计花费（美元）。每次请求完成后按模型价格累加。
   double totalCost = 0;
 
-  /// 是否为临时对话：开启后显示 1 小时倒计时，到期自动删除；
-  /// 每次产生对话都会重置倒计时（见 [temporaryExpiresAt]）。
+  /// 是否为临时对话：离开当前对话后开始保留倒计时，到期自动删除。
   bool isTemporary = false;
 
-  /// 临时对话的过期时间点（开启或最近一次产生对话时 +1 小时）。
-  /// [isTemporary] 为 true 时非空；关闭临时模式后置空。
+  /// 离开对话后保存的过期时间。临时对话当前可见时为空，表示计时尚未开始。
   DateTime? temporaryExpiresAt;
 
-  /// Remaining countdown time captured while an assistant response is active.
-  /// A non-null value pauses expiry and is reconciled on process restart.
+  /// Legacy remaining time captured while an assistant response was active.
+  /// A non-null value is reconciled on process restart.
   int? temporaryPausedRemainingMilliseconds;
 
   /// Stored expiry-duration version; older records omit this field.
@@ -286,13 +292,12 @@ class Conversation {
   /// In-memory signal for the header's one-shot success/activation feedback.
   int temporaryExpiryRevision = 0;
 
-  /// Restarts the one-hour window from [startedAt] for a temporary conversation.
-  void resetTemporaryExpiry(DateTime startedAt) {
+  /// Starts a fresh retention window when a temporary conversation is left.
+  void resetTemporaryExpiry(DateTime startedAt, Duration duration) {
     if (!isTemporary) return;
-    temporaryExpiresAt = startedAt.add(kTemporaryConversationDuration);
+    temporaryExpiresAt = startedAt.add(duration);
     temporaryExpiryVersion = kTemporaryConversationDurationVersion;
     temporaryPausedRemainingMilliseconds = null;
-    temporaryExpiryRevision++;
   }
 
   void pauseTemporaryExpiry(DateTime pausedAt) {
@@ -304,18 +309,14 @@ class Conversation {
     temporaryPausedRemainingMilliseconds = temporaryExpiresAt!
         .difference(pausedAt)
         .inMilliseconds
-        .clamp(0, kTemporaryConversationDuration.inMilliseconds);
+        .clamp(0, const Duration(hours: 24).inMilliseconds);
   }
 
-  void resumeTemporaryExpiry(DateTime resumedAt, {required bool successful}) {
+  void resumeTemporaryExpiry(DateTime resumedAt) {
     final remaining = temporaryPausedRemainingMilliseconds;
     if (!isTemporary || remaining == null) return;
-    if (successful) {
-      resetTemporaryExpiry(resumedAt);
-    } else {
-      temporaryExpiresAt = resumedAt.add(Duration(milliseconds: remaining));
-      temporaryPausedRemainingMilliseconds = null;
-    }
+    temporaryExpiresAt = resumedAt.add(Duration(milliseconds: remaining));
+    temporaryPausedRemainingMilliseconds = null;
   }
 
   Conversation({
@@ -328,6 +329,7 @@ class Conversation {
     this.sortOrder = 0,
     this.assistantId,
     this.draftText = '',
+    List<InlineMessageReference>? draftInlineReferences,
     List<Attachment>? draftAttachments,
     Set<String>? enabledMcpToolNames,
     this.hasExplicitEnabledMcpTools = false,
@@ -352,18 +354,29 @@ class Conversation {
         updatedAt = updatedAt ?? DateTime.now(),
         messages = messages ?? [],
         enabledMcpToolNames = enabledMcpToolNames ?? {},
-        draftAttachments = draftAttachments ?? [];
+        draftAttachments = draftAttachments ?? [],
+        draftInlineReferences = draftInlineReferences ?? [];
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toMap({bool includeSkillContentSnapshots = false}) => {
         'id': id,
         'title': title,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
-        'messages': messages.map((m) => m.toMap()).toList(),
+        'messages': messages
+            .map(
+              (message) => message.toMap(
+                includeSkillContentSnapshots: includeSkillContentSnapshots,
+              ),
+            )
+            .toList(),
         'isPinned': isPinned,
         'sortOrder': sortOrder,
         if (assistantId != null) 'assistantId': assistantId,
         'draftText': draftText,
+        if (draftInlineReferences.isNotEmpty)
+          'draftInlineReferences': draftInlineReferences
+              .map((reference) => reference.toMap())
+              .toList(),
         // 草稿附件序列化时携带 base64Data：快照在 composer 侧已过滤
         // （仅图片的压缩产物），历史消息附件不走此路径不受影响。
         if (draftAttachments.isNotEmpty)
@@ -529,15 +542,15 @@ class Conversation {
     final titleRaw = map['title'];
     final assistantIdRaw = map['assistantId'];
     final draftRaw = map['draftText'];
+    final draftInlineReferencesRaw = map['draftInlineReferences'];
     final contextSummaryRaw = map['contextSummary'];
     final tailStartRaw = map['compactionTailStartId'];
     final titleAutoRaw = map['titleAutoGenerated'];
     final isPinnedRaw = map['isPinned'];
 
-    // 临时对话状态（防御性解析，缺省即普通对话）。isTemporary 与
-    // temporaryExpiresAt 必须成对出现（toggleTemporary 保证）：
-    // 数据损坏产生"isTemporary=true 但无过期时间"时搁置为普通对话，
-    // 否则会成为一个永不过期、且让 1 秒 tick 永不停止的记录。
+    // temporaryExpiresAt is absent while a temporary chat is visible. Keep
+    // isTemporary so startup recovery can start a deadline for records that
+    // were saved while the app was away from the conversation.
     final isTemporaryRaw = map['isTemporary'];
     DateTime? temporaryExpiresAt;
     final tempExpiresRaw = map['temporaryExpiresAt'];
@@ -548,8 +561,7 @@ class Conversation {
         temporaryExpiresAt = null;
       }
     }
-    final isTemporary = (isTemporaryRaw is bool && isTemporaryRaw) &&
-        temporaryExpiresAt != null;
+    final isTemporary = isTemporaryRaw is bool && isTemporaryRaw;
     final temporaryExpiryVersionRaw = map['temporaryExpiryVersion'];
     final temporaryExpiryVersion =
         temporaryExpiryVersionRaw is int ? temporaryExpiryVersionRaw : 0;
@@ -569,6 +581,14 @@ class Conversation {
       sortOrder: sortOrder,
       assistantId: assistantIdRaw is String ? assistantIdRaw : null,
       draftText: draftRaw is String ? draftRaw : '',
+      draftInlineReferences: draftInlineReferencesRaw is List
+          ? draftInlineReferencesRaw
+              .map(InlineMessageReference.fromMap)
+              .whereType<InlineMessageReference>()
+              .where((reference) =>
+                  draftRaw is String && reference.end <= draftRaw.length)
+              .toList()
+          : const <InlineMessageReference>[],
       draftAttachments: draftAttachments,
       enabledMcpToolNames: enabledMcpToolNames,
       hasExplicitEnabledMcpTools: hasExplicit,
@@ -642,10 +662,11 @@ typedef AttachmentRelink = ({
   String conversationId,
   String? messageId,
   Attachment before,
-  Attachment? after
+  Attachment? after,
 });
-final attachmentRelinkProvider =
-    StateProvider<AttachmentRelink?>((ref) => null);
+final attachmentRelinkProvider = StateProvider<AttachmentRelink?>(
+  (ref) => null,
+);
 
 final conversationSearchQueryProvider = StateProvider<String>((ref) => '');
 
@@ -667,6 +688,19 @@ final conversationsInitialLoadProvider = FutureProvider<void>((ref) async {
 });
 
 class ConversationsNotifier extends StateNotifier<List<Conversation>> {
+  final Map<
+      String,
+      ({
+        int token,
+        String text,
+        List<Attachment>? attachments,
+        List<InlineMessageReference>? references,
+      })> _teardownDrafts = {};
+  int _teardownDraftToken = 0;
+  final Map<String, int> _draftRevisionByConversation = {};
+  final Map<String, int> _temporaryVisibilityRequestById = {};
+  final Set<String> _visibleTemporaryConversationIds = {};
+  final Map<String, int> _temporaryGenerationHoldsById = {};
   final Ref _ref;
   @visibleForTesting
   final Future<bool> Function(
@@ -676,6 +710,8 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   )? corruptConversationBackupWriter;
   @visibleForTesting
   final Future<void> Function()? corruptConversationBackupAfterWrite;
+  @visibleForTesting
+  final Future<void> Function()? beforeConversationPersistForTesting;
   List<dynamic> _unparsedConversationRecords = [];
   String? _corruptConversationDataAwaitingBackup;
   String? _corruptConversationRecoveryGuard;
@@ -686,6 +722,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     this._ref, {
     @visibleForTesting this.corruptConversationBackupWriter,
     @visibleForTesting this.corruptConversationBackupAfterWrite,
+    @visibleForTesting this.beforeConversationPersistForTesting,
   }) : super([]);
 
   List<Conversation> get currentConversations => state;
@@ -751,6 +788,55 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
 
   Timer? _persistTimer;
 
+  /// Captures a composer snapshot without changing provider state. Composer
+  /// disposal can happen while Riverpod is finalizing a widget subtree, so the
+  /// snapshot is merged either in a later microtask or in this notifier's
+  /// final persistence pass.
+  int? stageDraftForTeardown(
+    String conversationId,
+    String draftText, {
+    List<Attachment>? draftAttachments,
+    List<InlineMessageReference>? draftInlineReferences,
+    int? expectedDraftRevision,
+  }) {
+    if (expectedDraftRevision != null &&
+        draftRevision(conversationId) != expectedDraftRevision) {
+      return null;
+    }
+    final token = ++_teardownDraftToken;
+    _teardownDrafts[conversationId] = (
+      token: token,
+      text: draftText,
+      attachments: draftAttachments,
+      references: draftInlineReferences,
+    );
+    return token;
+  }
+
+  /// Monotonic in-memory ownership revision; it does not imply durability.
+  int draftRevision(String conversationId) =>
+      _draftRevisionByConversation[conversationId] ?? 0;
+
+  /// Applies a staged snapshot after widget teardown and starts the normal
+  /// serialized persistence path. A newer draft mutation invalidates the token.
+  Future<void> flushStagedDraft(String conversationId, int token) async {
+    if (!mounted) return;
+    final staged = _teardownDrafts[conversationId];
+    if (staged == null || staged.token != token) return;
+    _teardownDrafts.remove(conversationId);
+    _updateDraft(
+      conversationId,
+      staged.text,
+      staged.attachments,
+      staged.references,
+    );
+    final saved = await _persistNowChecked();
+    if (!saved && mounted) {
+      // Retry current state, never restore the stale teardown payload.
+      await _persistNowChecked();
+    }
+  }
+
   /// Whether the initial async _load has completed at least once.
   /// Used to skip a no-op persist triggered before any data has loaded.
   bool _loadHasRun = false;
@@ -766,13 +852,34 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   void dispose() {
     _temporaryTimer?.cancel();
     _temporaryTimer = null;
+    // Merge only while the conversation still exists. This mutates the
+    // notifier-owned model before its final snapshot, without notifying
+    // Riverpod during provider teardown.
+    for (final entry in _teardownDrafts.entries) {
+      final index = state.indexWhere((c) => c.id == entry.key);
+      if (index < 0) continue;
+      final staged = entry.value;
+      final conversation = state[index];
+      conversation.draftText = staged.text;
+      conversation.draftInlineReferences = staged.references ??
+          (staged.text.isEmpty ? const [] : conversation.draftInlineReferences);
+      if (staged.attachments != null) {
+        conversation.draftAttachments = staged.attachments!;
+      }
+    }
+    _teardownDrafts.clear();
     _persistNow();
     super.dispose();
   }
 
   /// 存在临时对话时启动每秒 tick，全部消失后停止。
   void _syncTemporaryTimer() {
-    final hasTemporary = state.any((c) => c.isTemporary);
+    final hasTemporary = state.any(
+      (c) =>
+          c.isTemporary &&
+          (c.temporaryExpiresAt != null ||
+              c.temporaryPausedRemainingMilliseconds != null),
+    );
     if (hasTemporary) {
       if (_temporaryTimer != null) return;
       _temporaryTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -787,7 +894,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     }
   }
 
-  /// Deletes every temporary conversation whose 1h countdown has elapsed.
+  /// Deletes every temporary conversation whose retention countdown elapsed.
   /// Exposed for tests; the 1s timer calls it periodically at runtime.
   @visibleForTesting
   Future<void> checkTemporaryExpiryNow() => _checkTemporaryExpiry();
@@ -795,10 +902,13 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   Future<void> _checkTemporaryExpiry() async {
     final now = DateTime.now();
     final original = List<Conversation>.from(state);
+    final streamingIds = _ref.read(streamingConversationsProvider);
     final expired = state
         .where(
           (c) =>
               c.isTemporary &&
+              !streamingIds.contains(c.id) &&
+              (_temporaryGenerationHoldsById[c.id] ?? 0) == 0 &&
               c.temporaryPausedRemainingMilliseconds == null &&
               c.temporaryExpiresAt != null &&
               !c.temporaryExpiresAt!.isAfter(now),
@@ -854,7 +964,11 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       final originals = <AttachmentJson,
           ({Conversation chat, String? message, int index, Attachment file})>{};
       void capture(
-          Conversation c, String? message, int index, Attachment file) {
+        Conversation c,
+        String? message,
+        int index,
+        Attachment file,
+      ) {
         final json = file.toMap(includeBase64Data: true);
         entries.add((file: json, conversation: c.id));
         originals[json] = (chat: c, message: message, index: index, file: file);
@@ -874,111 +988,117 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       }
       if (entries.isEmpty || !mounted || !session.current) return;
       await AttachmentRecovery.run(
-          session: session,
-          live: entries,
-          apply: (changes) {
-            // Serialize only the selected fields into the latest on-disk
-            // snapshot. Do not invoke the normal stripped-history fallback.
-            final write = _persistQueue.then((_) async {
-              final prefs = await SharedPreferences.getInstance();
-              final source = prefs.getString('conversations');
-              if (!mounted || !session.current || source == null) return;
-              final generation = _persistRequestGeneration;
-              final edits = <RecoveryKey, RecoveryEdit>{};
-              var currentChats = state.toSet();
-              bool stillCurrent(AttachmentJson before) {
-                final original = originals[before]!;
-                final c = original.chat;
-                if (!mounted ||
-                    !currentChats.contains(c) ||
-                    original.file.base64Data != before['base64Data']) {
-                  return false;
-                }
-                return original.message == null
-                    ? c.draftAttachments.contains(original.file)
-                    : original.index < c.messages.length &&
-                        c.messages[original.index].id == original.message &&
-                        c.messages[original.index].attachments
-                            .contains(original.file);
-              }
-
-              changes.removeWhere((a, _) => !stillCurrent(a));
-              for (final change in changes.entries) {
-                final o = originals[change.key]!;
-                edits[(o.chat.id, o.message, o.file.id)] =
-                    (before: change.key, after: change.value);
-              }
-              if (edits.isEmpty || edits.length != changes.length) return;
-              final (next, matched) =
-                  await session.patchSnapshot(source, edits);
-              changes.removeWhere((a, _) {
-                final o = originals[a]!;
-                return !matched.contains((o.chat.id, o.message, o.file.id));
-              });
-              if (changes.isEmpty) return;
-              await session.revalidate(changes.values);
-              if (!mounted) return;
-              currentChats = state.toSet();
+        session: session,
+        live: entries,
+        apply: (changes) {
+          // Serialize only the selected fields into the latest on-disk
+          // snapshot. Do not invoke the normal stripped-history fallback.
+          final write = _persistQueue.then((_) async {
+            final prefs = await SharedPreferences.getInstance();
+            final source = prefs.getString('conversations');
+            if (!mounted || !session.current || source == null) return;
+            final generation = _persistRequestGeneration;
+            final edits = <RecoveryKey, RecoveryEdit>{};
+            var currentChats = state.toSet();
+            bool stillCurrent(AttachmentJson before) {
+              final original = originals[before]!;
+              final c = original.chat;
               if (!mounted ||
-                  !session.current ||
-                  generation != _persistRequestGeneration ||
-                  prefs.getString('conversations') != source ||
-                  !changes.keys.every(stillCurrent)) return;
-              try {
-                if (!await prefs.setString('conversations', next)) {
-                  throw StateError('Recovery save failed');
-                }
-              } catch (_) {
-                // The legacy plugin updates its memory cache before writing.
-                if (prefs.getString('conversations') == next) {
-                  await prefs.reload();
-                }
-                rethrow;
+                  !currentChats.contains(c) ||
+                  original.file.base64Data != before['base64Data']) {
+                return false;
               }
-              if (!mounted || generation != _persistRequestGeneration) return;
-              currentChats = state.toSet();
-              final copied = <Conversation>{};
-              final events = <AttachmentRelink>[];
-              for (final change in changes.entries) {
-                if (!stillCurrent(change.key)) continue;
-                final o = originals[change.key]!;
-                final c = o.chat;
-                final i = o.index;
-                final updated = [
-                  ...(i < 0 ? c.draftAttachments : c.messages[i].attachments)
-                ];
-                final after = change.value == null
-                    ? null
-                    : (Attachment.fromMap(change.value!)
-                      ..compressedCachePersisted =
-                          o.file.compressedCachePersisted);
-                if (after == null) {
-                  updated.remove(o.file);
-                } else {
-                  updated[updated.indexOf(o.file)] = after;
-                }
-                if (i < 0) {
-                  c.draftAttachments = updated;
-                } else {
-                  if (copied.add(c)) c.messages = [...c.messages];
-                  c.messages[i] =
-                      c.messages[i].withRecoveredAttachments(updated);
-                }
-                events.add((
-                  conversationId: c.id,
-                  messageId: o.message,
-                  before: o.file,
-                  after: after
-                ));
-              }
-              for (final event in events) {
-                _ref.read(attachmentRelinkProvider.notifier).state = event;
-              }
-              if (mounted) state = [...state];
+              return original.message == null
+                  ? c.draftAttachments.contains(original.file)
+                  : original.index < c.messages.length &&
+                      c.messages[original.index].id == original.message &&
+                      c.messages[original.index].attachments.contains(
+                        original.file,
+                      );
+            }
+
+            changes.removeWhere((a, _) => !stillCurrent(a));
+            for (final change in changes.entries) {
+              final o = originals[change.key]!;
+              edits[(o.chat.id, o.message, o.file.id)] = (
+                before: change.key,
+                after: change.value,
+              );
+            }
+            if (edits.isEmpty || edits.length != changes.length) return;
+            final (next, matched) = await session.patchSnapshot(source, edits);
+            changes.removeWhere((a, _) {
+              final o = originals[a]!;
+              return !matched.contains((o.chat.id, o.message, o.file.id));
             });
-            _persistQueue = write.catchError((Object _) {});
-            return write;
+            if (changes.isEmpty) return;
+            await session.revalidate(changes.values);
+            if (!mounted) return;
+            currentChats = state.toSet();
+            if (!mounted ||
+                !session.current ||
+                generation != _persistRequestGeneration ||
+                prefs.getString('conversations') != source ||
+                !changes.keys.every(stillCurrent)) return;
+            try {
+              if (!await prefs.setString('conversations', next)) {
+                throw StateError('Recovery save failed');
+              }
+            } catch (_) {
+              // The legacy plugin updates its memory cache before writing.
+              if (prefs.getString('conversations') == next) {
+                await prefs.reload();
+              }
+              rethrow;
+            }
+            if (!mounted || generation != _persistRequestGeneration) return;
+            currentChats = state.toSet();
+            final copied = <Conversation>{};
+            final events = <AttachmentRelink>[];
+            for (final change in changes.entries) {
+              if (!stillCurrent(change.key)) continue;
+              final o = originals[change.key]!;
+              final c = o.chat;
+              final i = o.index;
+              final updated = [
+                ...(i < 0 ? c.draftAttachments : c.messages[i].attachments),
+              ];
+              final after = change.value == null
+                  ? null
+                  : (Attachment.fromMap(change.value!)
+                    ..compressedCachePersisted =
+                        o.file.compressedCachePersisted);
+              if (after == null) {
+                updated.remove(o.file);
+              } else {
+                updated[updated.indexOf(o.file)] = after;
+              }
+              if (i < 0) {
+                // Recovery changes the provider-owned draft attachment
+                // identity. Invalidate any older staged composer snapshot.
+                _teardownDrafts.remove(c.id);
+                _draftRevisionByConversation[c.id] = draftRevision(c.id) + 1;
+                c.draftAttachments = updated;
+              } else {
+                if (copied.add(c)) c.messages = [...c.messages];
+                c.messages[i] = c.messages[i].withRecoveredAttachments(updated);
+              }
+              events.add((
+                conversationId: c.id,
+                messageId: o.message,
+                before: o.file,
+                after: after,
+              ));
+            }
+            for (final event in events) {
+              _ref.read(attachmentRelinkProvider.notifier).state = event;
+            }
+            if (mounted) state = [...state];
           });
+          _persistQueue = write.catchError((Object _) {});
+          return write;
+        },
+      );
     } catch (error) {
       debugPrint('Attachment recovery deferred: ${error.runtimeType}');
     }
@@ -987,16 +1107,26 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   /// Replace only the exact object inspected before the asynchronous picker.
   /// A concurrent edit or removal must not be resurrected.
   Future<bool> relinkAttachment(Attachment old, String verifiedPath) async {
-    final replacement =
-        old.copyWith(storagePath: verifiedPath, missingOriginal: false);
+    final replacement = old.copyWith(
+      storagePath: verifiedPath,
+      missingOriginal: false,
+    );
     bool replace(Attachment from, Attachment to) {
       if (!mounted) return false;
       for (final c in state) {
         final draft = c.draftAttachments.indexOf(from);
         if (draft >= 0) {
+          // A relink is a newer provider-owned draft mutation. Invalidate a
+          // staged composer snapshot so it cannot restore the old path.
+          _teardownDrafts.remove(c.id);
+          _draftRevisionByConversation[c.id] = draftRevision(c.id) + 1;
           c.draftAttachments = [...c.draftAttachments]..[draft] = to;
-          _ref.read(attachmentRelinkProvider.notifier).state =
-              (conversationId: c.id, messageId: null, before: from, after: to);
+          _ref.read(attachmentRelinkProvider.notifier).state = (
+            conversationId: c.id,
+            messageId: null,
+            before: from,
+            after: to,
+          );
           state = [...state];
           return true;
         }
@@ -1011,7 +1141,7 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
             conversationId: c.id,
             messageId: message.id,
             before: from,
-            after: to
+            after: to,
           );
           state = [...state];
           return true;
@@ -1043,9 +1173,11 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       final deleted = AttachmentStorage.deletionIdentities(att.storagePath);
       bool overlaps(String path) =>
           AttachmentStorage.deletionIdentities(path).any(deleted.contains);
-      if (state.expand(_filesOf).any((live) =>
-          overlaps(live.storagePath) ||
-          (live.thumbnailPath != null && overlaps(live.thumbnailPath!)))) {
+      if (state.expand(_filesOf).any(
+            (live) =>
+                overlaps(live.storagePath) ||
+                (live.thumbnailPath != null && overlaps(live.thumbnailPath!)),
+          )) {
         continue;
       }
       try {

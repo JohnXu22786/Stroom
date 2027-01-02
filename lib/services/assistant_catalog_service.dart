@@ -178,6 +178,7 @@ class AssistantCatalogService {
     final definition = RemoteAssistantDefinition.parse(
       source,
       format: entry.format,
+      sourceKey: catalogUri.toString(),
     );
     _validateCatalogMatch(entry, definition);
     return DownloadedRemoteAssistant(
@@ -199,7 +200,11 @@ class AssistantCatalogService {
     final bytes = await _getBytes(uri, expectedOrigin: uri);
     final source = utf8.decode(bytes, allowMalformed: false);
     final format = _formatForUri(uri, source);
-    final definition = RemoteAssistantDefinition.parse(source, format: format);
+    final definition = RemoteAssistantDefinition.parse(
+      source,
+      format: format,
+      sourceKey: uri.toString(),
+    );
     return DownloadedRemoteAssistant(
       catalogEntry: null,
       definition: definition,

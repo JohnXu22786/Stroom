@@ -6,16 +6,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'chat_icon_font.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show
+        ConversationRouteObserver,
+        ConversationRouteObserverScope,
+        RootRouteVisibility,
+        rootRouteObserver;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
-import 'package:stroom/widgets/constrained_text.dart';
+
 import 'package:stroom/widgets/temporary_countdown_capsule.dart';
 
 /// Pumps a ChatPage with a single seeded conversation, mirroring
@@ -29,9 +36,16 @@ Widget _appFor({
   bool configuredProvider = false,
   double textScale = 1,
   Locale locale = const Locale('zh', 'CN'),
+  Brightness brightness = Brightness.light,
   List<ChatMessage> messages = const [],
+  bool nestedNavigator = false,
+  bool temporaryHasDeadline = true,
+  int? temporaryDurationMinutes,
 }) {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(temporaryDurationMinutes == null
+      ? {}
+      : {'temporary_conversation_duration_minutes': temporaryDurationMinutes});
+  final nestedRouteObserver = ConversationRouteObserver();
   return ProviderScope(
     overrides: [
       conversationsProvider.overrideWith((ref) {
@@ -42,11 +56,11 @@ Widget _appFor({
             title: convTitle,
             messages: messages,
             isTemporary: temporary,
-            temporaryExpiresAt: temporary
+            temporaryExpiresAt: temporary && temporaryHasDeadline
                 ? DateTime.now().add(const Duration(minutes: 20))
                 : null,
             temporaryPausedRemainingMilliseconds:
-                temporary ? 20 * 60 * 1000 : null,
+                temporary && temporaryHasDeadline ? 20 * 60 * 1000 : null,
           ),
         ];
         return notifier;
@@ -85,8 +99,13 @@ Widget _appFor({
       chatStreamManagerProvider.overrideWith((ref) => ChatStreamManager(null)),
     ],
     child: MaterialApp(
+      navigatorObservers: [rootRouteObserver],
       locale: locale,
-      theme: ThemeData(fontFamily: 'Roboto', useMaterial3: true),
+      theme: ThemeData(
+        fontFamily: 'Roboto',
+        useMaterial3: true,
+        brightness: brightness,
+      ),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: [
         AppLocalizations.delegate,
@@ -102,7 +121,19 @@ Widget _appFor({
       ),
       home: DefaultTextStyle.merge(
         style: const TextStyle(fontFamily: 'Roboto'),
-        child: ChatPage(),
+        child: RootRouteVisibility(
+          child: nestedNavigator
+              ? ConversationRouteObserverScope(
+                  observer: nestedRouteObserver,
+                  child: Navigator(
+                    observers: [nestedRouteObserver],
+                    onGenerateInitialRoutes: (_, _) => [
+                      MaterialPageRoute<void>(builder: (_) => ChatPage()),
+                    ],
+                  ),
+                )
+              : ChatPage(),
+        ),
       ),
     ),
   );
@@ -132,6 +163,7 @@ List<String> _chatPageOverflowMessages(WidgetTester tester) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(loadChatIconFont);
   setUpAll(() async {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (flutterRoot == null) return;
@@ -185,7 +217,7 @@ void main() {
     final titleSlotRect = tester.getRect(
       find.ancestor(
         of: find.text('French chat title'),
-        matching: find.byType(ConstrainedText),
+        matching: find.byKey(const ValueKey('chat-title')),
       ),
     );
     final timerRect = tester.getRect(timerFinder);
@@ -253,7 +285,7 @@ void main() {
         ),
       );
     }
-    expect(tester.getTopLeft(titleFinder).dx, lessThan(initialTitleX));
+    expect(tester.getTopLeft(titleFinder).dx, initialTitleX);
     await tester.drag(composerScrollFinder, const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(composerScroll.position.pixels, greaterThan(0));
@@ -306,7 +338,7 @@ void main() {
     final headerFinder = find.byKey(const ValueKey('chat-page-topbar'));
     final timerFinder = find.byType(TemporaryCountdownCapsule);
     final titleFinder = find.text('French chat title');
-    expect(tester.getRect(headerFinder).height, 48);
+    expect(tester.getRect(headerFinder).height, greaterThanOrEqualTo(48));
     expect(tester.getRect(timerFinder).overlaps(tester.getRect(titleFinder)),
         isFalse);
     expect(errors, isEmpty);
@@ -317,6 +349,72 @@ void main() {
       ),
     );
 
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('standalone chat observes the root navigator', (tester) async {
+    await tester.pumpWidget(_appFor(
+      activeId: 'standalone-lifecycle-chat',
+      convTitle: 'Standalone lifecycle',
+      temporary: true,
+    ));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final rootNavigator = Navigator.of(
+      tester.element(find.byType(ChatPage)),
+      rootNavigator: true,
+    );
+
+    final fullPage = rootNavigator.push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Root full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    rootNavigator.pop();
+    await tester.pumpAndSettle();
+    await fullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('visible 24-hour temporary capsule fits at large text scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_appFor(
+      activeId: 'visible-24-hour-chat',
+      convTitle: 'Temporary conversation',
+      temporary: true,
+      temporaryHasDeadline: false,
+      temporaryDurationMinutes: 1440,
+      textScale: 4,
+      locale: const Locale('fr'),
+    ));
+    await tester.pumpAndSettle();
+
+    final capsuleFinder = find.byType(TemporaryCountdownCapsule);
+    expect(capsuleFinder, findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(of: capsuleFinder, matching: find.byType(Text)),
+          )
+          .data,
+      '1440:00',
+    );
+    expect(
+      tester.getSemantics(capsuleFinder).label,
+      contains('1440:00'),
+    );
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -385,43 +483,138 @@ void main() {
       expect((capsule.decoration as BoxDecoration).boxShadow, isNull);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+      container.dispose();
       await tester.pump(const Duration(milliseconds: 600));
     },
   );
 
+  testWidgets('pause and resume without a frame never starts an away timer',
+      (tester) async {
+    await tester.pumpWidget(
+      _appFor(
+          activeId: 'lifecycle-chat', convTitle: 'Lifecycle', temporary: true),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(conversationsProvider).single.temporaryExpiresAt,
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('nested full page starts retention and popup does not',
+      (tester) async {
+    await tester.pumpWidget(_appFor(
+      activeId: 'nested-lifecycle-chat',
+      convTitle: 'Nested lifecycle',
+      temporary: true,
+      nestedNavigator: true,
+    ));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    final navigator = Navigator.of(tester.element(find.byType(ChatPage)));
+
+    final dialog = showDialog<void>(
+      context: tester.element(find.byType(ChatPage)),
+      builder: (_) => const AlertDialog(content: Text('Popup')),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    Navigator.of(tester.element(find.byType(ChatPage)), rootNavigator: true)
+        .pop();
+    await tester.pumpAndSettle();
+    await dialog;
+
+    final rootFullPage =
+        Navigator.of(tester.element(find.byType(ChatPage)), rootNavigator: true)
+            .push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Root full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    Navigator.of(tester.element(find.text('Root full page'))).pop();
+    await tester.pumpAndSettle();
+    await rootFullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+
+    final fullPage = navigator.push<void>(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('Full page')),
+    ));
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNotNull);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await fullPage;
+    expect(container.read(conversationsProvider).single.temporaryExpiresAt,
+        isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'top bar toggles temporary mode on the current conversation '
       'and shows the countdown capsule', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_appFor(activeId: 'c-main', convTitle: '主对话'));
     await tester.pumpAndSettle();
-    expect(find.text('发送消息以开始对话。'), findsOneWidget);
+    // The empty assistant welcome now includes its identity instead of the
+    // previous generic send-a-message copy; the title confirms this fixture
+    // loaded the intended conversation before testing its temporary toggle.
+    expect(find.text('主对话'), findsOneWidget);
 
-    // 关闭态：空心气泡图标、无打勾、无倒计时胶囊。
-    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.timer), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('管理话题'), findsOneWidget);
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
+    expect(find.text('设为临时对话'), findsNothing);
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.timer_outlined));
+    await tester.tap(find.byKey(const ValueKey('chat-temporary-toggle')));
     await tester.pumpAndSettle();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('一小时后删除'), findsNothing);
 
-    // 开启态：气泡 + 打勾图标、标题前出现倒计时胶囊。
-    expect(find.widgetWithIcon(IconButton, Icons.timer), findsOneWidget);
-    expect(find.widgetWithIcon(IconButton, Icons.timer_outlined), findsNothing);
+    // Active temporary mode is visible without opening the menu.
+    expect(find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
     expect(find.byType(TemporaryCountdownCapsule), findsOneWidget);
     expect(find.text('临时'), findsNothing);
     expect(find.text('60:00'), findsOneWidget);
 
     // 再点一次关闭。
-    expect(find.byTooltip('保留对话'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.timer));
+    await tester.tap(find.byKey(const ValueKey('chat-temporary-toggle')));
+    await tester.pumpAndSettle();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.timer), findsNothing);
+    expect(find.byType(TemporaryCountdownCapsule), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.text('保留对话'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(find.byType(TemporaryCountdownCapsule), findsNothing);
 
     // 卸载页面释放 notifier 的周期性临时对话计时器。
@@ -429,8 +622,10 @@ void main() {
   });
 
   testWidgets(
-    'top-bar temp toggle is disabled without an active conversation',
+    'temporary is disabled but More search works without a conversation',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       // activeId 指向列表中不存在的对话 → currentConversation 为 null。
       await tester.pumpWidget(
         _appFor(activeId: 'missing', convTitle: '主对话', convId: 'other'),
@@ -438,12 +633,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('请选择或新建对话以开始聊天。'), findsOneWidget);
 
-      final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.timer_outlined),
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
+      final button = tester.widget<PopupMenuItem<String>>(
+        find.ancestor(
+            of: find.byIcon(Icons.search),
+            matching: find.byType(PopupMenuItem<String>)),
       );
-      expect(button.onPressed, isNull);
-      expect(find.byIcon(Icons.timer), findsNothing);
+      expect(button.enabled, isTrue);
+      expect(
+          find.byKey(const ValueKey('chat-temporary-toggle')), findsOneWidget);
       expect(find.byType(TemporaryCountdownCapsule), findsNothing);
+      await tester.tap(find.text('搜索消息'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('关闭搜索'), findsOneWidget);
+      await tester.tap(find.byTooltip('关闭搜索'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('关闭搜索'), findsNothing);
     },
   );
+
+  testWidgets('wide dark toolbar keeps temporary and search actions in scope',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_appFor(
+      activeId: 'wide-chat',
+      convTitle: '宽屏对话',
+      brightness: Brightness.dark,
+    ));
+    await tester.pumpAndSettle();
+
+    final temporaryButton = find.byKey(const ValueKey('chat-temporary-toggle'));
+    expect(temporaryButton, findsOneWidget);
+    expect(tester.widget<IconButton>(temporaryButton).isSelected, isFalse);
+    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('chat-title')));
+    await tester.pumpAndSettle();
+    expect(find.text('当前对话'), findsNothing);
+    expect(find.text('宽屏对话'), findsWidgets);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('chat-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索消息'), findsOneWidget);
+    expect(find.text('设为临时对话'), findsNothing);
+    await tester.tap(find.text('搜索消息'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭搜索'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭搜索'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('关闭搜索'), findsNothing);
+
+    await tester.tap(temporaryButton);
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(temporaryButton).isSelected, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

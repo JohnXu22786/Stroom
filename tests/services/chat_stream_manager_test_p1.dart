@@ -181,6 +181,43 @@ void chatStreamManagerGroup1() {
       manager.dispose();
     });
 
+    test('text appends flush first text and the final tail exactly once',
+        () async {
+      final container = ProviderContainer();
+      final manager = container.read(
+        Provider<ChatStreamManager>(
+          (ref) => ChatStreamManager.withRetryPolicy(ref: ref),
+        ),
+      );
+      final provider = _MockProvider([
+        [AIStreamEvent('first'), AIStreamEvent(' tail')],
+      ]);
+      manager.adapter.forceService(_makeChatService(provider));
+      final appends = <StreamingTextAppend>[];
+      final subscription = container.listen(
+        streamingTextAppendProvider('conv-text-cadence'),
+        (_, next) {
+          if (next != null) appends.add(next);
+        },
+      );
+      final owner = Object();
+      manager.attachStreamPage('conv-text-cadence', 'stream-text', owner);
+
+      await manager.startStreaming(
+        text: 'Hi',
+        convId: 'conv-text-cadence',
+        streamingMsgId: 'stream-text',
+        history: [],
+      );
+
+      expect(ChatStreamManager.textThrottleMs, 32);
+      expect(appends.map((append) => append.text), ['first', ' tail']);
+      expect(appends.map((append) => append.sequence), [0, 1]);
+      subscription.close();
+      manager.dispose();
+      container.dispose();
+    });
+
     test('network interruption after partial output adds a user continuation',
         () async {
       final manager =

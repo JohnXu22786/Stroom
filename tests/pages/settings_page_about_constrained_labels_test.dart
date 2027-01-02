@@ -55,9 +55,8 @@ Widget _buildApp({
       // These cases assert static layout and hit targets. Continuous clipped-
       // label motion is covered by ConstrainedText's own tests and QA preview.
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: disableAnimations,
-        ),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
         child: child!,
       ),
       home: const SettingsPage(),
@@ -76,7 +75,18 @@ void _setViewport(WidgetTester tester, Size size) {
 
 Future<void> _showAbout(WidgetTester tester, {required String label}) async {
   await tester.pumpAndSettle();
-  await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
+  final strings = AppLocalizations.of(
+    tester.element(find.byType(SettingsPage)),
+  )!;
+  final destination = find.text(strings.settingsDestinationAbout);
+  await tester.scrollUntilVisible(
+    destination,
+    180,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(destination);
+  await tester.pumpAndSettle();
+  await tester.tap(destination);
   await tester.pumpAndSettle();
   await tester.ensureVisible(find.text(label));
   await tester.pumpAndSettle();
@@ -136,27 +146,29 @@ void main() {
     },
   );
 
-  testWidgets('fitting English privacy title stays in the dialog with its icon',
-      (tester) async {
-    _setViewport(tester, const Size(800, 640));
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(_buildApp(locale: const Locale('en')));
-    await _showAbout(tester, label: 'Privacy Policy');
-    await tester.tap(find.text('Privacy Policy'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'fitting English privacy title stays in the dialog with its icon',
+    (tester) async {
+      _setViewport(tester, const Size(800, 640));
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(_buildApp(locale: const Locale('en')));
+      await _showAbout(tester, label: 'Privacy Policy');
+      await tester.tap(find.text('Privacy Policy'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Privacy Policy'), findsNWidgets(2));
-    expect(
-      find.ancestor(
-        of: find.text('Privacy Policy').last,
-        matching: find.byType(ConstrainedText),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byIcon(Icons.privacy_tip), findsNWidgets(2));
-    _expectLabelOverflow(tester, 'Privacy Policy', overflows: false);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Privacy Policy'), findsNWidgets(2));
+      expect(
+        find.ancestor(
+          of: find.text('Privacy Policy').last,
+          matching: find.byType(ConstrainedText),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.privacy_tip), findsNWidgets(2));
+      _expectLabelOverflow(tester, 'Privacy Policy', overflows: false);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'long French update status stays beside progress at narrow width',
@@ -197,8 +209,9 @@ void main() {
     },
   );
 
-  testWidgets('fitting English update status retains its full label',
-      (tester) async {
+  testWidgets('fitting English update status retains its full label', (
+    tester,
+  ) async {
     _setViewport(tester, const Size(800, 640));
     SharedPreferences.setMockInitialValues({});
     final notifier = _PendingUpdateNotifier();

@@ -28,7 +28,17 @@ void main() {
           brightness: Brightness.dark,
           useMaterial3: true,
         ),
-        home: const AssistantSelectionPage(),
+        home: Consumer(
+          builder: (context, ref, _) => Scaffold(
+            body: Center(
+              child: IconButton(
+                tooltip: AppLocalizations.of(context)!.assistantCreateNew,
+                onPressed: () => showCreateAssistantDialog(context, ref),
+                icon: const Icon(Icons.add),
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );

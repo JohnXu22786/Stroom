@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Ref;
 import 'package:flutter_riverpod/legacy.dart'
     show StateProvider, StateProviderFamily;
+import 'package:stroom/feedback/stroom_feedback.dart';
 import '../models/chat_event.dart';
 import '../models/chat_message.dart';
 import '../models/assistant.dart' show Assistant;
@@ -19,13 +20,14 @@ import '../providers/system_assistant_provider.dart';
 import '../providers/locale_provider.dart'
     show appLocalizationsForLocale, localeProvider;
 import '../providers/provider_config.dart';
+import '../ai_gateway/ai_gateway.dart' show AiGateway;
 import 'app_log_service.dart';
 import 'operation_log.dart';
 import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
 import 'attachment_storage.dart';
 import 'chat_service.dart' show ChatService;
-import 'package:stroom/feedback/stroom_feedback.dart';
+import 'skill_tool_service.dart' show kLoadSkillToolName;
 import 'context_manager.dart';
 import 'chat_retry_policy.dart'
     show
@@ -86,11 +88,11 @@ class ChatStreamManager {
   final Map<String, Map<Object, String>> _streamPageOwners = {};
 
   // ── Throttle constants ──
-  static const Duration _textThrottle = Duration(milliseconds: 200); // 5次/秒
+  static const Duration _textThrottle = Duration(milliseconds: 32);
   static const Duration _reasoningThrottle = Duration(milliseconds: 200);
 
   /// Public constant for testing / verification.
-  static const int textThrottleMs = 200;
+  static const int textThrottleMs = 32;
 
   // ── Periodic persistence interval ──
   static const Duration _persistInterval = Duration(seconds: 5);
@@ -123,7 +125,10 @@ class ChatStreamManager {
   ChatStreamManager([this._ref])
       : _transportRetryPolicy = const TransportRetryPolicy(),
         _retryDelay = null {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   @visibleForTesting
@@ -134,7 +139,10 @@ class ChatStreamManager {
   })  : _ref = ref,
         _transportRetryPolicy = transportRetryPolicy,
         _retryDelay = retryDelay {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   // ── 公开 getter ──
@@ -250,6 +258,10 @@ class ChatStreamManager {
     ref.read(streamingToolCallRoundStartsProvider(convId).notifier).state = [];
   }
 
+  /// Skill IDs activated in the active response, including manual selections.
+  List<String> loadedSkillIdsFor(String convId) =>
+      List.unmodifiable(_streams[convId]?.loadedSkillIds ?? const <String>{});
+
   /// The streaming message ID for a specific conversation.
   String? streamingMsgIdFor(String convId) => _streams[convId]?.streamingMsgId;
 
@@ -347,6 +359,10 @@ class ChatStreamManager {
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillNames = const {},
+    Set<String>? authorizedSkillIds,
+    String skillPrompt = '',
     bool reasoning = false,
     String reasoningEffort = '',
     Map<String, String> reasoningParamValues = const {},
@@ -355,6 +371,7 @@ class ChatStreamManager {
     bool userInitiated = false,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
   }) async {
     final operation = OperationLog.start(
       OperationLogModule.chat,
@@ -371,6 +388,8 @@ class ChatStreamManager {
       if (existing.cancelledByUser) {
         existing.persistTimer?.cancel();
         existing.persistTimer = null;
+        existing.textFlushTimer?.cancel();
+        existing.textFlushTimer = null;
         _streams.remove(convId);
         // Fall through to start a new stream below.
       } else {
@@ -398,6 +417,22 @@ class ChatStreamManager {
       ..userInitiated = userInitiated;
     state.onContinuation = _pendingContinuationHandlers.remove(convId);
     state.history = List.from(history);
+    state.loadedSkillIds.addAll(manualSkillIds);
+    for (final id in manualSkillIds.toSet()) {
+      final name = manualSkillNames[id] ?? id;
+      final manualSkillCall = ToolCallData(
+        id: 'manual_skill_$id',
+        name: kLoadSkillToolName,
+        arguments: {'id': id},
+        status: ToolCallStatus.completed,
+        loadedSkillId: id,
+        loadedSkillName: name,
+        presentationOnly: true,
+      );
+      state.toolCalls.add(manualSkillCall);
+      state.addAccumulatedToolCall(manualSkillCall);
+    }
+    if (state.toolCalls.isNotEmpty) state.toolCallRoundStarts.add(0);
     state.historyOnSuccess = historyOnSuccess == null
         ? null
         : List<ChatMessage>.from(historyOnSuccess);
@@ -444,7 +479,7 @@ class ChatStreamManager {
     // completion (see streamingConversationsProvider docs).
     _setProvider(streamingConversationsProvider, <String>{
       ..._ref?.read(streamingConversationsProvider) ?? const {},
-      convId
+      convId,
     });
 
     // Push initial state to this conversation's family providers
@@ -468,6 +503,8 @@ class ChatStreamManager {
       convId,
       assistant: assistant,
       entriesState: entriesStateOverride ?? _ref?.read(providerEntriesProvider),
+      selectedAccountId: selectedAccountId,
+      updateAccountOverride: true,
     );
 
     // ── 对话级计费累计（per-request 事件驱动） ──
@@ -477,10 +514,17 @@ class ChatStreamManager {
     // - 每请求提交一次，service 复用/异常清理也不会重复提交（双计）。
     // 压缩请求运行在独立的瞬时 service 上（chat_stream_manager_
     // compaction.dart 中显式接线 _commitUsage），此回调只覆盖主请求。
-    snappedChatService?.onUsageEvent =
-        (usage, {required bool recordInput, double? costIncrement}) {
-      _commitUsage(convId, usage,
-          recordInput: recordInput, costIncrementOverride: costIncrement);
+    snappedChatService?.onUsageEvent = (
+      usage, {
+      required bool recordInput,
+      double? costIncrement,
+    }) {
+      _commitUsage(
+        convId,
+        usage,
+        recordInput: recordInput,
+        costIncrementOverride: costIncrement,
+      );
     };
 
     // ── 上下文管理：摘要注入 + 发送量过滤 + 超限自动压缩 ──
@@ -582,6 +626,9 @@ class ChatStreamManager {
                 reasoningParamValues: reasoningParamValues,
                 customParamValues: customParamValues,
                 tools: tools,
+                manualSkillIds: manualSkillIds,
+                authorizedSkillIds: authorizedSkillIds,
+                skillPrompt: skillPrompt,
                 convId: convId,
                 assistant: assistant,
                 entriesState:
@@ -711,6 +758,11 @@ class ChatStreamManager {
       // Stop periodic persistence
       state.persistTimer?.cancel();
       state.persistTimer = null;
+      state.textFlushTimer?.cancel();
+      state.textFlushTimer = null;
+      if (identical(_streams[convId], state)) {
+        this._flushTextDelta(state, convId);
+      }
 
       // Materialize the current text chunk once, then reuse this snapshot for
       // both the final provider flush and result/persistence construction.
@@ -818,6 +870,8 @@ class ChatStreamManager {
     if (state != null) {
       state.persistTimer?.cancel();
       state.persistTimer = null;
+      state.textFlushTimer?.cancel();
+      state.textFlushTimer = null;
       state.cancelByUser();
       _streams.remove(convId);
       state.resultCompleter = null;
@@ -836,6 +890,8 @@ class ChatStreamManager {
     for (final s in _streams.values) {
       s.persistTimer?.cancel();
       s.persistTimer = null;
+      s.textFlushTimer?.cancel();
+      s.textFlushTimer = null;
     }
     _streams.clear();
     _setProvider(streamingConversationsProvider, <String>{});
@@ -860,8 +916,12 @@ class ChatStreamManager {
   ///
   /// fire-and-forget（不 await）：幂等的增量累加 + 防抖持久化，
   /// 多请求并发提交安全。
-  void _commitUsage(String convId, Map<String, dynamic> usage,
-      {required bool recordInput, double? costIncrementOverride}) {
+  void _commitUsage(
+    String convId,
+    Map<String, dynamic> usage, {
+    required bool recordInput,
+    double? costIncrementOverride,
+  }) {
     final ref = _ref;
     if (ref == null) return;
     try {

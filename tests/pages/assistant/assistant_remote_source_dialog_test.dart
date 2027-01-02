@@ -172,7 +172,7 @@ void main() {
     final urlField = find.byType(TextField).first;
     await tester.enterText(urlField, 'https://first.example.com/catalog.json');
     await tester.pump();
-    await tester.tap(find.text('Load catalog'));
+    await tester.tap(find.text('Read catalog'));
     await tester.pump();
     expect(firstRequestStarted.isCompleted, isTrue);
 
@@ -190,7 +190,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Catalog: first-catalog'), findsNothing);
-    await tester.tap(find.text('Load catalog'));
+    await tester.tap(find.text('Read catalog'));
     await tester.pumpAndSettle();
     expect(find.text('Catalog: second-catalog'), findsOneWidget);
     await tester.tap(find.text('Close'));
@@ -230,6 +230,7 @@ void main() {
                 onPressed: () => showAssistantRemoteSourceDialog(
                   context,
                   ref,
+                  mode: AssistantRemoteImportMode.directFile,
                   serviceFactory: () => AssistantCatalogService.testing(
                     client: MockClient((request) async {
                       if (!downloadStarted.isCompleted) {
@@ -255,6 +256,23 @@ void main() {
 
     await tester.tap(find.text('open remote source'));
     await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedText &&
+            widget.data == 'https://…/assistant.json',
+      ),
+      findsOneWidget,
+    );
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester
+          .getSemantics(find.byType(EditableText).first)
+          .getSemanticsData()
+          .hint,
+      'https://…/assistant.json',
+    );
+    semantics.dispose();
     await tester.enterText(
       find.byType(TextField).first,
       'https://example.com/assistant.json',
@@ -279,7 +297,8 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('persists remote model identity and tool defaults on import', (
+  testWidgets(
+      'ignores remote defaults and imports skills and publisher metadata', (
     tester,
   ) async {
     final container = ProviderContainer(
@@ -320,10 +339,13 @@ void main() {
   "name": "Remote defaults",
   "version": "1.0.0",
   "prompt": "Use the supplied defaults.",
+  "settings": {"temperature": 0.1},
   "defaultModelId": "model-xyz",
   "defaultModelName": "Friendly Model",
   "defaultProviderName": "Provider A",
-  "defaultToolNames": ["web_search"]
+  "defaultToolNames": [],
+  "author": "Remote publisher",
+  "skills": [{"id":"intro","name":"Intro","body":"Say hello."}]
 }
 ''';
 
@@ -339,6 +361,7 @@ void main() {
                 onPressed: () => showAssistantRemoteSourceDialog(
                   context,
                   ref,
+                  mode: AssistantRemoteImportMode.directFile,
                   serviceFactory: () => AssistantCatalogService.testing(
                     client: MockClient(
                       (request) async => http.Response.bytes(
@@ -383,10 +406,14 @@ void main() {
             ),
       ),
     );
-    expect(savedAssistant.defaultModelName, 'Friendly Model | Provider A');
-    expect(savedAssistant.defaultModelId, 'model-xyz');
-    expect(savedAssistant.defaultProviderName, 'Provider A');
-    expect(savedAssistant.defaultToolNames, {'web_search'});
+    expect(savedAssistant.defaultModelName, isNull);
+    expect(savedAssistant.defaultModelId, isNull);
+    expect(savedAssistant.defaultProviderName, isNull);
+    expect(savedAssistant.defaultToolNames, isNull);
+    expect(savedAssistant.settings.temperature, 1.0);
+    expect(savedAssistant.remoteMetadata, {'author': 'Remote publisher'});
+    expect(savedAssistant.skills.single.body, 'Say hello.');
+    expect(savedAssistant.skillIds, [savedAssistant.skills.single.id]);
   });
 
   testWidgets('does not import after the dialog is dismissed during download', (
@@ -426,6 +453,7 @@ void main() {
                 onPressed: () => showAssistantRemoteSourceDialog(
                   context,
                   ref,
+                  mode: AssistantRemoteImportMode.directFile,
                   serviceFactory: () => AssistantCatalogService.testing(
                     client: MockClient((request) async {
                       if (!downloadStarted.isCompleted) {
@@ -462,9 +490,9 @@ void main() {
     );
     final importButton = find.ancestor(
       of: find.text('Import file'),
-      matching: find.byType(TextButton),
+      matching: find.byType(FilledButton),
     );
-    expect(tester.widget<TextButton>(importButton).onPressed, isNotNull);
+    expect(tester.widget<FilledButton>(importButton).onPressed, isNotNull);
     await tester.tap(find.text('Import file'));
     await tester.pump();
     expect(downloadStarted.isCompleted, isTrue);
@@ -514,7 +542,7 @@ void main() {
 
     expect(find.text('Connect remote assistants'), findsOneWidget);
     expect(find.text('Automatic updates'), findsOneWidget);
-    expect(find.text('Review with the built-in safety agent'), findsOneWidget);
+    expect(find.text('Safety review'), findsOneWidget);
     expect(find.byTooltip('Parameter reference'), findsOneWidget);
     expect(find.byType(SwitchListTile), findsNWidgets(2));
 

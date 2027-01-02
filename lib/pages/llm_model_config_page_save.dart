@@ -218,6 +218,12 @@ extension _SaveExt on _LlmModelConfigPageState {
 
     // Build typeConfig with context and all LLM-specific params (with toggles)
     final typeConfig = <String, dynamic>{'context': contextValue};
+    final connectivityTest = widget.model?.typeConfig['connectivityTest'];
+    if (connectivityTest != null) {
+      // This opaque request template belongs to the provider connectivity
+      // probe. Editing ordinary model parameters must not discard it.
+      typeConfig['connectivityTest'] = connectivityTest;
+    }
 
     // Only include enabled params
     if (_enableTemperature) {

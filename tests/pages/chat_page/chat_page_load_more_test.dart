@@ -5,8 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/message_block.dart';
+import 'package:stroom/models/tool_call.dart' show ToolCallStatus;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/pages/chat/widgets/turn_process.dart';
 
 import 'chat_page_test.dart' show createChatTestApp;
 
@@ -34,6 +37,7 @@ List<ChatMessage> _msgs(int count) {
 Future<ProviderContainer> pumpConversation(
   WidgetTester tester, {
   required int messageCount,
+  List<ChatMessage>? messages,
 }) async {
   await tester.pumpWidget(createChatTestApp());
   await tester.pump();
@@ -46,7 +50,8 @@ Future<ProviderContainer> pumpConversation(
       'title': 'Test Conversation',
       'createdAt': DateTime(2025, 1, 1).toIso8601String(),
       'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
-      'messages': _msgs(messageCount).map((m) => m.toMap()).toList(),
+      'messages':
+          (messages ?? _msgs(messageCount)).map((m) => m.toMap()).toList(),
       'isPinned': false,
       'sortOrder': 0,
     }),
@@ -91,6 +96,45 @@ void main() {
   });
 
   group('ChatPage load-more indicator', () {
+    testWidgets('restores segment metadata when older messages are paged in',
+        (tester) async {
+      final messages = _msgs(35);
+      messages[1] = ChatMessage(
+        id: 'm1',
+        role: 'assistant',
+        content: 'Message 1 content',
+        blocks: const [
+          ReasoningBlock(text: 'Older thought', isComplete: true),
+          ToolCallBlock(
+            id: 'older-tool',
+            name: 'older_lookup',
+            status: ToolCallStatus.completed,
+          ),
+          TextBlock(text: 'Message 1 content'),
+        ],
+        createdAt: DateTime(2025, 1, 1, 1),
+      );
+      await pumpConversation(tester, messageCount: 35, messages: messages);
+      expect(find.text('Older thought'), findsNothing,
+          reason: 'message 1 starts outside the initial visible page');
+
+      await dragToTop(tester);
+      await tester.pump(const Duration(milliseconds: 600));
+      await settleAnchor(tester);
+      final chat = tester.widget<Chat>(find.byType(Chat));
+      expect(chat.chatController.messages.length, 35,
+          reason: 'dragging to the top must insert the older page');
+      await dragToTop(tester);
+      await tester.pump();
+
+      expect(find.byType(TurnProcess), findsOneWidget,
+          reason: 'the paged-in message keeps its restored reasoning segment');
+      await tester.tap(find.byType(TurnProcess));
+      await tester.pumpAndSettle();
+      expect(find.text('Older thought'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets(
         'spinner exists only while actually loading and is removed from the '
         'tree when the load ends', (tester) async {

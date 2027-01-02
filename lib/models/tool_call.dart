@@ -7,8 +7,19 @@ class ToolCallData {
   final ToolCallStatus status;
   final String? result;
 
+  /// Immutable wire result for a successfully loaded skill. Kept separate from
+  /// [result] so chat history and diagnostic previews can stay redacted while
+  /// later requests replay the exact skill instructions.
+  final String? skillContentSnapshot;
+
+  /// Skill identifier when this tool call successfully activated a skill.
+  final String? _loadedSkillId;
+  final String? loadedSkillName;
+
   /// A timeline receipt from older skill loading flows, not an API tool call.
   final bool presentationOnly;
+  String? get loadedSkillId =>
+      status == ToolCallStatus.completed ? _loadedSkillId : null;
 
   /// 工具结果被 prune 的时间戳（软删除标记，压缩标记）。
   /// 非 null 时 [result] 已被替换为占位文本，UI 显示"已压缩"，
@@ -21,15 +32,22 @@ class ToolCallData {
     required this.arguments,
     this.status = ToolCallStatus.pending,
     this.result,
+    this.skillContentSnapshot,
+    String? loadedSkillId,
+    this.loadedSkillName,
     this.presentationOnly = false,
     this.compactedAt,
-  });
+  }) : _loadedSkillId = loadedSkillId;
 
   ToolCallData copyWith({
     ToolCallStatus? status,
     String? result,
-    bool? presentationOnly,
     DateTime? compactedAt,
+    String? loadedSkillId,
+    String? loadedSkillName,
+    bool? presentationOnly,
+    String? skillContentSnapshot,
+    bool clearSkillContentSnapshot = false,
   }) =>
       ToolCallData(
         id: id,
@@ -37,16 +55,25 @@ class ToolCallData {
         arguments: arguments,
         status: status ?? this.status,
         result: result ?? this.result,
+        skillContentSnapshot: clearSkillContentSnapshot
+            ? null
+            : skillContentSnapshot ?? this.skillContentSnapshot,
+        loadedSkillId: loadedSkillId ?? _loadedSkillId,
+        loadedSkillName: loadedSkillName ?? this.loadedSkillName,
         presentationOnly: presentationOnly ?? this.presentationOnly,
         compactedAt: compactedAt ?? this.compactedAt,
       );
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toMap({bool includeSkillContentSnapshot = false}) => {
         'id': id,
         'name': name,
         'arguments': arguments,
         'status': status.name,
         if (result != null) 'result': result,
+        if (includeSkillContentSnapshot && skillContentSnapshot != null)
+          'skillContentSnapshot': skillContentSnapshot,
+        if (_loadedSkillId != null) 'loadedSkillId': _loadedSkillId,
+        if (loadedSkillName != null) 'loadedSkillName': loadedSkillName,
         if (presentationOnly) 'presentationOnly': true,
         if (compactedAt != null) 'compactedAt': compactedAt!.toIso8601String(),
       };
@@ -89,6 +116,9 @@ class ToolCallData {
       arguments: parsedArgs,
       status: status,
       result: map['result'] as String?,
+      skillContentSnapshot: map['skillContentSnapshot'] as String?,
+      loadedSkillId: map['loadedSkillId'] as String?,
+      loadedSkillName: map['loadedSkillName'] as String?,
       presentationOnly: map['presentationOnly'] == true,
       compactedAt: compactedAt,
     );
@@ -114,4 +144,23 @@ class ToolDefinition {
           'parameters': parameters,
         },
       };
+}
+
+/// Manual receipts precede round zero and consume no text or reasoning slot.
+extension SkillReceipts on List<ToolCallData> {
+  int get receiptCount => takeWhile((call) => call.presentationOnly).length;
+}
+
+/// Adjusts round boundaries after timeline-only receipts are removed.
+extension RequestToolRounds on List<ToolCallData> {
+  List<int>? requestRoundStarts(List<int>? starts) {
+    if (starts == null || !any((call) => call.presentationOnly)) return starts;
+    return <int>{
+      for (final start in starts)
+        take(start.clamp(0, length).toInt())
+            .where((call) => !call.presentationOnly)
+            .length,
+    }.toList()
+      ..sort();
+  }
 }

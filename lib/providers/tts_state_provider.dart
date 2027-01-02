@@ -634,7 +634,8 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       return null;
     }
 
-    if (providerConfig.host.isEmpty || providerConfig.key.isEmpty) {
+    if (providerConfig.host.isEmpty ||
+        (providerConfig.key.isEmpty && providerConfig.credentialRef == null)) {
       state = state.copyWith(error: '请先配置TTS供应商的API地址和密钥');
       return null;
     }
@@ -736,7 +737,8 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       return;
     }
 
-    if (providerConfig.host.isEmpty || providerConfig.key.isEmpty) {
+    if (providerConfig.host.isEmpty ||
+        (providerConfig.key.isEmpty && providerConfig.credentialRef == null)) {
       state = state.copyWith(error: '请先配置TTS供应商的API地址和密钥');
       return;
     }

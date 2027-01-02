@@ -3,11 +3,36 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../models/assistant.dart';
+import '../models/local_skill.dart';
 import '../models/remote_assistant_catalog.dart';
-import 'chat_adapter.dart' show AvailableModel;
 import 'assistant_catalog_service.dart';
 
 class AssistantUpdateService {
+  /// Automatic checks are opt-in per installed assistant. Manual checks can
+  /// still call [checkForUpdate] regardless of this preference.
+  static bool isSubscribed(Assistant assistant) =>
+      assistant.remoteUpdatePolicy == 'notify' ||
+      assistant.remoteUpdatePolicy == 'automatic' ||
+      (assistant.official && assistant.remoteUpdatePolicy == null);
+
+  static bool shouldCheckOnOpen(Assistant assistant, {bool manual = false}) =>
+      manual || isSubscribed(assistant);
+
+  static bool shouldAutoApply({
+    required Assistant assistant,
+    required bool officialVersionIsHigher,
+    required bool promptEdited,
+    required bool promptChanged,
+    required bool skillsChanged,
+    bool manual = false,
+  }) {
+    if (manual || promptEdited || promptChanged || skillsChanged) return false;
+    if (assistant.official) {
+      return isSubscribed(assistant) && officialVersionIsHigher;
+    }
+    return assistant.remoteUpdatePolicy == 'automatic';
+  }
+
   static String promptFingerprint(String prompt) =>
       sha256.convert(utf8.encode(prompt)).toString();
 
@@ -115,17 +140,9 @@ class AssistantUpdateService {
   }
 
   static Assistant replacementFromDefinition(
-    RemoteAssistantDefinition definition, {
-    required AvailableModel? resolvedModel,
-  }) =>
-      definition.toAssistant(
-        defaultModelName:
-            resolvedModel?.displayName ?? definition.defaultModelName,
-        defaultModelId: resolvedModel?.modelId ?? definition.defaultModelId,
-        defaultProviderName:
-            resolvedModel?.providerName ?? definition.defaultProviderName,
-        defaultToolNames: definition.defaultToolNames,
-      );
+    RemoteAssistantDefinition definition,
+  ) =>
+      definition.toAssistant();
 
   static Future<DownloadedRemoteAssistant?> checkForUpdate(
     Assistant assistant, {
@@ -185,6 +202,54 @@ class AssistantUpdateService {
     final sourceFingerprint = promptFingerprint(remote.definition.prompt);
     final localBaseline = assistant.remotePromptFingerprint ??
         promptFingerprint(assistant.prompt);
-    return sourceFingerprint != localBaseline;
+    if (sourceFingerprint != localBaseline) return true;
+    // Older imports may not have a digest baseline. Compare only skills that
+    // carry the remote assistant identity; locally added skills have no
+    // trusted source baseline and must not trigger the same prompt every time.
+    if (assistant.remoteSha256 == null) {
+      final remoteOwnedSkills = assistant.skills
+          .where((skill) => skill.id.startsWith('assistant-'))
+          .toList();
+      if (remoteOwnedSkills.isEmpty) {
+        return assistant.skills.isEmpty && remote.definition.skills.isNotEmpty;
+      }
+      return skillsChanged(remoteOwnedSkills, remote.definition.skills);
+    }
+    // Local assistant skills may be edited or added independently. When the
+    // remote file is byte-for-byte unchanged, those local edits are not a new
+    // source update and must not prompt on every open.
+    if (remote.sha256 == assistant.remoteSha256) {
+      return false;
+    }
+    return skillsChanged(assistant.skills, remote.definition.skills);
+  }
+
+  static bool skillsChanged(List<LocalSkill> left, List<LocalSkill> right) {
+    if (left.length != right.length) return true;
+    final leftByName = {
+      for (final skill in left) skill.name.toLowerCase(): skill,
+    };
+    final rightByName = {
+      for (final skill in right) skill.name.toLowerCase(): skill,
+    };
+    if (leftByName.length != rightByName.length) return true;
+    for (final entry in leftByName.entries) {
+      final other = rightByName[entry.key];
+      final skill = entry.value;
+      if (other == null ||
+          skill.description != other.description ||
+          skill.body != other.body) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static String safetyReviewContent(String prompt, List<LocalSkill>? skills) {
+    if (skills == null) return prompt;
+    final skillContent = skills
+        .map((skill) => '${skill.name}\n${skill.description}\n${skill.body}')
+        .join('\n\n');
+    return '$prompt\n\nAssistant-owned skills:\n$skillContent';
   }
 }

@@ -278,6 +278,15 @@ void main() {
       expect(result, {'reasoning_effort': 'low'});
     });
 
+    test('replaces a removed effort option with the new default', () {
+      final result = ensureEffortValue(
+        [effort()],
+        const {'reasoning_effort': 'removed'},
+        effortEnabled: true,
+      );
+      expect(result, {'reasoning_effort': 'low'});
+    });
+
     test('keeps an existing value untouched', () {
       final result = ensureEffortValue(
         [effort()],

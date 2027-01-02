@@ -1,3 +1,4 @@
+import 'package:stroom/pages/chat/render/chat_markdown.dart';
 // Widget tests for chat search: markdown must survive search (only the
 // matching text is highlighted), and the up/down navigation must jump
 // between matches — including jumping to matches in older messages that
@@ -12,15 +13,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'chat_icon_font.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/assistant_selection_page.dart'
     show ChatTabVisibility;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/providers/assistant_provider.dart'
+    show assistantProvider, AssistantsNotifier;
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/widgets/constrained_text.dart';
@@ -34,6 +39,17 @@ Widget _buildApp({
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
+      // This fixture supplies history directly. Do not let disk timing
+      // decide whether a search screenshot shows a loading sidebar.
+      conversationsInitialLoadProvider.overrideWith((ref) async {}),
+      assistantProvider.overrideWith((ref) => AssistantsNotifier()
+        ..state = [
+          Assistant(
+              id: 'search-assistant',
+              name: 'General Assistant',
+              prompt: '',
+              emoji: '🤖'),
+        ]),
       conversationsProvider.overrideWith((ref) {
         return ConversationsNotifier(ref);
       }),
@@ -107,6 +123,13 @@ Future<void> _pumpChat(
   }
 }
 
+Future<void> _openSearch(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('chat-more')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.search));
+  await tester.pumpAndSettle();
+}
+
 List<ChatMessage> _messages() {
   return [
     ChatMessage(
@@ -136,6 +159,7 @@ List<ChatMessage> _messages() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(loadChatIconFont);
   setUpAll(() async {
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (flutterRoot == null) return;
@@ -277,6 +301,121 @@ void main() {
   });
 
   group('ChatPage search keeps markdown and highlights matches', () {
+    for (final (name, content) in [
+      ('multiline display math', r'$$' + '\n\nx=1\n' + r'$$' + '\n\nx'),
+      ('inline code with comment', '`a <!-- note --> x` x'),
+    ]) {
+      testWidgets('$name does not shift prose search highlights',
+          (tester) async {
+        await _pumpChat(tester,
+            messages: [
+              ChatMessage(
+                  id: 'a1',
+                  role: 'assistant',
+                  createdAt: DateTime(2025),
+                  content: content)
+            ],
+            initialSearchQuery: 'x');
+        expect(find.text('1/1'), findsOneWidget);
+        bool active(InlineSpan span) =>
+            span is TextSpan &&
+            (span.text == 'x' &&
+                    span.style?.backgroundColor == Colors.orangeAccent ||
+                (span.children?.any(active) ?? false));
+        expect(
+            find.byWidgetPredicate(
+                (widget) => widget is RichText && active(widget.text)),
+            findsOneWidget);
+      });
+    }
+    testWidgets('escaped punctuation counts match the visible plus signs',
+        (tester) async {
+      await _pumpChat(tester,
+          messages: [
+            ChatMessage(
+                id: 'a1',
+                role: 'assistant',
+                createdAt: DateTime(2025),
+                content: r'Use \(+\) then a+b')
+          ],
+          initialSearchQuery: '+');
+      expect(find.text('1/2'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('2/2'), findsOneWidget);
+      final colors = <Color?>[];
+      for (final t in tester.widgetList<RichText>(find.bySubtype<RichText>())) {
+        t.text.visitChildren((s) {
+          if (s is TextSpan &&
+              s.text == '+' &&
+              s.style?.backgroundColor != null)
+            colors.add(s.style?.backgroundColor);
+          return true;
+        });
+      }
+      expect(colors, [Colors.yellow, Colors.orangeAccent]);
+    });
+    testWidgets('search counts leading comparisons inside table cells',
+        (tester) async {
+      await _pumpChat(tester,
+          messages: [
+            ChatMessage(
+                id: 'a1',
+                role: 'assistant',
+                createdAt: DateTime(2025),
+                content: '| Condition |\n|---|\n| > 0 |\n\nx > y')
+          ],
+          initialSearchQuery: '>');
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.byType(Table), findsOneWidget);
+    });
+    testWidgets('indented shell PID does not hide later table hits and actions',
+        (tester) async {
+      await _pumpChat(tester,
+          messages: [
+            ChatMessage(
+                id: 'a1',
+                role: 'assistant',
+                createdAt: DateTime(2025),
+                content: r'    echo $$' +
+                    '\n\n| A |\n|---|\n| target |\n\n' +
+                    r'$$x$$')
+          ],
+          initialSearchQuery: 'target');
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.byType(Table), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(ChatMarkdown),
+              matching: find.byIcon(Icons.fullscreen)),
+          findsOneWidget);
+    });
+    testWidgets('both prices can be found in prose', (tester) async {
+      await _pumpChat(tester,
+          messages: [
+            ChatMessage(
+                id: 'a1',
+                role: 'assistant',
+                createdAt: DateTime(2025),
+                content: r'Cost $5 and $15')
+          ],
+          initialSearchQuery: '5');
+      expect(find.text('1/2'), findsOneWidget);
+    });
+    testWidgets('table borders do not contribute search matches',
+        (tester) async {
+      await _pumpChat(tester,
+          messages: [
+            ChatMessage(
+                id: 'a1',
+                role: 'assistant',
+                createdAt: DateTime(2025),
+                content: 'A-B\n\n| x | y |\n|---|---|\n| C-D | e |')
+          ],
+          initialSearchQuery: '-');
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.byType(Table), findsOneWidget);
+    });
     testWidgets(
       'current-search hint stays editable and exposes the full label',
       (tester) async {
@@ -290,7 +429,7 @@ void main() {
           locale: const Locale('fr', 'FR'),
           textScale: 2,
         );
-        await tester.tap(find.byTooltip('Rechercher dans les messages'));
+        await _openSearch(tester);
         await tester.pump();
 
         final fieldFinder = find.byType(TextField).first;
@@ -327,7 +466,7 @@ void main() {
         locale: const Locale('en', 'US'),
         theme: ThemeData.light(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final searchField = find.byType(TextField).first;
@@ -349,7 +488,7 @@ void main() {
         textScale: 2,
         theme: ThemeData.light(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final scaledField = find.byType(TextField).first;
@@ -378,7 +517,7 @@ void main() {
         textScale: 2,
         theme: ThemeData.dark(useMaterial3: true),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final darkScaledField = find.byType(TextField).first;
@@ -421,7 +560,7 @@ void main() {
         ),
       );
       await _pumpChat(tester, messages: _messages(), theme: theme);
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump();
 
@@ -435,7 +574,7 @@ void main() {
       tester,
     ) async {
       await _pumpChat(tester, messages: _messages());
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump();
 
@@ -476,7 +615,7 @@ void main() {
         textScale: 2,
         chatTabVisibility: chatTabVisibility,
       );
-      await tester.tap(find.byTooltip('Rechercher dans les messages'));
+      await _openSearch(tester);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1500));
 
@@ -500,7 +639,7 @@ void main() {
         messages: _messages(),
         locale: const Locale('de', 'DE'),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
 
       final hint = find.byWidgetPredicate(
@@ -523,7 +662,7 @@ void main() {
         messages: _messages(),
         locale: const Locale('fr', 'FR'),
       );
-      await tester.tap(find.byIcon(Icons.search).first);
+      await _openSearch(tester);
       await tester.pump();
       await tester.tap(find.text('Toutes les conversations'));
       await tester.pump();

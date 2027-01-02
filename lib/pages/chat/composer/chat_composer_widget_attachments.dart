@@ -16,9 +16,11 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   // Attachment / File pickers
   // ═══════════════════════════════════════════════════════════════
 
-  void _showAttachmentPicker() {
+  void _showAttachmentPicker(WidgetBuilder settings) {
     showChatAttachmentPanel(
       context: context,
+      settings: settings,
+      present: _showFloatingPanel,
       onPickFromCamera: _pickFromCamera,
       // 设备相册直接打开（不再弹出中间选择对话框）
       onPickFromGallery: _pickFromGallery,
@@ -36,7 +38,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       final result = await showAppFilePickerDialog(context);
       if (result == null || result.isEmpty) return;
       for (final entry in result) {
-        await _addPendingAttachment(entry.key, entry.value, origin: origin);
+        await _addPendingAttachment(
+          entry.key,
+          entry.value,
+          origin: origin,
+          showImportedSnackBar: false,
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -50,14 +57,92 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     }
   }
 
+  void _cancelCameraPreview() {
+    setState(() {
+      _cameraCapturePreviewMotionKey = null;
+      _cameraCapturePreview = null;
+      _cameraCapturePreviewSaving = false;
+    });
+  }
+
   Future<void> _pickFromCamera() async {
     final origin = _capturePendingAttachmentOrigin();
+    if (_cameraCaptureActive) return;
+    _cameraCaptureActive = true;
+    final key = 'camera_capture_preview_item_${UniqueKey()}';
+    bool active() =>
+        mounted &&
+        _cameraCapturePreviewMotionKey == key &&
+        _capturePendingAttachmentOrigin() == origin;
+    setState(() {
+      _cameraCapturePreviewMotionKey = key;
+      _cameraCapturePreviewSaving = false;
+    });
+    final restoreFocus = _focusNode.hasFocus;
+    if (restoreFocus) _focusNode.unfocus();
     try {
       final picker = ImagePicker();
-      final file = await picker.pickImage(source: ImageSource.camera);
+      final file = widget.testCameraPicker != null
+          ? await widget.testCameraPicker!.call()
+          : await pickPhotoWithStroomCamera(
+              context,
+              systemPicker: () => picker.pickImage(source: ImageSource.camera),
+              originKey: _cameraOriginKey,
+              isCaptureCurrent: active,
+              captureDestinationKey: _cameraPreviewDestinationKey,
+              onCapturedPreview: (bytes) async {
+                if (!mounted || !active()) return;
+                setState(() {
+                  _cameraCapturePreview = bytes;
+                  _cameraCapturePreviewSaving = false;
+                });
+                await WidgetsBinding.instance.endOfFrame;
+                if (!mounted || !active()) return;
+                final destination = _cameraPreviewDestinationKey.currentContext;
+                if (destination != null && destination.mounted) {
+                  await Scrollable.ensureVisible(
+                    destination,
+                    alignment: 1,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
+                    curve: Curves.easeOutCubic,
+                  );
+                }
+              },
+              onCapturedPreviewLanded: () {
+                if (!mounted || !active()) return;
+                setState(() => _cameraCapturePreviewSaving = true);
+              },
+              onCapturedPreviewUpdated: (bytes) async {
+                if (!mounted || !active()) return;
+                setState(() {
+                  _cameraCapturePreview = bytes;
+                  _cameraCapturePreviewSaving = true;
+                });
+                await WidgetsBinding.instance.endOfFrame;
+              },
+              testCameraSessions: widget.testCameraSessions,
+            );
       if (file == null) return;
-      final bytes = await file.readAsBytes();
-      await _addPendingAttachment(file.name, bytes, origin: origin);
+      try {
+        if (!mounted || !active()) return;
+        final bytes = await file.readAsBytes();
+        if (!mounted || !active()) return;
+        await _addPendingAttachment(
+          _cameraCaptureFileName(file),
+          bytes,
+          origin: origin,
+          clearCameraPreview: true,
+          showImportedSnackBar: false,
+        );
+      } finally {
+        try {
+          await cleanupCameraPhotoFile(file);
+        } catch (_) {
+          // Attachment import already owns the copied bytes; cleanup is best effort.
+        }
+      }
     } catch (e) {
       if (mounted) {
         StroomFeedback.show(context,
@@ -66,6 +151,15 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
                   .chatAttachmentCameraFailed(e.toString()),
             ),
             kind: IslandFeedbackKind.error);
+      }
+    } finally {
+      _cameraCaptureActive = false;
+      if (active() && restoreFocus) _focusNode.requestFocus();
+      if (active() && _cameraCapturePreview != null) {
+        setState(() {
+          _cameraCapturePreview = null;
+          _cameraCapturePreviewSaving = false;
+        });
       }
     }
   }
@@ -86,7 +180,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       if (files.isEmpty) return;
       for (final file in files) {
         final bytes = await file.readAsBytes();
-        await _addPendingAttachment(file.name, bytes, origin: origin);
+        await _addPendingAttachment(
+          file.name,
+          bytes,
+          origin: origin,
+          showImportedSnackBar: false,
+        );
       }
     } on UnsupportedError catch (e) {
       // 平台不支持当前设备的媒体选择能力（极少数情况）
@@ -198,8 +297,65 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     Uint8List bytes, {
     _PendingAttachmentOrigin? origin,
     bool scheduleDraftSave = true,
+    bool clearCameraPreview = false,
+    bool showImportedSnackBar = true,
   }) async {
+    if (!mounted) return;
     final attachmentOrigin = origin ?? _capturePendingAttachmentOrigin();
+    final pending = _PendingAttachmentImport(
+      id: UniqueKey().toString(),
+      fileName: fileName,
+      bytes: bytes,
+      origin: attachmentOrigin,
+      previewBytes: clearCameraPreview ? _cameraCapturePreview : null,
+      previewMotionKey:
+          clearCameraPreview ? _cameraCapturePreviewMotionKey : null,
+    );
+    setState(() {
+      _pendingAttachmentImports.add(pending);
+      if (clearCameraPreview) {
+        _cameraCapturePreview = null;
+        _cameraCapturePreviewSaving = false;
+      }
+    });
+    await _savePendingAttachmentImport(
+      pending,
+      scheduleDraftSave: scheduleDraftSave,
+      showImportedSnackBar: showImportedSnackBar,
+    );
+  }
+
+  Future<void> _retryPendingAttachmentImport(String id) async {
+    _PendingAttachmentImport? pending;
+    for (final item in _pendingAttachmentImports) {
+      if (item.id == id) {
+        pending = item;
+        break;
+      }
+    }
+    final current = pending;
+    if (current == null || current.saving) return;
+    setState(() {
+      current.saving = true;
+      current.error = null;
+    });
+    await _savePendingAttachmentImport(current);
+  }
+
+  void _removePendingAttachmentImport(String id) {
+    final index = _pendingAttachmentImports.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    setState(() => _pendingAttachmentImports.removeAt(index));
+  }
+
+  Future<void> _savePendingAttachmentImport(
+    _PendingAttachmentImport pending, {
+    bool scheduleDraftSave = true,
+    bool showImportedSnackBar = true,
+  }) async {
+    final fileName = pending.fileName;
+    final bytes = pending.bytes;
+    final attachmentOrigin = pending.origin;
     final mimeType = lookupMimeType(fileName) ?? 'application/octet-stream';
     final fileType = mimeType.startsWith('image/')
         ? 'image'
@@ -208,8 +364,26 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
             : mimeType.startsWith('audio/')
                 ? 'audio'
                 : 'document';
-    final storagePath = await AttachmentStorage.saveFile(fileName, bytes);
+    String storagePath;
+    try {
+      storagePath = await AttachmentStorage.saveFile(fileName, bytes);
+    } catch (error) {
+      if (mounted && _pendingAttachmentImports.contains(pending)) {
+        if (widget.conversationId != attachmentOrigin.conversationId ||
+            _pendingAttachmentDraftGeneration !=
+                attachmentOrigin.draftGeneration) {
+          setState(() => _pendingAttachmentImports.remove(pending));
+        } else {
+          setState(() {
+            pending.saving = false;
+            pending.error = error;
+          });
+        }
+      }
+      return;
+    }
     if (!mounted ||
+        !_pendingAttachmentImports.contains(pending) ||
         widget.conversationId != attachmentOrigin.conversationId ||
         _pendingAttachmentDraftGeneration != attachmentOrigin.draftGeneration) {
       // A conversation/draft switch may have completed while the file was
@@ -219,8 +393,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       } catch (_) {
         // Stale-import cleanup is best-effort and must not surface as an error.
       }
+      if (mounted && _pendingAttachmentImports.contains(pending)) {
+        setState(() => _pendingAttachmentImports.remove(pending));
+      }
       return;
     }
+    setState(() => _pendingAttachmentImports.remove(pending));
     final hash = AttachmentStorage.computeHash(bytes);
 
     // Immediately compute base64 for the attachment so it's cached
@@ -259,14 +437,31 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         ),
       );
     }
+    if (pending.previewBytes != null) {
+      _cameraPreviewAttachmentKeys[att.id] = _CameraPreviewHandoff(
+        motionKey:
+            pending.previewMotionKey ?? 'camera_capture_preview_item_${att.id}',
+        finalHash: hash,
+        previewBytes: pending.previewBytes!,
+      );
+    }
     setState(() {
       _pendingAttachments.add(att);
     });
     if (widget.editingMessageId == null && widget.conversationId != null) {
+      final draftAttachments = _draftAttachmentSnapshot();
       _conversationsNotifier.updateDraftInMemory(
         widget.conversationId!,
-        _textController.text,
-        draftAttachments: _draftAttachmentSnapshot(),
+        _serializedEditorText,
+        draftAttachments: draftAttachments,
+        draftInlineReferences: _draftInlineReferenceSnapshot,
+      );
+      _lastDraftInMemory = _serializedEditorText;
+      _lastDraftInMemoryAttSignature = _draftAttSignature(draftAttachments);
+      _lastDraftInMemoryInlineReferenceSignature =
+          _draftInlineReferenceSignature();
+      _lastDraftMemoryRevision = _conversationsNotifier.draftRevision(
+        widget.conversationId!,
       );
     }
     // 附件变化触发草稿保存（文字未变时原有 skip 逻辑靠签名识别）
@@ -393,6 +588,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final conversationId = composerAtStart.conversationId;
     final editingMessageId = composerAtStart.editingMessageId;
     final att = _pendingAttachments[index];
+    _cameraPreviewAttachmentKeys.remove(att.id);
     final cacheConversationId = att.conversationId ?? conversationId;
     _pendingImageBytes.remove(att.id);
     _pendingAttachmentEditRequests.remove(att.id);
@@ -418,10 +614,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       _removedEditAttachments.add(att);
     } else if (cacheConversationId == null) {
       unawaited(
-        _deleteCompressedCacheAfterPreCompress(
-          att,
-          conversationId: null,
-        ),
+        _deleteCompressedCacheAfterPreCompress(att, conversationId: null),
       );
     } else {
       _conversationsNotifier.queueDraftAttachmentCacheDelete(
@@ -459,6 +652,17 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     _scheduleDraftSave();
   }
 
+  void _clearCameraPreviewHandoff(String attachmentId) {
+    final handoff = _cameraPreviewAttachmentKeys[attachmentId];
+    if (handoff == null || handoff.previewBytes == null) return;
+    _cameraPreviewAttachmentKeys[attachmentId] = _CameraPreviewHandoff(
+      motionKey: handoff.motionKey,
+      finalHash: handoff.finalHash,
+      previewBytes: null,
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Delete an unreferenced composer attachment file from storage.
   Future<bool> _deletePendingAttachmentFile(String storagePath) async {
     try {
@@ -484,17 +688,13 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       if (originalFileStillReferenced) continue;
 
       unawaited(_deletePendingAttachmentFile(att.storagePath));
-      final originalCacheStillReferenced = originalAttachments?.any(
-            (original) => original.hash == att.hash,
-          ) ??
-          false;
+      final originalCacheStillReferenced =
+          originalAttachments?.any((original) => original.hash == att.hash) ??
+              false;
       if (!originalCacheStillReferenced) {
         if (conversationId == null) {
           unawaited(
-            _deleteCompressedCacheAfterPreCompress(
-              att,
-              conversationId: null,
-            ),
+            _deleteCompressedCacheAfterPreCompress(att, conversationId: null),
           );
         } else {
           _conversationsNotifier.queueDraftAttachmentCacheDelete(
@@ -538,7 +738,72 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final isImage = att.fileType == 'image';
 
     if (!isImage) {
-      widget.onPreviewAttachment?.call(att);
+      final preview = widget.onPreviewAttachment;
+      final isVideo = att.fileType == 'video';
+      final icon = switch (att.fileType) {
+        'audio' => Icons.audiotrack_outlined,
+        'document' => Icons.insert_drive_file_outlined,
+        _ => Icons.attach_file,
+      };
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title:
+              Text(AppLocalizations.of(dialogContext)!.chatAttachmentDetails),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isVideo)
+                  SizedBox.square(
+                    dimension: 96,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: PendingVideoThumbnail(
+                        attachment: att,
+                        compact: false,
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox.square(
+                    dimension: 52,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Theme.of(dialogContext)
+                            .colorScheme
+                            .surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(icon),
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                SelectableText(att.fileName),
+                const SizedBox(height: 8),
+                Text(formatFileSize(att.fileSize)),
+              ],
+            ),
+          ),
+          actions: [
+            if (preview != null)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  preview(att);
+                },
+                child: Text(AppLocalizations.of(dialogContext)!.mediaPreview),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                MaterialLocalizations.of(dialogContext).closeButtonLabel,
+              ),
+            ),
+          ],
+        ),
+      );
       return;
     }
 
@@ -554,18 +819,29 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         mounted &&
         generation == _pendingAttachmentDraftGeneration &&
         _pendingAttachments.contains(att);
+    final thumbnailIdentity = att.hash.isNotEmpty ? att.hash : att.storagePath;
     try {
-      final edited = await previewAndEditImage(context,
-          imageBytes: imageBytes, fileName: att.fileName, onSaving: () {
-        if (current()) {
-          setState(
-              () => _savingImages[att.id] = (token: token, bytes: imageBytes));
-        }
-      });
+      final edited = await previewAndEditImage(
+        context,
+        imageBytes: imageBytes,
+        fileName: att.fileName,
+        sourceHeroTag: ValueKey('chat-composer-image-preview-${att.id}'),
+        sourceImage: ChatThumbnailLoader.peek(thumbnailIdentity, size: 256) ??
+            ChatThumbnailLoader.peek(thumbnailIdentity, size: 768),
+        onSaving: () {
+          if (current()) {
+            setState(
+              () => _savingImages[att.id] = (token: token, bytes: imageBytes),
+            );
+          }
+        },
+      );
       if (edited == null || !current()) return;
       setState(() => _savingImages[att.id] = (token: token, bytes: edited));
       await _updatePendingAttachmentAfterEdit(
-          _pendingAttachments.indexOf(att), edited);
+        _pendingAttachments.indexOf(att),
+        edited,
+      );
     } finally {
       if (mounted &&
           generation == _pendingAttachmentDraftGeneration &&
@@ -627,8 +903,9 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       // being written. Publish only if this is still the latest request for
       // the attachment; otherwise its file has no owner and must be cleaned up.
       final currentIndex = mounted
-          ? _pendingAttachments
-              .indexWhere((attachment) => attachment.id == oldAtt.id)
+          ? _pendingAttachments.indexWhere(
+              (attachment) => attachment.id == oldAtt.id,
+            )
           : -1;
       if (currentIndex < 0 ||
           editSessionGeneration != _pendingAttachmentDraftGeneration ||
@@ -667,10 +944,12 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         );
         if (replacedAtt.hash != updatedAtt.hash) {
           if (oldCacheConversationId == null) {
-            unawaited(_deleteCompressedCacheAfterPreCompress(
-              replacedAtt,
-              conversationId: null,
-            ));
+            unawaited(
+              _deleteCompressedCacheAfterPreCompress(
+                replacedAtt,
+                conversationId: null,
+              ),
+            );
           } else {
             _conversationsNotifier.queueDraftAttachmentCacheDelete(
               conversationId: oldCacheConversationId,
@@ -758,6 +1037,18 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     }
     return fallback;
   }
+}
+
+String _cameraCaptureFileName(XFile file) {
+  final name = file.name.trim();
+  if (name.isNotEmpty) return name;
+  return switch (file.mimeType?.toLowerCase()) {
+    'image/png' => 'camera.png',
+    'image/webp' => 'camera.webp',
+    'image/heic' => 'camera.heic',
+    'image/heif' => 'camera.heif',
+    _ => 'camera.jpg',
+  };
 }
 
 typedef _PendingAttachmentOrigin = ({

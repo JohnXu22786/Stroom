@@ -12,6 +12,8 @@ Future<void> showReasoningPanelForTest(
   bool reasoningEffortEnabled = false,
   Map<String, String> reasoningParamSelections = const {},
   List<ReasoningParam> reasoningParams = const [],
+  void Function(String paramName, String value)? onReasoningParamChanged,
+  void Function(ReasoningParam param, bool enabled)? onReasoningParamToggle,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -35,7 +37,8 @@ Future<void> showReasoningPanelForTest(
                 reasoningParams: reasoningParams,
                 onReasoningToggle: (_) {},
                 onReasoningEffortToggle: (_) {},
-                onReasoningParamChanged: (_, __) {},
+                onReasoningParamChanged: onReasoningParamChanged ?? (_, __) {},
+                onReasoningParamToggle: onReasoningParamToggle ?? (_, __) {},
               );
             },
             child: const Text('Open'),
@@ -52,33 +55,38 @@ Future<void> showReasoningPanelForTest(
 void main() {
   group('ReasoningPanel - disabled switch when no params', () {
     testWidgets(
-        'reasoning switch is disabled with onChanged=null when no params',
-        (tester) async {
-      await showReasoningPanelForTest(
-        tester,
-        reasoningParams: [],
-      );
+      'reasoning switch is disabled with onChanged=null when no params',
+      (tester) async {
+        await showReasoningPanelForTest(tester, reasoningParams: []);
 
-      final switches = tester.widgetList<Switch>(find.byType(Switch));
-      var hasDisabledSwitch = false;
-      for (final sw in switches) {
-        if (sw.onChanged == null) {
-          hasDisabledSwitch = true;
-          break;
+        final switches = tester.widgetList<Switch>(find.byType(Switch));
+        var hasDisabledSwitch = false;
+        for (final sw in switches) {
+          if (sw.onChanged == null) {
+            hasDisabledSwitch = true;
+            break;
+          }
         }
-      }
-      expect(hasDisabledSwitch, isTrue,
+        expect(
+          hasDisabledSwitch,
+          isTrue,
           reason:
-              'At least one switch should be disabled when reasoningParams is empty');
-    });
+              'At least one switch should be disabled when reasoningParams is empty',
+        );
+      },
+    );
   });
 
-  group('ReasoningPanel - additional params with switch + options', () {
-    testWidgets('shows non-effort params with switch row like effort section',
-        (tester) async {
-      // Note: The reasoning panel (showReasoningPanel) no longer shows
-      // non-effort, non-toggle params — they are now in showCustomReasoningParamsPanel.
-      // This test verifies they are NOT in the reasoning panel.
+  group('ReasoningPanel - additional reasoning parameters', () {
+    testWidgets('keeps model parameters inline and applies their values', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      String? changedParamName;
+      String? changedValue;
+      String? toggledParamName;
+      bool? toggledValue;
       await showReasoningPanelForTest(
         tester,
         reasoningEnabled: true,
@@ -93,18 +101,38 @@ void main() {
             paramName: 'budget_tokens',
             options: ['5000', '10000'],
           ),
+          ReasoningParam(paramName: 'include_summary', type: 'boolean'),
         ],
+        onReasoningParamChanged: (name, value) {
+          changedParamName = name;
+          changedValue = value;
+        },
+        onReasoningParamToggle: (param, enabled) {
+          toggledParamName = param.paramName;
+          toggledValue = enabled;
+        },
       );
 
-      // Wait for the panel to settle
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('budget_tokens'), findsOneWidget);
+      expect(find.text('include_summary'), findsOneWidget);
+      expect(find.byType(Switch), findsNWidgets(4));
 
-      // Non-effort params are NOT shown in the reasoning panel
-      // (they are in the separate custom params panel instead)
-      expect(find.text('budget_tokens'), findsNothing);
-      expect(find.text('5000'), findsNothing);
-      expect(find.text('10000'), findsNothing);
+      await tester.tap(find.byType(Switch).at(2));
+      await tester.pumpAndSettle();
+      expect(toggledParamName, 'budget_tokens');
+      expect(toggledValue, isTrue);
+      expect(find.text('5000'), findsOneWidget);
+      expect(find.text('10000'), findsOneWidget);
+
+      await tester.tap(find.text('10000'));
+      await tester.pump();
+      expect(changedParamName, 'budget_tokens');
+      expect(changedValue, '10000');
+
+      await tester.tap(find.byType(Switch).at(3));
+      await tester.pump();
+      expect(toggledParamName, 'include_summary');
+      expect(toggledValue, isTrue);
     });
   });
 
@@ -134,53 +162,60 @@ void main() {
 
   group('ReasoningPanel - disabled switch when no options/no settings', () {
     testWidgets(
-        'effort switch is disabled and off when effort param has no option '
-        'values', (tester) async {
-      await showReasoningPanelForTest(
-        tester,
-        reasoningEnabled: true,
-        reasoningEffortEnabled: true,
-        reasoningParams: [
-          ReasoningParam(
-            paramName: 'reasoning_effort',
-            isEffortParam: true,
-            options: [],
-          ),
-        ],
-      );
+      'effort switch is disabled and off when effort param has no option '
+      'values',
+      (tester) async {
+        await showReasoningPanelForTest(
+          tester,
+          reasoningEnabled: true,
+          reasoningEffortEnabled: true,
+          reasoningParams: [
+            ReasoningParam(
+              paramName: 'reasoning_effort',
+              isEffortParam: true,
+              options: [],
+            ),
+          ],
+        );
 
-      // The effort switch (second switch) must be disabled AND off even
-      // though reasoningEffortEnabled was passed as true — with no option
-      // values there is nothing to select, so the switch is unavailable.
-      final effortSwitch = tester.widget<Switch>(find.byType(Switch).at(1));
-      expect(effortSwitch.onChanged, isNull);
-      expect(effortSwitch.value, isFalse);
+        // The effort switch (second switch) must be disabled AND off even
+        // though reasoningEffortEnabled was passed as true — with no option
+        // values there is nothing to select, so the switch is unavailable.
+        final effortSwitch = tester.widget<Switch>(find.byType(Switch).at(1));
+        expect(effortSwitch.onChanged, isNull);
+        expect(effortSwitch.value, isFalse);
 
-      // The hint explains why the effort section is unavailable.
-      expect(find.textContaining('该参数暂无选项值'), findsOneWidget);
-    });
+        // The hint explains why the effort section is unavailable.
+        expect(find.textContaining('该参数暂无选项值'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-        'reasoning toggle is disabled and off when no params exist even if '
-        'reasoning was enabled before', (tester) async {
-      // Simulate a stale state: reasoning was enabled for a previous model
-      // that had params, but the current model has no reasoning params.
-      await showReasoningPanelForTest(
-        tester,
-        reasoningEnabled: true,
-        reasoningParams: [],
-      );
+      'reasoning toggle is disabled and off when no params exist even if '
+      'reasoning was enabled before',
+      (tester) async {
+        // Simulate a stale state: reasoning was enabled for a previous model
+        // that had params, but the current model has no reasoning params.
+        await showReasoningPanelForTest(
+          tester,
+          reasoningEnabled: true,
+          reasoningParams: [],
+        );
 
-      // The reasoning toggle (first switch) must be disabled AND off.
-      final reasoningSwitch = tester.widget<Switch>(find.byType(Switch).at(0));
-      expect(reasoningSwitch.onChanged, isNull);
-      expect(reasoningSwitch.value, isFalse);
-    });
+        // The reasoning toggle (first switch) must be disabled AND off.
+        final reasoningSwitch = tester.widget<Switch>(
+          find.byType(Switch).at(0),
+        );
+        expect(reasoningSwitch.onChanged, isNull);
+        expect(reasoningSwitch.value, isFalse);
+      },
+    );
   });
 
   group('ReasoningPanel - effort disabled state and edge cases', () {
-    testWidgets('shows effort section disabled when no effort param exists',
-        (tester) async {
+    testWidgets('shows effort section disabled when no effort param exists', (
+      tester,
+    ) async {
       await showReasoningPanelForTest(
         tester,
         reasoningEnabled: true,
@@ -198,36 +233,12 @@ void main() {
       expect(find.text('推理力度'), findsOneWidget);
 
       // The hint text should show
-      expect(
-        find.textContaining('当前模型未配置推理力度参数'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('当前模型未配置推理力度参数'), findsOneWidget);
     });
 
-    testWidgets('shows hint when reasoning is enabled but no additional params',
-        (tester) async {
-      await showReasoningPanelForTest(
-        tester,
-        reasoningEnabled: true,
-        reasoningParams: [
-          ReasoningParam(
-            paramName: 'thinking.type',
-            isReasoningToggle: true,
-            onValue: 'enabled',
-            offValue: 'disabled',
-          ),
-        ],
-      );
-
-      // Should show hint about no additional params
-      expect(
-        find.textContaining('当前模型未配置其他推理参数'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('effort switch is enabled when effort param exists',
-        (tester) async {
+    testWidgets('effort switch is enabled when effort param exists', (
+      tester,
+    ) async {
       await showReasoningPanelForTest(
         tester,
         reasoningEnabled: true,
@@ -259,8 +270,66 @@ void main() {
   });
 
   group('ReasoningPanel - effort section independent of reasoning toggle', () {
-    testWidgets('shows effort section even when reasoning is OFF',
-        (tester) async {
+    testWidgets('keeps the selected effort readable at narrow width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 560));
+      const selected = 'balanced_reasoning_effort_with_long_value';
+      await showReasoningPanelForTest(
+        tester,
+        reasoningEffortEnabled: true,
+        reasoningParamSelections: const {'reasoning_effort': selected},
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: [
+              'low_reasoning_effort_with_long_value',
+              selected,
+              'high_reasoning_effort_with_long_value',
+            ],
+          ),
+        ],
+      );
+
+      expect(find.byType(Slider), findsOneWidget);
+      expect(find.text(selected), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    testWidgets('integrates effort slider and reports selected value', (
+      tester,
+    ) async {
+      String? changedValue;
+      await showReasoningPanelForTest(
+        tester,
+        reasoningEnabled: true,
+        reasoningEffortEnabled: true,
+        reasoningParamSelections: const {'reasoning_effort': 'medium'},
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: ['low', 'medium', 'high'],
+          ),
+        ],
+        onReasoningParamChanged: (_, value) => changedValue = value,
+      );
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.value, 1);
+      expect(find.text('medium'), findsOneWidget);
+
+      slider.onChanged!(2);
+      await tester.pump();
+      expect(changedValue, 'high');
+      expect(find.text('high'), findsOneWidget);
+    });
+
+    testWidgets('shows effort section even when reasoning is OFF', (
+      tester,
+    ) async {
       await showReasoningPanelForTest(
         tester,
         reasoningEnabled: false,
@@ -278,8 +347,9 @@ void main() {
       expect(find.text('推理力度'), findsOneWidget);
     });
 
-    testWidgets('turning reasoning on keeps the effort section visible',
-        (tester) async {
+    testWidgets('turning reasoning on keeps the effort section visible', (
+      tester,
+    ) async {
       await showReasoningPanelForTest(
         tester,
         reasoningEnabled: false,
@@ -336,16 +406,18 @@ void main() {
       await tester.tap(find.byType(Switch).at(1));
       await tester.pump();
 
-      // Enabling the effort toggle reveals its options.
+      // The effort control is an in-panel slider, not a second route.
+      expect(find.byType(Slider), findsOneWidget);
       expect(find.text('low'), findsOneWidget);
-      expect(find.text('medium'), findsOneWidget);
-      expect(find.text('high'), findsOneWidget);
+      expect(find.text('medium'), findsNothing);
+      expect(find.text('high'), findsNothing);
     });
   });
 
-  group('CustomReasoningParamsPanel', () {
-    testWidgets('shows custom reasoning params with switch and options',
-        (tester) async {
+  group('CustomParamsPanel', () {
+    testWidgets('shows configured custom params with switch and options', (
+      tester,
+    ) async {
       // Use a larger screen to accommodate the bottom sheet
       await tester.binding.setSurfaceSize(const Size(800, 1200));
 
@@ -363,17 +435,15 @@ void main() {
             builder: (context) {
               return ElevatedButton(
                 onPressed: () {
-                  showCustomReasoningParamsPanel(
+                  showCustomParamsPanel(
                     context: context,
-                    reasoningEnabled: true,
-                    reasoningParamSelections: {},
-                    reasoningParams: [
-                      ReasoningParam(
+                    customParams: [
+                      CustomParam(
                         paramName: 'budget_tokens',
                         options: ['5000', '10000', '20000'],
                       ),
                     ],
-                    onReasoningParamChanged: (_, __) {},
+                    onCustomParamChanged: (_, __) {},
                     onCustomParamToggle: (_, __) {},
                   );
                 },
@@ -423,12 +493,10 @@ void main() {
             builder: (context) {
               return ElevatedButton(
                 onPressed: () {
-                  showCustomReasoningParamsPanel(
+                  showCustomParamsPanel(
                     context: context,
-                    reasoningEnabled: true,
-                    reasoningParamSelections: {},
-                    reasoningParams: [],
-                    onReasoningParamChanged: (_, __) {},
+                    customParams: [],
+                    onCustomParamChanged: (_, __) {},
                     onCustomParamToggle: (_, __) {},
                   );
                 },
@@ -446,10 +514,7 @@ void main() {
       expect(find.text('自定义参数'), findsOneWidget);
 
       // Empty state text should show
-      expect(
-        find.textContaining('当前模型未配置自定义参数'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('当前模型未配置自定义参数'), findsOneWidget);
     });
   });
 }

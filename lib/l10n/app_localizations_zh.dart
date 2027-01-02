@@ -187,10 +187,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '内置助手';
+  String get assistantBuiltInTab => '官方助手';
 
   @override
-  String get assistantImportTab => '导入助手';
+  String get assistantImportTab => '链接导入';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -1441,7 +1441,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get conversationTemporaryExplanation =>
-      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
+      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
@@ -1668,7 +1668,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -2073,11 +2073,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
@@ -12411,6 +12406,2817 @@ class AppLocalizationsZh extends AppLocalizations {
   String notificationActiveTaskCount(int count) {
     return '正在运行的任务：$count';
   }
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
+
+  @override
+  String get chatSkills => '技能';
+
+  @override
+  String get chatSkillsClear => '清除已选技能';
+
+  @override
+  String get skillPickerTitle => '选择技能';
+
+  @override
+  String get skillPickerSearch => '搜索技能';
+
+  @override
+  String get chatReferenceSearch => '搜索技能或工具';
+
+  @override
+  String get chatReferenceNoMatches => '没有匹配的技能或工具。';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get skillPickerNew => '新建技能';
+
+  @override
+  String get skillPickerManage => '管理技能';
+
+  @override
+  String get skillPickerEmpty => '还没有技能。创建一个开始使用。';
+
+  @override
+  String get skillPickerNoMatches => '没有匹配的技能。';
+
+  @override
+  String get skillNameLabel => '名称';
+
+  @override
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
+
+  @override
+  String get skillInstructionsLabel => '指令';
+
+  @override
+  String get skillCreateAction => '创建';
+
+  @override
+  String get skillPickerOptions => '技能选项';
+
+  @override
+  String get skillPickerCancel => '取消';
+
+  @override
+  String get skillPickerDone => '完成';
+
+  @override
+  String get skillEditTitle => '编辑技能';
+
+  @override
+  String get skillSaveAction => '保存更改';
+
+  @override
+  String skillRevision(int revision) {
+    return '修订版 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '复制';
+
+  @override
+  String get skillPickerMissingHelp => '此技能不在本地库中。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '不可用的技能：$id';
+  }
+
+  @override
+  String get skillImportAction => '导入技能';
+
+  @override
+  String get skillImportPreviewTitle => '检查技能导入';
+
+  @override
+  String skillImportConflict(String name) {
+    return '已存在名为“$name”的技能。';
+  }
+
+  @override
+  String get skillImportCopyAction => '另存为副本';
+
+  @override
+  String get skillImportReplaceAction => '替换现有技能';
+
+  @override
+  String get skillExportAction => '导出 SKILL.md';
+
+  @override
+  String get skillDeleteTitle => '删除技能';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '删除“$name”？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name”正被以下助手使用：';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '删除后，所列助手中会保留不可用的技能引用。';
+
+  @override
+  String get skillDeleteAction => '删除';
+
+  @override
+  String get skillBackupSafetyNotice => '更改前会保存备份。';
+
+  @override
+  String get skillRestoreTitle => '恢复技能库';
+
+  @override
+  String get skillRestoreConfirmTitle => '确认恢复';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '用此备份中的 $count 个技能替换当前库？';
+  }
+
+  @override
+  String get skillNoBackup => '没有可用的技能库备份。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '备份 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '技能操作失败';
+
+  @override
+  String get assistantSkillsTitle => '技能';
+
+  @override
+  String get assistantCapabilitiesTitle => '能力';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '所选技能已无法用于此助手。';
+
+  @override
+  String get chatSkillsFailed => '无法读取所选技能，草稿已保留。';
+
+  @override
+  String get chatSkillsTooLong => '所选技能内容超出请求大小限制。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '约 $count 个字符';
+  }
+
+  @override
+  String get temporaryConversationRetention => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分钟';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分钟';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分钟';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 小时';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 小时';
+
+  @override
+  String get settingsSearchHint => '搜索设置';
+
+  @override
+  String get capabilitiesSettingsTitle => '能力管理';
+
+  @override
+  String get settingsGroupGeneral => '通用';
+
+  @override
+  String get settingsGroupModelConversation => '模型与对话';
+
+  @override
+  String get settingsGroupDataApp => '数据与应用';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知与后台';
+
+  @override
+  String get settingsDestinationProviderSettings => '供应商设置';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '系统助手与上下文';
+
+  @override
+  String get settingsDestinationDataPrivacy => '数据与隐私';
+
+  @override
+  String get settingsDestinationAbout => '关于 Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => '搜索服务或工具';
+
+  @override
+  String get providerClearSearch => '清除搜索';
+
+  @override
+  String get providerManageGroups => '管理分组';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count 个工具 · 网页搜索及搜索服务';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count 个服务';
+  }
+
+  @override
+  String get providerTodoToolTitle => '待办事项';
+
+  @override
+  String get capabilitiesPageTitle => '能力管理';
+
+  @override
+  String get capabilitiesSkillsTab => '技能';
+
+  @override
+  String get capabilitiesToolsTab => '工具';
+
+  @override
+  String get capabilitiesBuiltInSection => '内置技能';
+
+  @override
+  String get capabilitiesMySkillsSection => '我的技能';
+
+  @override
+  String get capabilitiesGlobalSkills => '全局启用技能';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription => '按需生成交互式图表、表单和演示。';
+
+  @override
+  String get capabilitiesAllAssistants => '对所有助手可用';
+
+  @override
+  String get capabilitiesManageAssistants => '管理助手权限';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '默认遵循全局权限，可在此单独关闭。';
+
+  @override
+  String get capabilitiesMcpServices => '服务';
+
+  @override
+  String get capabilitiesRestoreGlobal => '恢复全局设置';
+
+  @override
+  String get capabilitiesResetAssistant => '恢复助手默认权限';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '$count 个助手';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '助手使用范围';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '跟随全局设置';
+
+  @override
+  String get capabilitiesAssistantEnabled => '仅此助手启用';
+
+  @override
+  String get capabilitiesAssistantDisabled => '仅此助手关闭';
+
+  @override
+  String get capabilitiesDisabledGlobally => '已全局关闭';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '已加载技能 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '技能加载失败 · $name';
+  }
+
+  @override
+  String get chatJumpTitle => '跳转';
+
+  @override
+  String get chatJumpMessages => '消息';
+
+  @override
+  String get chatJumpParagraphs => '目录';
+
+  @override
+  String get chatJumpNoHeadings => '这条消息没有标题';
+
+  @override
+  String get chatJumpAll => '全部';
+
+  @override
+  String get chatJumpUser => '用户';
+
+  @override
+  String get chatJumpAssistant => '助手';
+
+  @override
+  String get chatJumpFirst => '第一条消息';
+
+  @override
+  String get chatJumpMessageStart => '消息开头';
+
+  @override
+  String get chatJumpPrevious => '上一条消息';
+
+  @override
+  String get chatJumpNext => '下一条消息';
+
+  @override
+  String get chatJumpLast => '最后一条消息';
+
+  @override
+  String get chatJumpLoadFailed => '无法加载消息记录，请重试。';
+
+  @override
+  String get chatNoTextMessage => '无文本';
+
+  @override
+  String get homeToolsGridView => '网格视图';
+
+  @override
+  String get homeToolsListView => '列表视图';
+
+  @override
+  String get homeOcrDescription => '从图片和扫描件中提取文字';
+
+  @override
+  String get homeAsrDescription => '将音频转录为文字';
+
+  @override
+  String get homeWebDownloadDescription => '下载网页中的音视频';
+
+  @override
+  String get homeAudioSeparationDescription => '从视频中提取音轨';
+
+  @override
+  String get homeTtsDescription => '将文字转换为语音';
+
+  @override
+  String get homeChartsDescription => '使用 Mermaid 创建图表';
+
+  @override
+  String get homeMathDescription => '绘制数学函数曲线';
+
+  @override
+  String get homeAnkiDescription => '通过间隔重复辅助记忆';
+
+  @override
+  String get cameraCaptureSettings => '照片拍摄';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 相机';
+
+  @override
+  String get cameraCaptureStroomDescription => '在当前屏幕中拍摄';
+
+  @override
+  String get cameraCaptureSystem => '系统相机';
+
+  @override
+  String get cameraCaptureSystemDescription => '打开设备上的相机应用';
+
+  @override
+  String get cameraCaptureAppliesTo => '此选项适用于聊天、图库和文字识别。';
+
+  @override
+  String get inlineCameraUnavailable => '相机不可用';
+
+  @override
+  String get inlineCameraOpenSystem => '打开系统相机';
+
+  @override
+  String get inlineCameraFlash => '闪光灯';
+
+  @override
+  String get inlineCameraSwitch => '切换相机';
+
+  @override
+  String get inlineCameraCloseOptions => '关闭相机选项';
+
+  @override
+  String get inlineCameraBack => '返回';
+
+  @override
+  String get inlineCameraTakePhoto => '拍照';
+
+  @override
+  String get inlineCameraMoreOptions => '更多相机选项';
+
+  @override
+  String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantUpdateSubscription => '订阅此助手的更新';
+
+  @override
+  String get assistantCheckForUpdates => '检查更新';
+
+  @override
+  String get assistantRestorePreviousVersion => '恢复上一版本';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '无法保存更新订阅设置';
+
+  @override
+  String get assistantRestoreSaveFailed => '无法保存已恢复的助手版本';
+
+  @override
+  String get assistantPreviousVersionRestored => '已恢复上一版本';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketAdded => '助手已添加';
+
+  @override
+  String get assistantMarketGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketRetry => '重试';
+
+  @override
+  String get assistantMarketSearchOfficial => '搜索官方助手';
+
+  @override
+  String get assistantMarketRefreshCatalog => '刷新目录';
+
+  @override
+  String get assistantMarketUnavailable => '暂时无法加载官方助手';
+
+  @override
+  String get assistantMarketNoMatches => '没有匹配的助手';
+
+  @override
+  String get assistantMarketPromptPreview => '提示词预览';
+
+  @override
+  String get assistantMarketAddAssistant => '添加助手';
+
+  @override
+  String get assistantImportPasteLink => '粘贴链接';
+
+  @override
+  String get assistantImportPasteHelp => '粘贴单个助手的 HTTPS 链接，预览后即可添加。';
+
+  @override
+  String get assistantImportWebLimit => '网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。';
+
+  @override
+  String get assistantImportPreviewAssistant => '预览助手';
+
+  @override
+  String get assistantImportAlreadyCurrent => '此助手已是最新版本。';
+
+  @override
+  String get assistantImportReviewUpdate => '确认更新助手';
+
+  @override
+  String get assistantImportCurrentPrompt => '当前提示词';
+
+  @override
+  String get assistantImportNewPrompt => '新提示词';
+
+  @override
+  String get assistantImportUpdateAction => '更新';
+
+  @override
+  String get assistantImportUpdateFailed => '更新助手失败，请重试。';
+
+  @override
+  String get assistantImportAdded => '助手已添加';
+
+  @override
+  String get assistantImportFormatGuide => '查看文件格式示例';
+
+  @override
+  String get assistantImportFormatTitle => '助手文件格式';
+
+  @override
+  String get assistantImportStep1Title => '创建助手文件';
+
+  @override
+  String get assistantImportStep1Description => '创建 Markdown 文件，每个文件只包含一个助手。';
+
+  @override
+  String get assistantImportStep2Title => '发布 HTTPS 链接';
+
+  @override
+  String get assistantImportStep2Description => '使用公开的 HTTPS 地址；打开链接应直接显示文件内容。';
+
+  @override
+  String get assistantImportStep3Title => '发布更新';
+
+  @override
+  String get assistantImportStep3Description =>
+      '保持 URL 和 id 不变，修改文件后递增 version。';
+
+  @override
+  String get assistantImportExampleCopied => '示例已复制';
+
+  @override
+  String get assistantImportCopyExample => '复制示例';
+
+  @override
+  String get assistantImportFullPrompt => '完整提示词';
+
+  @override
+  String get assistantImportSeeFullPrompt => '查看全文';
+
+  @override
+  String get assistantImportSkillsLabel => '专属技能';
+
+  @override
+  String get assistantImportSubscribeTitle => '订阅此助手的更新';
+
+  @override
+  String get assistantImportSubscribeDescription => '有新版本时提醒我，由我确认更新。';
+
+  @override
+  String get assistantMarketCachedFailure => '离线显示缓存目录，刷新失败。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
+
+  @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return '认证来源：$source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'AWS 凭据 JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => '认证方式';
+
+  @override
+  String get llmAccountUiCheckZed => '检查 Zed 钥匙串？';
+
+  @override
+  String get llmAccountUiCredentialsNot => '凭据未导入。钥匙串项目可能已更改、访问被拒绝，或安全存储不可用。';
+
+  @override
+  String get llmAccountUiCredentialsText => '凭据';
+
+  @override
+  String get llmChangeProvider => '更换';
+
+  @override
+  String get llmAccountUiLegacyOAuth => '旧版 OAuth（不支持）';
+
+  @override
+  String get llmAccountUiLogIn => '在 Stroom 内登录 Trae SOLO';
+
+  @override
+  String get llmAccountUiLoginCallbacks => '登录回调只在本机接收并写入安全凭据存储；不会保存回调地址或浏览记录。';
+
+  @override
+  String get llmAccountUiLoginMeta => '登录 Meta Muse Code';
+
+  @override
+  String get llmAccountUiLoginTo => '登录 Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => '登录 Kilo Code';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth 仅开放该订阅账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials => '请输入凭据。';
+
+  @override
+  String get llmAccountUiProviderText => '提供商';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'Qoder OAuth 需要服务管理员提供完整的 OAuth authorize、token、user-info URL 和 client credentials。授权后只将 DashScope API key 与敏感 OAuth 凭据保存在平台安全存储中；不会使用浏览器 Cookie。上游未定义 refresh grant；凭据失效时请重新授权。';
+
+  @override
+  String get llmAccountUiReAuthentication => '需要重新认证';
+
+  @override
+  String get llmAccountUiReauthenticateThe => '重新认证此账号的独立 CLI 登录配置。';
+
+  @override
+  String get llmAccountUiServiceProvider => '服务商预设';
+
+  @override
+  String get llmAccountUiThisAuthentication => '该认证方式无需输入凭据';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => '上游认证失败';
+
+  @override
+  String get llmAccountUiXAIOAuth => 'xAI OAuth 仅开放该账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；access_token、clientId 和 clientSecret 可选。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 和 eu-central-1。';
+
+  @override
+  String get llmAuthenticationMethodLabel => '认证方式';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return '授权来源：$source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => '检查 Zed 钥匙串？';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return '删除“$account”、撤销 OAuth 授权并从模型组中移除该账号？';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle => '重新认证此账号独立的 CLI 登录。';
+
+  @override
+  String get llmDevinReauthTitle => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'GitLab Duo OAuth 需要先注册 GitLab 应用，并设置回调 http://localhost:20128/callback 和 ai_features read_user 权限。填写 client ID，并按应用类型填写 client secret。令牌会安全保存，并在支持时自动刷新。也可单独选择 PAT。';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      '此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求按此项目计费，不使用 Code Assist 或 AI Studio 网页登录。';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return '导入 $provider 凭据？';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '已导入 $count 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。';
+  }
+
+  @override
+  String get llmImportZedCredentials => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      '仅保存在平台安全存储中；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => '选择登录方式';
+
+  @override
+  String get llmOAuthBrowserInApp => '应用内浏览器';
+
+  @override
+  String get llmOAuthBrowserSystem => '系统浏览器';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '打开授权页面。';
+
+  @override
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
+
+  @override
+  String get llmOAuthGuideStepThree => 'Stroom 会自动接收并验证授权结果。';
+
+  @override
+  String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthSystemOnly => '此处无法在应用内登录，请使用系统浏览器。';
+
+  @override
+  String get llmOAuthCopyLink => '复制登录链接';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle => '登录后没有返回？';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      '请保持 Stroom 打开，在同一台设备上完成登录。可以重新打开授权页。若仍无响应，请取消后重新登录，原账号会保留。';
+
+  @override
+  String get llmOAuthGuideOpenAction => '打开授权页';
+
+  @override
+  String get llmOAuthGuideOpenAgain => '重新打开';
+
+  @override
+  String get llmOAuthGuideOpenFailed => '无法打开浏览器，请重试或取消。';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
+
+  @override
+  String get llmOAuthGuideChatGpt => '使用你的 ChatGPT 套餐，模型和额度取决于当前套餐。';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      '请在你管理的 Google Cloud 项目中启用 Generative Language API，并提供桌面版 OAuth 客户端。费用由该项目承担。';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      '注册 GitLab OAuth 应用，回调地址填 http://localhost:20128/callback，权限选 ai_features 和 read_user。输入客户端 ID，按需填写密钥。';
+
+  @override
+  String get llmOAuthGuideQoder => '请向 Qoder 管理员索取授权、令牌和用户信息地址，以及客户端 ID 和密钥。';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return '打开 $provider 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\n请选择受支持的认证方式后再保存此账号。';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return '打开 $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return '$provider 授权失败，请重新开始登录。';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return '$provider 提供的凭据';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return '$provider 企业服务凭据';
+  }
+
+  @override
+  String get llmProviderPresetLabel => '服务商预设';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return '$provider 用户提供的会话令牌';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp => '仅保存在平台安全存储中；公开客户端可留空。';
+
+  @override
+  String get llmReauthorize => '重新授权';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication => '上游拒绝了认证';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return '登录 $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get traeAuthorizationLoadError => '登录页面加载失败，请取消后重试。';
+
+  @override
+  String get traeAuthorizationTitle => '连接 Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return '请在 $provider 的控制台获取 $authentication，并确认已开通模型访问权限。';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      '新账号请先保存以启动服务商授权，并按提示登录。已有授权会继续使用；只有授权过期或配置发生变化时才需重新授权。';
+
+  @override
+  String get llmAccountGuideNoCredential => '此认证方式无需凭据；请确认服务商允许无凭据访问。';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。';
+
+  @override
+  String get llmAccountGuideCustomCredential => '请向服务商获取 API 密钥（API Key）。';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return '添加$brand账号';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return '编辑$brand账号';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return '账号与$service服务';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI 对话补全';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI 语音转写';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI 语音合成';
+
+  @override
+  String get mediaProviderAdvancedSettings => '高级设置';
+
+  @override
+  String get mediaProviderReplaceCredential => '更换 API 密钥';
+
+  @override
+  String get mediaProviderRequiredFields => '请输入账号名称和完整 API 端点。';
+
+  @override
+  String get mediaProviderSaveFailed => '无法保存账号配置，请重试。';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle => '确认服务目标';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom 将向此服务域名发送请求，并可能发送 API 密钥：\n$origin\n仅在你信任此目标时继续。';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => '更换共享 API 密钥';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return '这会更改以下 $count 个关联服务使用的 API 密钥：$services。';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => '继续';
+
+  @override
+  String get mediaProviderTestSucceeded => '连通性测试成功';
+
+  @override
+  String get mediaProviderTestFailed => '连通性测试失败';
+
+  @override
+  String get mediaProviderNoCredential => '无需 API 密钥';
+
+  @override
+  String get llmRouteSignIn => '登录';
+
+  @override
+  String get llmRouteImport => '导入';
+
+  @override
+  String get llmRouteGateway => '网关';
+
+  @override
+  String get llmRouteWorkAccount =>
+      '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。';
+
+  @override
+  String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';
+
+  @override
+  String get llmNotionRetention => '每次发送都会在 Notion 工作区保存一个新对话。';
+
+  @override
+  String get llmPersonalSubscription => '个人订阅';
+
+  @override
+  String get llmPersonalUnavailable => '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。';
+
+  @override
+  String get llmApiKeyBillingNotice => '此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。';
+
+  @override
+  String get llmPoeClientId => 'Poe 客户端 ID';
+
+  @override
+  String get llmPoePoints => '使用你的 Poe 积分。也可以手动填写密钥。';
+
+  @override
+  String get llmPoeClientHelp =>
+      '在 Poe 点击“Create client”，创建客户端后将 Client ID 粘贴到下方。无需填写客户端密钥。';
+
+  @override
+  String get llmLoopbackUnavailable => '网页版无法接收本机登录回调，请使用客户端登录。';
+
+  @override
+  String get llmEmbeddedUnavailable => '此设备无法通过应用内浏览器登录。';
+
+  @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name 订阅网关';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      '请使用已连接账号的可信网关，先确认计费方式。只填网关密钥，切勿输入 Cookie 或账号令牌。';
+
+  @override
+  String get llmGatewayKey => '网关密钥';
+
+  @override
+  String get llmGatewaySetup =>
+      '使用可访问的 HTTPS /v1 地址。localhost 指当前设备。网页版需通过 CORS 允许 Stroom 来源并避免重定向。请在网关关闭付费回退。模型列表不能证明订阅权限或剩余额度。';
+
+  @override
+  String get llmClaudeCliGuide =>
+      '请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。';
+
+  @override
+  String get llmAgyGuide =>
+      '请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。';
+
+  @override
+  String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmGeminiCookieScope =>
+      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+
+  @override
+  String get llmTwinMindRecovery =>
+      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+
+  @override
+  String get llmCliWaiting => '请在浏览器中完成登录…';
+
+  @override
+  String get llmCliDesktop => '本地 CLI 登录仅支持 Windows、macOS 或 Linux。';
+
+  @override
+  String get llmCliHelp => '查看设置步骤';
+
+  @override
+  String get llmCliSteps =>
+      '1. 将 Node 24 安装到 ~/.local/bin，将 Gemini CLI 0.74.0 安装到 ~/.stroom-gemini（参见 docs/google-cli.md）。\n2. 在项目目录外打开新终端（Windows 使用 PowerShell），粘贴命令。\n3. 选择 Login with Google 并按提示完成登录。关闭终端，检查 CLI 并保存。';
+
+  @override
+  String get llmCliCopy => '复制登录命令';
+
+  @override
+  String get llmCliCopied => '命令已复制';
+
+  @override
+  String get llmCliFailed => '请检查官方程序安装位置和登录状态后重试。';
+
+  @override
+  String get llmCliCancel => '取消登录';
+
+  @override
+  String get llmCliSuccess => '已登录。保存账号即可使用。';
+
+  @override
+  String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';
+
+  @override
+  String get llmClaudeCliCheck => '检查 Claude Code 登录状态';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code 已登录。';
+
+  @override
+  String get llmCodingPlan => '编程套餐';
+
+  @override
+  String get llmApiRegion => 'API 地区';
+
+  @override
+  String get llmDomesticRegion => '中国大陆';
+
+  @override
+  String get llmInternationalRegion => '国际';
+
+  @override
+  String get llmAccountAdd => '添加账号';
+
+  @override
+  String get llmAccountCapabilitySupported => '支持';
+
+  @override
+  String get llmAccountCapabilityUnknown => '未知';
+
+  @override
+  String get llmAccountCapabilityUnsupported => '不支持';
+
+  @override
+  String get llmAccountEditTitleEdit => '编辑 LLM 账号';
+
+  @override
+  String get llmAccountEmpty => '还没有 LLM 账号。';
+
+  @override
+  String get llmAccountForThisRequest => '本次请求使用账号';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      '本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。';
+
+  @override
+  String llmAccountGroupUsageSummary(String usage) {
+    return '模型组本地累计用量：$usage';
+  }
+
+  @override
+  String get llmAccountLabel => '账号';
+
+  @override
+  String get llmAccountMetricUnitUnknown => '单位未知';
+
+  @override
+  String get llmAccountName => '账号名称';
+
+  @override
+  String llmAccountRecentError(Object error) {
+    return '最近错误：$error';
+  }
+
+  @override
+  String get llmAccountRemainingQuotaLabel => '剩余额度：';
+
+  @override
+  String get llmAccountUiACPDoes => 'ACP 未提供稳定的模型目录；使用官方 CLI 当前默认模型。';
+
+  @override
+  String get llmAccountUiAIHorde => 'AI Horde 使用固定 HTTPS Chat 端点';
+
+  @override
+  String get llmAccountUiAIHordeAPI => 'AI Horde API Key（可选优先级）';
+
+  @override
+  String get llmAccountUiAIHordeS => 'AI Horde 的匿名键或优先级 API Key 仅发送到其固定聊天服务端点。';
+
+  @override
+  String get llmAccountUiAPIKeys =>
+      'API Key 可添加为多个独立连接并通过模型组轮询。匿名模式只显示并调用已确认的免费模型；不会使用账号目录。';
+
+  @override
+  String get llmAccountUiAWSAccess =>
+      'AWS Access + Secret Key（Session Token 可选）';
+
+  @override
+  String get llmAccountUiAWSBedrock => 'AWS Bedrock 用户提供的静态凭据';
+
+  @override
+  String get llmAccountUiAWSBuilder => 'AWS Builder ID OAuth 凭据 JSON';
+
+  @override
+  String get llmAccountUiAWSDefault => 'AWS 默认凭据链';
+
+  @override
+  String get llmAccountUiAbilityUnknown => '能力未知';
+
+  @override
+  String get llmAccountUiAbilityValues => '能力值只能是 true 或 false。';
+
+  @override
+  String get llmAccountUiAccountAnd => '账号与上游模型';
+
+  @override
+  String get llmAccountUiAccountDeletion => '账号删除失败。';
+
+  @override
+  String get llmAccountUiAccountSaving => '账号保存失败。请检查账号信息和安全存储状态。';
+
+  @override
+  String get llmAccountUiAccountsCan => '账号可参与其模型组路由。';
+
+  @override
+  String get llmAccountUiAddModel => '添加模型组';
+
+  @override
+  String get llmAccountUiAmazonQ => 'Amazon Q Developer 区域';
+
+  @override
+  String get llmAccountUiAnonymousFree => '匿名（仅免费模型）';
+
+  @override
+  String get llmAccountUiAnonymousMode =>
+      '匿名模式只允许 openrouter/free。连接账号后可使用该账号目录中的模型。';
+
+  @override
+  String get llmAccountUiAuggieCLI => 'Auggie CLI model list 未返回目录；已保留固定模型目录。';
+
+  @override
+  String get llmAccountUiAuggieCLIIs => 'Auggie CLI 已安装并可运行。';
+
+  @override
+  String get llmAccountUiAvailableModels =>
+      '可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。';
+
+  @override
+  String get llmAccountUiCalendarTime => '日历时区';
+
+  @override
+  String get llmAccountUiCalendarWindow => '日历窗口';
+
+  @override
+  String get llmAccountUiChatAdapterDoes => 'ChatAdapter 暂不支持此连接器。';
+
+  @override
+  String get llmAccountUiChatAdapterDoesNot =>
+      'ChatAdapter 暂不支持此连接器；保存后，该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。';
+
+  @override
+  String get llmAccountUiCheckLocal => '检查本地 Codex CLI 登录状态';
+
+  @override
+  String get llmAccountUiClineUses => 'Cline 使用固定服务端点';
+
+  @override
+  String get llmAccountUiCloudflareWorkers =>
+      'Cloudflare Workers AI 仅提供已验证的固定模型目录。';
+
+  @override
+  String get llmAccountUiCodeBuddyDomestic => 'CodeBuddy 国内设备 OAuth';
+
+  @override
+  String get llmAccountUiCodeBuddyInternational =>
+      'CodeBuddy International 设备 OAuth';
+
+  @override
+  String get llmAccountUiCodeReview => '代码审查额度剩余';
+
+  @override
+  String get llmAccountUiCodexCLI => 'Codex CLI 已登录并可运行。';
+
+  @override
+  String get llmAccountUiCommandCode => 'Command Code 模型能力只能由上游目录声明。';
+
+  @override
+  String get llmAccountUiConcurrencyLimit => '并发上限';
+
+  @override
+  String get llmAccountUiConnectionStatus => '连接状态未知';
+
+  @override
+  String get llmAccountUiConnectionStatusText => '连接状态';
+
+  @override
+  String get llmAccountUiCopyThe => '从 Devin 官方安装位置复制 devin 可执行文件的完整路径。';
+
+  @override
+  String get llmAccountUiCurrentModel => '当前模型组';
+
+  @override
+  String get llmAccountUiCustomOpenAI => '自定义 OpenAI 兼容端点';
+
+  @override
+  String get llmAccountUiDailyQuota => '每日额度剩余';
+
+  @override
+  String get llmAccountUiDailyText => '每日';
+
+  @override
+  String get llmAccountUiDayWindow => '日窗口';
+
+  @override
+  String get llmAccountUiDefaultAPI => '默认 API 协议';
+
+  @override
+  String get llmAccountUiDeleteModel => '删除模型组';
+
+  @override
+  String get llmAccountUiEachCline =>
+      '每个 Cline API Key 需保存为独立账号。模型目录按 Cline 或 ClinePass 分开刷新；目录本身不代表账号拥有订阅授权。';
+
+  @override
+  String get llmAccountUiEndpointAddress => '端点地址（连接器需要时填写）';
+
+  @override
+  String get llmAccountUiEnterAzure =>
+      '输入 Azure OpenAI resource 或 Azure AI Foundry host；部署和版本分别配置。';
+
+  @override
+  String get llmAccountUiFailedTo => '模型目录读取失败，请检查账号认证和连接设置。';
+
+  @override
+  String get llmAccountSaved => '账号已保存';
+
+  @override
+  String get llmAccountOptions => '名称、模型与连接设置';
+
+  @override
+  String get llmAccountCatalogRefreshed => '模型目录已刷新';
+
+  @override
+  String get llmAccountSyncFailed => '账号已保存，但同步失败。请检查设置。';
+
+  @override
+  String get llmAccountUiFindThe => '在 Cloudflare Dashboard 右侧找到 Account ID。';
+
+  @override
+  String get llmAccountUiFixedHTTPS => '使用 Command Code 的固定 HTTPS API 端点。';
+
+  @override
+  String get llmAccountUiFixedHTTPSChat =>
+      '使用 Cline 的固定 HTTPS Chat Completions 端点。';
+
+  @override
+  String get llmAccountUiFixedHTTPSEndpoint => '使用 Kilo Code 模型网关的固定 HTTPS 端点。';
+
+  @override
+  String get llmAccountUiFixedService => '固定服务端点';
+
+  @override
+  String get llmAccountUiFixedValue => '固定值';
+
+  @override
+  String get llmAccountUiForExample => '例如 Asia/Taipei 或 UTC';
+
+  @override
+  String get llmAccountUiGetThe =>
+      '从 cursor.com/dashboard/api 获取 User API Key（crsr_… 或 grok_…）。不会读取 Cursor IDE 登录。';
+
+  @override
+  String get llmAccountUiGitHubEnterprise =>
+      'GitHub Enterprise Cloud 或 Server 必须启用 Copilot，并允许 device OAuth。使用 HTTPS 实例地址；OAuth 应用客户端 ID 可由管理员提供，留空时使用公开客户端 ID。';
+
+  @override
+  String get llmAccountUiGitLabUser => 'GitLab 用户设置 → Applications';
+
+  @override
+  String get llmAccountUiGoogleCloud => 'Google Cloud 项目 ID';
+
+  @override
+  String get llmAccountUiGoogleService => 'Google 服务账号';
+
+  @override
+  String get llmAccountUiGrokBuild => 'Grok Build 仅开放已验证的订阅模型目录。';
+
+  @override
+  String get llmAccountUiGroupMembers => '同一模型引用下的组成员必须使用相同聊天协议。';
+
+  @override
+  String get llmAccountUiHourWindow => '5 小时窗口';
+
+  @override
+  String get llmAccountUiHoursText => '5 小时';
+
+  @override
+  String get llmAccountUiIHave => '我已从 Devin 官方渠道安装并信任此可执行文件';
+
+  @override
+  String get llmAccountUiImportAPI => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmAccountUiImportThis => '导入此账号';
+
+  @override
+  String get llmAccountUiInheritAccount => '继承账号默认协议';
+
+  @override
+  String get llmAccountUiInsufficientUpstream => '上游额度不足';
+
+  @override
+  String get llmAccountUiKeepChecking => '继续检查';
+
+  @override
+  String get llmAccountUiKiloCodeDevice => 'Kilo Code 设备 OAuth';
+
+  @override
+  String get llmAccountUiKiloCodeUses => 'Kilo Code 使用固定服务端点';
+
+  @override
+  String get llmAccountUiKimiCodeAccounts =>
+      'Kimi Code 账号只能使用已验证的 Coding Plan 模型。';
+
+  @override
+  String get llmAccountUiKimiCodeCLI =>
+      'Kimi Code CLI 仅开放已验证的 Coding Plan 模型目录。';
+
+  @override
+  String get llmAccountUiLLMAccount => 'LLM 账号与模型组';
+
+  @override
+  String get llmAccountUiLeastUsed => '最少使用';
+
+  @override
+  String get llmAccountUiLeaveBlank => '留空以使用此账号类型的官方模型目录和 API 端点。';
+
+  @override
+  String get llmAccountUiLeaveBlankTo => '留空以保留当前安全凭据';
+
+  @override
+  String get llmAccountUiLeaveBlankToIndicate => '留空表示不限制；账号和模型组分别配置。';
+
+  @override
+  String get llmAccountUiLegacyAI => '旧版 AI Studio relay（已停用）';
+
+  @override
+  String get llmAccountUiLegacyAIStudio =>
+      '旧版 AI Studio 网页会话连接已停用，请改用 API Key 或受支持的 OAuth。';
+
+  @override
+  String get llmAccountUiLocalModel => '本地模型引用 ID';
+
+  @override
+  String get llmAccountUiLocalObservationUsage => '本地观测用量未知（路由记录无法读取）';
+
+  @override
+  String get llmAccountUiLocalReferences =>
+      '本地引用用于兼容已有会话模型 ID；账号成员只会在这个稳定组内参与选择。';
+
+  @override
+  String get llmAccountUiLocalStatistics => '最近 62 天的本地统计，不代表账号余额。';
+
+  @override
+  String get llmAccountUiLogBack => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmAccountUiMacOSDenied => '如果 macOS 拒绝某个钥匙串请求，该条目将被跳过。';
+
+  @override
+  String get llmAccountUiMacOSMay =>
+      'macOS 可能在生成可导入清单时，逐项询问是否允许 Stroom 检查匹配的钥匙串条目。';
+
+  @override
+  String get llmAccountUiMainWindow => '主窗口额度剩余';
+
+  @override
+  String get llmAccountUiModelAPI => '模型 API 协议';
+
+  @override
+  String get llmAccountUiModelGroup => '模型组删除失败。';
+
+  @override
+  String get llmAccountUiModelGroupLocal => '模型组本地累计用量：未知';
+
+  @override
+  String get llmAccountUiModelGroupLocalCumulative => '模型组本地累计用量：未知（路由记录无法读取）';
+
+  @override
+  String get llmAccountUiModelGroupName => '模型组名称';
+
+  @override
+  String get llmAccountUiModelID => '模型 ID 和上下文长度来自固定目录；其他能力保持未知。';
+
+  @override
+  String get llmAccountUiModelTo => '要配置的模型';
+
+  @override
+  String get llmAccountUiModelsAndCapabilities =>
+      '模型和能力来自上游目录；在上方为每个模型选择其声明支持的 API 协议。';
+
+  @override
+  String get llmAccountUiModelsCome =>
+      '模型来自 Kilo Code 目录；API Key 和设备 OAuth 使用各自保存的凭据。';
+
+  @override
+  String get llmAccountUiModelsComeFrom =>
+      '模型来自 Cline 的 Chat Completions 目录；可用性由对应账号和订阅决定。';
+
+  @override
+  String get llmAccountUiMonthWindow => '月窗口';
+
+  @override
+  String get llmAccountUiMonthlyQuota => '每月额度剩余';
+
+  @override
+  String get llmAccountUiMonthlyText => '每月';
+
+  @override
+  String get llmAccountUiNativeCompatible => '本地兼容端点，无凭据';
+
+  @override
+  String get llmAccountUiNoAPI => '无需 API key；可选 key 仅用于身份标识。';
+
+  @override
+  String get llmAccountUiNoCertification => '无需密钥';
+
+  @override
+  String get llmAccountUiNoLocal => '暂无本地记录（最近 62 天）';
+
+  @override
+  String get llmAccountUiNoReadable =>
+      '没有找到可读取的 Zed OpenAI、Anthropic、Google、Mistral 或 xAI 凭据。';
+
+  @override
+  String get llmAccountUiOfficialDevin => '官方 Devin CLI 独立登录';
+
+  @override
+  String get llmAccountUiOfficialDevinCLI => '官方 Devin CLI 可执行文件绝对路径';
+
+  @override
+  String get llmAccountUiOldSession => '旧会话引用所需成员';
+
+  @override
+  String get llmAccountUiOnePer => '每行一个：模型 ID,streaming,vision,tools';
+
+  @override
+  String get llmAccountUiOnlyLaunch =>
+      '仅启动官方 devin CLI。登录配置保存在此账号独立的 Stroom 应用目录；不会读取主机 Devin 登录或 API key。';
+
+  @override
+  String get llmAccountUiOnlySaved => '仅保存在平台安全存储；公开客户端可留空。';
+
+  @override
+  String get llmAccountUiOnlyStored => '只保存在平台安全存储中。';
+
+  @override
+  String get llmAccountUiPasteCloud => '粘贴 Cloud-IDE-JWT';
+
+  @override
+  String get llmAccountUiPasteThe =>
+      '粘贴 JWT 本身或完整的 “Cloud-IDE-JWT <token>” 请求头值。导入令牌不会自动刷新；应用内 Trae 登录的凭据会在到期时自动刷新。';
+
+  @override
+  String get llmAccountUiPercentageText => '百分比';
+
+  @override
+  String get llmAccountUiPleaseAdd => '请先在账号中添加模型，再创建模型组。';
+
+  @override
+  String get llmAccountUiPleaseConfirm => '请确认此可执行文件来自 Devin 官方安装渠道。';
+
+  @override
+  String get llmAccountUiPleaseEnter => '请输入账号名称。';
+
+  @override
+  String get llmAccountUiPleaseEnterA => '请输入有效的 HTTPS Qoder OAuth 管理员端点。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValid =>
+      '请输入有效的 Azure HTTPS resource host、deployment ID 和 API version。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidAmazon =>
+      '请输入有效的 Amazon Q OAuth 凭据 JSON 和受支持区域。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidCloudflare =>
+      '请输入有效的 Cloudflare Account ID。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidGitHub =>
+      '请输入有效的 GitHub Enterprise HTTPS 实例地址。';
+
+  @override
+  String get llmAccountUiPleaseEnterQODER =>
+      '请输入 QODER_OAUTH_CLIENT_ID 和 client secret。';
+
+  @override
+  String get llmAccountUiPleaseEnterThe =>
+      '请输入以 crsr_ 开头的 Cursor User API Key。';
+
+  @override
+  String get llmAccountUiPleaseEnterTheAmazon =>
+      '请输入包含 AWS Builder ID refresh token 的 Amazon Q 凭据 JSON。';
+
+  @override
+  String get llmAccountUiPleaseEnterYour => '请输入 GitLab Duo OAuth client ID。';
+
+  @override
+  String get llmAccountUiPleaseFill => '请填写官方 Devin CLI 可执行文件的完整路径。';
+
+  @override
+  String get llmAccountUiPleaseProvide =>
+      '请提供 Google OAuth Desktop client ID 和对应的 client secret。';
+
+  @override
+  String get llmAccountUiPleaseRefresh =>
+      '请先刷新该模型目录，并选择其 supportedApiProtocols 中的协议。';
+
+  @override
+  String get llmAccountUiPleaseSelect => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get llmAccountUiPollingText => '轮询';
+
+  @override
+  String get llmAccountUiPrioritizeConsumption => '优先消耗较低余额';
+
+  @override
+  String get llmAccountUiPrioritizeHigher => '优先较高余额';
+
+  @override
+  String get llmAccountUiQoderAdministrator => 'Qoder 管理员配置 OAuth';
+
+  @override
+  String get llmAccountUiQuotaAnd => '额度与并发策略';
+
+  @override
+  String get llmAccountUiQuotaAndFallback => '额度与回退策略';
+
+  @override
+  String get llmAccountUiQuotaAndUsage => '额度和使用上限必须是非负数；百分比不能超过 100。';
+
+  @override
+  String get llmAccountUiQwenCloud => 'Qwen Cloud 区域 ID';
+
+  @override
+  String get llmAccountUiReadyText => '就绪';
+
+  @override
+  String get llmAccountUiRefreshModel => '刷新模型目录';
+
+  @override
+  String get llmAccountUiRemoveMember => '移除成员';
+
+  @override
+  String get llmAccountUiRequestCanceled => '请求已取消';
+
+  @override
+  String get llmAccountUiRequestText => '请求';
+
+  @override
+  String get llmAccountUiRetrustCurrent => '重新信任当前 CLI 可执行文件并更新 SHA-256';
+
+  @override
+  String get llmAccountUiRollingWindow => '滚动窗口';
+
+  @override
+  String get llmAccountUiSOLOUses =>
+      'SOLO 使用固定的 Trae 服务端点；仅将 Cloud-IDE-JWT 发送到该端点。粘贴令牌约 14 天后需重新输入。';
+
+  @override
+  String get llmAccountUiSameConnector => '同一连接器账号';
+
+  @override
+  String get llmAccountUiSamePriority => '同优先级选择';
+
+  @override
+  String get llmAccountUiSavedIn => '保存在平台安全存储中';
+
+  @override
+  String get llmAccountUiServiceAccount => '服务账号 JSON';
+
+  @override
+  String get llmAccountUiSessionToken => '会话令牌';
+
+  @override
+  String get llmAccountUiStroomDevin => 'Stroom 为此账号单独创建的 Devin CLI 登录配置';
+
+  @override
+  String get llmAccountUiStroomFixes => 'Stroom 固定当前文件的 SHA-256；文件改变后会拒绝启动。';
+
+  @override
+  String get llmAccountUiSubmitTo => '只提交到平台安全存储；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmAccountUiSubscribeTo => '订阅 OAuth';
+
+  @override
+  String get llmAccountUiSuspendedText => '已暂停';
+
+  @override
+  String get llmAccountUiTestThe => '测试本地 Auggie CLI';
+
+  @override
+  String get llmAccountUiTheAbility => '能力为显式声明；用 vision=false 显式禁用，未填写保持未知。';
+
+  @override
+  String get llmAccountUiTheAccount => '账号已删除，但旧配置清理失败。';
+
+  @override
+  String get llmAccountUiTheAccountHas => '账号已暂停，不会参与路由。';
+
+  @override
+  String get llmAccountUiTheAccountNeeds => '账号需要重新认证后才会参与路由。';
+
+  @override
+  String get llmAccountUiTheAccountOr => '账号或模型组无法读取。';
+
+  @override
+  String get llmAccountUiTheAccountWas => '账号已删除，但 OAuth 撤销失败。请到提供商账户设置中撤销授权。';
+
+  @override
+  String get llmAccountUiTheCalendar => '日历窗口需要填写时区。';
+
+  @override
+  String get llmAccountUiTheConcurrency => '并发上限必须是正整数，或留空表示不限。';
+
+  @override
+  String get llmAccountUiTheConnection => '连接状态未知；路由仍可尝试请求，请根据请求结果更新状态。';
+
+  @override
+  String get llmAccountUiTheCorresponding => '需保留旧会话模型引用对应的成员及本地引用 ID。';
+
+  @override
+  String get llmAccountUiTheDeployment => '部署 ID 会作为该账号唯一的上游模型 ID。';
+
+  @override
+  String get llmAccountUiTheLegacyAI =>
+      '旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。';
+
+  @override
+  String get llmAccountUiTheModel => '模型组保存失败。请确认成员账号中存在对应的上游模型。';
+
+  @override
+  String get llmAccountUiTheModelDirectory => '保存账号和修改后可刷新模型目录。';
+
+  @override
+  String get llmAccountUiTheModelGroup => '模型组当前没有成员。';
+
+  @override
+  String get llmAccountUiTheOptional =>
+      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。';
+
+  @override
+  String get llmAccountUiTheRemaining => '次窗口额度剩余';
+
+  @override
+  String get llmAccountUiTheRouting => '路由策略保存失败。';
+
+  @override
+  String get llmAccountUiTheSelected => '所选 CLI 路径无效或不可执行。';
+
+  @override
+  String get llmAccountUiThereAre => '没有可路由的账号成员';
+
+  @override
+  String get llmAccountUiThisAccount => '该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。';
+
+  @override
+  String get llmAccountUiThisStep => '这一步不会保存账号；之后你仍需逐个确认要导入的账号。';
+
+  @override
+  String get llmAccountUiTraeThe => 'Trae 登录未完成，请重试或使用 Cloud-IDE-JWT 手动导入。';
+
+  @override
+  String get llmAccountUiUnableTo => '无法读取系统钥匙串。请检查系统钥匙串访问权限后重试。';
+
+  @override
+  String get llmAccountUiUncloseAIUses =>
+      'UncloseAI 使用固定 OpenAI Chat Completions 端点';
+
+  @override
+  String get llmAccountUiUnitText => '单位';
+
+  @override
+  String get llmAccountUiUpstreamConnection => '上游连接失败';
+
+  @override
+  String get llmAccountUiUpstreamModels => '上游模型与能力';
+
+  @override
+  String get llmAccountUiUpstreamRejects => '上游拒绝请求';
+
+  @override
+  String get llmAccountUiUpstreamRequest => '上游请求失败';
+
+  @override
+  String get llmAccountUiUpstreamRequests => '上游请求受限';
+
+  @override
+  String get llmAccountUiUpstreamService => '上游服务错误';
+
+  @override
+  String get llmAccountUiUseThe =>
+      '使用本机 Codex CLI。请先在终端运行 codex login；Stroom 不读取或保存 CLI 登录数据。';
+
+  @override
+  String get llmAccountUiUseTheNative =>
+      '使用本机 ZCode app-server 和 GLM Coding Plan。需要时请先在官方 ZCode 应用中登录；Stroom 不读取或保存 ZCode 登录数据。';
+
+  @override
+  String get llmAccountUiUsingThe => '使用运行环境的 AWS 默认凭据链';
+
+  @override
+  String get llmAccountUiVertexAI =>
+      'Vertex AI Partners 需要有效的 Google Cloud 项目和有权限的服务账号；Express API Key 仅支持 Gemini。';
+
+  @override
+  String get llmAccountUiVertexAIPartners =>
+      'Vertex AI Partners 需要有效项目 ID；服务账号可从 JSON 读取，API Key 必须绑定项目。';
+
+  @override
+  String get llmAccountUiWeeklyQuota => '每周额度剩余';
+
+  @override
+  String get llmAccountUiWeeklyText => '每周';
+
+  @override
+  String get llmAccountUiWeeklyWindow => '周窗口';
+
+  @override
+  String get llmAccountUiWorkBuddyCLI => 'WorkBuddy CLI 设备 OAuth';
+
+  @override
+  String get llmAccountUsageRemainingLabel => '剩余';
+
+  @override
+  String get llmAccountUsageTotalLabel => '总额';
+
+  @override
+  String get llmAccountUsageUsedLabel => '已用';
+
+  @override
+  String get llmAccountUseModelGroup => '按模型组策略路由';
+
+  @override
+  String get llmAccountsTab => '账号';
+
+  @override
+  String get llmAddMember => '添加成员';
+
+  @override
+  String get llmAddModelGroupMemberTitle => '添加模型组成员';
+
+  @override
+  String get llmAzureApiVersionLabel => 'Azure API 版本';
+
+  @override
+  String get llmAzureDeploymentIdLabel => 'Azure 部署 ID';
+
+  @override
+  String get llmAzureApiVersionHelp => '默认值依据 Azure 模型目录配置。';
+
+  @override
+  String get llmCancel => '取消';
+
+  @override
+  String llmCliReady(Object cli) {
+    return '$cli CLI 已安装并可运行。';
+  }
+
+  @override
+  String get llmCloudflareAccountIdLabel => 'Cloudflare 账号 ID';
+
+  @override
+  String get llmConcurrencyLimitLabel => '并发上限';
+
+  @override
+  String llmConfirmDeleteAccount(String account) {
+    return '删除“$account”并从模型组中移除该账号？';
+  }
+
+  @override
+  String llmConfirmDeleteModelGroup(String group) {
+    return '删除“$group”的路由配置？已有会话中的模型引用不会改写。';
+  }
+
+  @override
+  String get llmConnectionStatusLabel => '连接状态';
+
+  @override
+  String get llmDelete => '删除';
+
+  @override
+  String get llmEdit => '编辑';
+
+  @override
+  String get llmFallbackScopeLabel => '跨账号回退范围';
+
+  @override
+  String llmImportStoppedAfterLegacySyncFailure(int count) {
+    return '已导入 $count 个账号，但旧配置同步失败。';
+  }
+
+  @override
+  String llmImportedAccounts(Object count) {
+    return '已安全导入 $count 个提供商账号。';
+  }
+
+  @override
+  String get llmKeepLegacyGroup => '为旧会话保留此模型组';
+
+  @override
+  String llmKeychainImportAccountSource(String account, String provider) {
+    return '将从本机钥匙串导入“$account”到 Stroom 的 $provider API 账号。';
+  }
+
+  @override
+  String get llmKeychainImportExistingAccountNotice =>
+      '这会更新该 Stroom 账号的密钥，并保留名称、模型和路由设置。';
+
+  @override
+  String get llmKeychainImportSecurityNote =>
+      '确认后 Stroom 会重新读取并核对该凭据。密钥不会显示在界面中。';
+
+  @override
+  String get llmLastAttemptedAccount => '最后尝试账号';
+
+  @override
+  String get llmLocalObservedUsageHeading => '本地观测用量';
+
+  @override
+  String get llmMembersHeading => '成员';
+
+  @override
+  String get llmModelApiProtocolLabel => '模型 API 协议';
+
+  @override
+  String get llmModelGroupSettings => '模型组设置';
+
+  @override
+  String get llmModelGroupsTab => '模型组';
+
+  @override
+  String get llmModelsCapabilitiesHeading => '模型与能力';
+
+  @override
+  String llmNoAccountCanProcessModel(String model) {
+    return '没有账号可处理 $model';
+  }
+
+  @override
+  String get llmNoModelGroups => '还没有模型组。';
+
+  @override
+  String get llmNoModelsConfigured => '未配置模型';
+
+  @override
+  String get llmOpenferenceCatalogNote =>
+      '可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。';
+
+  @override
+  String get llmPriorityTierLabel => '优先级层级';
+
+  @override
+  String llmPriorityTierValue(int tier) {
+    return '层级 $tier';
+  }
+
+  @override
+  String get llmQwenCloudRegionHelp =>
+      'API Key 与区域绑定。支持：ap-southeast-1、cn-beijing、eu-central-1、cn-hongkong、ap-northeast-1、us-east-1。';
+
+  @override
+  String get llmRemainingQuotaFloorLabel => '剩余额度保留线';
+
+  @override
+  String get llmRequestUsedAccount => '本轮使用账号';
+
+  @override
+  String get llmRouteDecisionAccountIdInvalid => '账号标识无效';
+
+  @override
+  String get llmRouteDecisionAccountMissing => '账号已删除';
+
+  @override
+  String get llmRouteDecisionAccountUnavailable => '账号已暂停或需要重新认证';
+
+  @override
+  String get llmRouteDecisionBalanceAtOrBelowReserve => '余额已达到或低于保留线';
+
+  @override
+  String get llmRouteDecisionBalanceUnknownOrIncomparable => '额度未知或计量单位不可比较';
+
+  @override
+  String get llmRouteDecisionCapabilityMismatch => '账号模型不支持此请求所需能力';
+
+  @override
+  String get llmRouteDecisionConcurrencyLimit => '账号或模型组已达到并发上限';
+
+  @override
+  String get llmRouteDecisionConnectionUnknown => '连接状态未知';
+
+  @override
+  String get llmRouteDecisionConnectorProtocolIncompatible => '连接器协议不适用于此聊天模型';
+
+  @override
+  String get llmRouteDecisionConversationIdInvalid => '对话标识无效，未使用会话亲和';
+
+  @override
+  String get llmRouteDecisionCooldown => '账号仍在故障冷却期';
+
+  @override
+  String get llmRouteDecisionExplicitAccountSelection => '按用户选择的账号路由';
+
+  @override
+  String get llmRouteDecisionFallbackScope => '回退范围不允许切换到此连接器';
+
+  @override
+  String get llmRouteDecisionInvalidWindowTimezone => '额度窗口时区配置无效';
+
+  @override
+  String get llmRouteDecisionModelGroupAmbiguous => '此模型同时关联多个模型组';
+
+  @override
+  String get llmRouteDecisionModelGroupMissing => '没有找到此模型的稳定模型组';
+
+  @override
+  String get llmRouteDecisionModelMappingMismatch => '账号没有映射到所选模型';
+
+  @override
+  String get llmRouteDecisionModelNotMapped => '账号中找不到对应的上游模型';
+
+  @override
+  String get llmRouteDecisionRequestCancelled => '请求已取消';
+
+  @override
+  String get llmRouteDecisionRequestConnection => '连接上游失败';
+
+  @override
+  String get llmRouteDecisionRequestInvalidRequest => '上游拒绝了请求参数';
+
+  @override
+  String get llmRouteDecisionRequestOther => '上游请求失败';
+
+  @override
+  String get llmRouteDecisionRequestQuotaExhausted => '上游报告额度耗尽';
+
+  @override
+  String get llmRouteDecisionRequestRateLimited => '上游限流';
+
+  @override
+  String get llmRouteDecisionRequestServer => '上游服务错误';
+
+  @override
+  String get llmRouteDecisionReserveBalanceUnknown => '剩余额度未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionReserveFloor => '剩余额度低于保留线';
+
+  @override
+  String get llmRouteDecisionReserveFloorReached => '剩余额度低于保留线';
+
+  @override
+  String get llmRouteDecisionReserveInFlightUsageUnknown =>
+      '进行中的请求用量未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknown => '额度总量未知，无法计算保留线';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknownOrIncomparable => '额度总量未知或不可比较';
+
+  @override
+  String get llmRouteDecisionReserveUnitUnknownOrIncomparable =>
+      '保留线计量单位未知或不可比较';
+
+  @override
+  String get llmRouteDecisionReserveUsageEstimateUnknown => '请求用量估算未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionSelectedAccountOutsideGroup => '所选账号不属于当前模型组';
+
+  @override
+  String get llmRouteDecisionSessionAffinity => '沿用此对话最近成功的账号';
+
+  @override
+  String get llmRouteDecisionSessionAffinityPersistenceFailed => '本次账号连续性未能保存';
+
+  @override
+  String get llmRouteDecisionUsageCeiling => '已达到使用上限';
+
+  @override
+  String get llmRouteDecisionUsageCeilingReached => '已达到使用上限';
+
+  @override
+  String get llmRouteDecisionUsageCeilingTotalUnknown => '使用总额未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageEstimateUnknown => '请求用量估算未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageInFlightUnknown => '进行中的请求用量未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageSourceMismatch => '使用量与额度数据来源不匹配';
+
+  @override
+  String get llmRouteDecisionUsageUnitMismatch => '使用量计量单位不匹配';
+
+  @override
+  String get llmRouteDecisionUsageUnknown => '使用量未知，无法判断限制';
+
+  @override
+  String llmRoutingPolicyTitle(Object target) {
+    return '$target 路由策略';
+  }
+
+  @override
+  String get llmSamePrioritySelectionLabel => '同优先级账号选择';
+
+  @override
+  String get llmSave => '保存';
+
+  @override
+  String get llmSaveBeforeModelRefresh => '保存后，可在账号中刷新模型列表。';
+
+  @override
+  String get llmSavePolicy => '保存策略';
+
+  @override
+  String llmTestLocalCli(Object cli) {
+    return '测试本地 $cli CLI';
+  }
+
+  @override
+  String get llmTypeLabel => '类型';
+
+  @override
+  String get llmUpstreamModelLabel => '上游模型';
+
+  @override
+  String get llmUsageQuotaHeading => '用量与额度';
+
+  @override
+  String get llmValueLabel => '数值';
+
+  @override
+  String get llmWindowModeLabel => '窗口模式';
+
+  @override
+  String get llmWindowUsageCeilingLabel => '窗口使用量上限';
+
+  @override
+  String get llmAccountUiEditAccount => '编辑账号';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 位成员';
+  }
+
+  @override
+  String get llmAccountUiModelName => '模型名称';
+
+  @override
+  String get llmAccountUiRemainingQuota => '剩余额度';
+
+  @override
+  String get llmAccountUiCatalogSource => '目录来源';
+
+  @override
+  String get llmAccountUiInheritProtocol => '继承账号默认协议';
+
+  @override
+  String get llmGroupNeedsAttention => '有成员需要检查';
+
+  @override
+  String get llmAccountUiManageCatalog => '管理模型目录';
+
+  @override
+  String get llmAccountUiEditModel => '编辑模型';
+
+  @override
+  String get llmAccountUiPause => '暂停账号';
+
+  @override
+  String get llmAccountUiResume => '恢复账号';
+
+  @override
+  String get llmAccountUiSearchModels => '搜索模型';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名称或上游 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance => '供应商目录可以刷新；本地模型设置仍可编辑。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手动添加的模型可在目录编辑器中管理。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '没有匹配的模型。';
+
+  @override
+  String get llmAccountUiDuplicateAlias => '此账号在当前模型组中已使用该本地模型引用。';
+
+  @override
+  String get llmAccountCapabilityChat => '对话';
+
+  @override
+  String get llmAccountCapabilityVision => '视觉';
+
+  @override
+  String get llmAccountCapabilityTools => '工具';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推理';
+
+  @override
+  String get llmAccountCapabilityAudio => '音频';
+
+  @override
+  String get llmAccountCapabilityStreaming => '流式输出';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '仅文本';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '支持的协议';
+
+  @override
+  String get llmAccountUiSetupToken => '设置令牌';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '个人访问令牌';
+
+  @override
+  String get siwcWelcomeTitle => '正在使用你的 ChatGPT 套餐';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。';
+
+  @override
+  String get siwcWelcomeDismiss => '知道了';
+
+  @override
+  String get siwcManageUsage => '管理用量';
+
+  @override
+  String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
+
+  @override
+  String get llmChatGptSignInGuide =>
+      '使用 ChatGPT 订阅额度，无需 API 密钥。请在浏览器中登录并授权，保持 Stroom 打开。授权成功后会自动保存账号。';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 订阅';
+
+  @override
+  String get llmLocalCodexCli => '本机 Codex CLI';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return '改用 $alternative';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return '当前操作：$action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return '预期结果：$result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return '如果失败：$recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => '准备本机 CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => '在 Stroom 中连接';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady => '账号已保存，且 Stroom 能启动本机 CLI。';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps => '确认官方 CLI 已安装并登录，再重试检查或保存账号。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare => '在官方应用或终端安装并登录。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect => '保存账号；如有检查按钮，请先运行检查。';
+
+  @override
+  String get llmAccountUiLocalCliPrepared => '本机 CLI 已就绪，Stroom 可以在此桌面启动它。';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      '安装 Auggie CLI 并运行 `auggie login` 登录；保存账号后使用下方的“测试”按钮。';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      '安装官方 Devin CLI，在下方填写完整路径，并确认信任该可执行文件。';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      '新账号：保存以启动独立登录。已有账号：勾选“重新登录官方 Devin CLI”，再保存。';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      '检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      '在 Qoder 官方账号设置中创建个人访问令牌，并复制以 pt- 开头的令牌。请妥善保管。';
+
+  @override
+  String get llmAccountUiQoderPatPrepared => '已准备好以 pt- 开头的 Qoder 私密令牌。';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      '在下方的 Qoder PAT 字段中输入 pt- 令牌，然后保存账号。';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      '保存后，本机 qodercli 即可使用该令牌调用 Qoder。';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      '如果令牌被拒绝，请在 Qoder 中创建新的 pt- 令牌并替换已保存的令牌。';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      '请求通过本机 qodercli 发送，仅支持文本聊天，单次请求最多可能需要 45 秒。';
+
+  @override
+  String get llmAccountGuidePrepare => '准备凭据';
+
+  @override
+  String get llmAccountGuideConnect => '填写并保存';
+
+  @override
+  String get llmAccountGuideVerify => '验证模型';
+
+  @override
+  String get llmAccountGuideAnonymous => '此模式无需凭据；仅可使用已确认的免费模型。';
+
+  @override
+  String get llmAccountGuideJson => '从服务商云控制台下载对应的服务账号或云凭据 JSON 文件。';
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      '填写上方必填项并保存。密钥保存在平台安全存储中；切换认证方式会清除尚未保存的凭据草稿。';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      '先保存，再刷新模型目录。若发现失败，请检查基础 URL、协议、区域、密钥权限和模型访问权限；修正后重试，也可手动填写模型 ID。';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      '保存后检查 Azure 主机地址和 API 版本是否与资源一致，并确认密钥有权使用该部署。此连接器使用部署 ID 作为模型。验证失败时，请检查主机、部署 ID、API 版本或权限后重试。';
+
+  @override
+  String get llmAccountGuideOpenConsole => '打开官方密钥控制台';
+
+  @override
+  String get llmAccountGuidePaste => '粘贴';
+
+  @override
+  String get llmAccountGuideChooseJson => '选择 JSON 文件';
+
+  @override
+  String get llmAccountGuideInvalidJson => '凭据内容不是此认证方式所需的有效 JSON。';
+
+  @override
+  String get llmAccountGuideClipboardFailed => '无法读取剪贴板内容。请重新复制凭据后再粘贴。';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      '无法读取此 JSON 文件。请选择其他文件或粘贴 JSON 内容。';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed => '无法打开服务商控制台，请在浏览器中打开其官方网站。';
+
+  @override
+  String get llmAccountGoogleClientId => 'Google OAuth 桌面客户端 ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth 客户端密钥';
+
+  @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth 客户端 ID（可选）';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth 客户端 ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth 客户端密钥';
+
+  @override
+  String get llmAccountGuideCookie =>
+      '仅用于直接接受 Cookie 的可信 API。手动粘贴 Cookie 值（例如 sid=abc）。Stroom 不会打开网页或自动续期。';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      '请填写含版本号的 HTTPS API 基础地址，不要包含登录信息、查询参数或片段。';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      '请输入有效的 Cookie 值，不含请求头名称或属性。更换服务器或端口后请重新输入。';
+
+  @override
+  String get llmAccountGuideOmniRoute =>
+      '请使用已连接 Web Cookie 的可信 OmniRoute 服务，先确认计费方式。只填网关密钥，切勿输入 Cookie。';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      '请填写完整的 LM Studio 聊天接口地址。在手机上使用时，请将 localhost 换成电脑的网络地址。';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      '填写 API 基础 URL，例如 https://api.example.com/v1。不要添加 chat/completions 路径；Stroom 会根据所选协议补全路径。';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      '在主机 AWS 配置文件或实例角色中设置 Bedrock 调用权限；Stroom 会读取默认凭据链。';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      '同一设备运行 Ollama 时使用 http://localhost:11434。手机上的 localhost 指手机本身；请填写手机可访问的主机地址并允许局域网访问。';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      '先保存账号，再使用可用的模型目录刷新功能。若刷新按钮不可用，表示该连接器提供固定模型目录，无法手动编辑。';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      '在 AWS IAM 安全凭据中获取 AccessKeyId 和 SecretAccessKey，并按 JSON 格式填写；临时密钥还需包含 SessionToken。';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      '导入包含 refresh_token 的 AWS Builder ID OAuth JSON。请勿粘贴浏览器 Cookie 或 AWS 账号密码。';
+
+  @override
+  String get llmOcrAccountSyncFailed => 'OCR 账号同步失败；请在账号管理中检查配置。';
+
+  @override
+  String get llmAccountUiCrossAccount => '跨账号回退范围';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -12595,10 +15401,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get assistantAddTitle => '添加助手';
 
   @override
-  String get assistantBuiltInTab => '内置助手';
+  String get assistantBuiltInTab => '官方助手';
 
   @override
-  String get assistantImportTab => '导入助手';
+  String get assistantImportTab => '链接导入';
 
   @override
   String get assistantBuiltInHint => '浏览可直接使用的内置助手，点击条目可预览后再添加。';
@@ -13849,7 +16655,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get conversationTemporaryExplanation =>
-      '此对话将在一小时后删除。发送消息会重新计时。关闭临时模式即可保留对话。';
+      '开启临时模式后立即显示时间胶囊。离开对话后才开始倒计时，到达所选时长后自动删除。关闭临时模式即可保留对话。';
 
   @override
   String get conversationEnableTemporary => '开启临时模式';
@@ -14076,7 +16882,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get chatThinking => '思考中';
 
   @override
-  String get chatThinkingComplete => '思考完成';
+  String get chatThinkingComplete => '思考';
 
   @override
   String get conversationDeleteOne => '确定要删除这个对话吗？此操作无法撤销。';
@@ -14481,11 +17287,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get chatCannotLoadFile => '无法加载文件';
-
-  @override
-  String chatThinkingNumbered(int index) {
-    return '思考 $index';
-  }
 
   @override
   String get taskFlowUiDiscardTitle => '放弃未保存的更改？';
@@ -24819,4 +27620,2827 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String notificationActiveTaskCount(int count) {
     return '正在运行的任务：$count';
   }
+
+  @override
+  String get assistantMarketLocalTemplates => '本地模板';
+
+  @override
+  String get assistantImportCurrentSkills => '当前技能';
+
+  @override
+  String get assistantImportNewSkills => '新技能';
+
+  @override
+  String get assistantImportNoSkills => '无技能';
+
+  @override
+  String get builtInPromptSearch => '搜索内置助手';
+
+  @override
+  String get builtInPromptCategoryAll => '全部';
+
+  @override
+  String get builtInPromptCategoryProgramming => '编程';
+
+  @override
+  String get builtInPromptCategoryLanguages => '语言';
+
+  @override
+  String get builtInPromptCategoryWriting => '写作';
+
+  @override
+  String get builtInPromptCategoryLearning => '学习';
+
+  @override
+  String get builtInPromptAlreadyAdded => '已添加';
+
+  @override
+  String get builtInPromptCreateCopy => '创建副本';
+
+  @override
+  String builtInPromptAddedSnackbar(Object name) {
+    return '已添加$name';
+  }
+
+  @override
+  String get builtInPromptAddFailed => '添加助手失败，请重试。';
+
+  @override
+  String get chatAttachmentTrayExpand => '展开附件';
+
+  @override
+  String get chatAttachmentTrayCollapse => '收起附件';
+
+  @override
+  String chatAttachmentTrayImageCount(num count) {
+    return '$count 张图片';
+  }
+
+  @override
+  String chatAttachmentTrayVideoCount(num count) {
+    return '$count 个视频';
+  }
+
+  @override
+  String chatAttachmentTrayAudioCount(num count) {
+    return '$count 个音频';
+  }
+
+  @override
+  String chatAttachmentTrayFileCount(num count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String chatAttachmentTraySelected(Object count) {
+    return '已选附件 · $count';
+  }
+
+  @override
+  String get chatAttachmentDetails => '附件详情';
+
+  @override
+  String get chatSelectText => '选择文字';
+
+  @override
+  String get chatToolRead => '读取';
+
+  @override
+  String get chatToolWrite => '写入';
+
+  @override
+  String get chatToolRun => '运行';
+
+  @override
+  String get chatToolFetch => '获取';
+
+  @override
+  String get chatToolUpdateTasks => '更新待办';
+
+  @override
+  String get chatToolViewTasks => '查看待办';
+
+  @override
+  String chatTurnSteps(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String chatTurnTokens(int count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value 个 token',
+      one: '$value 个 token',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatTurnToolCalls(int count) {
+    return '$count 次工具调用';
+  }
+
+  @override
+  String chatTurnMessages(int count) {
+    return '$count 条消息';
+  }
+
+  @override
+  String chatTurnThoughts(int count) {
+    return '$count 段思考';
+  }
+
+  @override
+  String get chatFavorites => '常用';
+
+  @override
+  String get chatNoFavorites => '还没有常用模型，点击星标即可添加。';
+
+  @override
+  String get chatAllProviders => '全部供应商';
+
+  @override
+  String get chatAssistants => '我的助手';
+
+  @override
+  String get chatTopics => '话题';
+
+  @override
+  String get chatManageTopics => '管理话题';
+
+  @override
+  String get chatAddMenu => '附件与设置';
+
+  @override
+  String get chatTopicsPinned => '置顶';
+
+  @override
+  String get chatTopicsToday => '今天';
+
+  @override
+  String get chatTopicsYesterday => '昨天';
+
+  @override
+  String get chatAssistantRail => '助手侧栏';
+
+  @override
+  String get chatAssistantNames => '助手名称列表';
+
+  @override
+  String get chatDraftUnavailable => '对话已不可用，请在关闭前复制文本。';
+
+  @override
+  String get chatSkills => '技能';
+
+  @override
+  String get chatSkillsClear => '清除已选技能';
+
+  @override
+  String get skillPickerTitle => '选择技能';
+
+  @override
+  String get skillPickerSearch => '搜索技能';
+
+  @override
+  String get chatReferenceSearch => '搜索技能或工具';
+
+  @override
+  String get chatReferenceNoMatches => '没有匹配的技能或工具。';
+
+  @override
+  String skillPickerSelected(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get skillPickerNew => '新建技能';
+
+  @override
+  String get skillPickerManage => '管理技能';
+
+  @override
+  String get skillPickerEmpty => '还没有技能。创建一个开始使用。';
+
+  @override
+  String get skillPickerNoMatches => '没有匹配的技能。';
+
+  @override
+  String get skillNameLabel => '名称';
+
+  @override
+  String get skillDescriptionLabel => '描述';
+
+  @override
+  String get skillDescriptionRequired => '描述为必填项。';
+
+  @override
+  String get skillInstructionsLabel => '指令';
+
+  @override
+  String get skillCreateAction => '创建';
+
+  @override
+  String get skillPickerOptions => '技能选项';
+
+  @override
+  String get skillPickerCancel => '取消';
+
+  @override
+  String get skillPickerDone => '完成';
+
+  @override
+  String get skillEditTitle => '编辑技能';
+
+  @override
+  String get skillSaveAction => '保存更改';
+
+  @override
+  String skillRevision(int revision) {
+    return '修订版 $revision';
+  }
+
+  @override
+  String get skillDuplicateAction => '复制';
+
+  @override
+  String get skillPickerMissingHelp => '此技能不在本地库中。';
+
+  @override
+  String skillUnavailable(String id) {
+    return '不可用的技能：$id';
+  }
+
+  @override
+  String get skillImportAction => '导入技能';
+
+  @override
+  String get skillImportPreviewTitle => '检查技能导入';
+
+  @override
+  String skillImportConflict(String name) {
+    return '已存在名为“$name”的技能。';
+  }
+
+  @override
+  String get skillImportCopyAction => '另存为副本';
+
+  @override
+  String get skillImportReplaceAction => '替换现有技能';
+
+  @override
+  String get skillExportAction => '导出 SKILL.md';
+
+  @override
+  String get skillDeleteTitle => '删除技能';
+
+  @override
+  String skillDeleteConfirm(String name) {
+    return '删除“$name”？';
+  }
+
+  @override
+  String skillDeleteReferenced(String name) {
+    return '“$name”正被以下助手使用：';
+  }
+
+  @override
+  String get skillDeleteUnlinkNotice => '删除后，所列助手中会保留不可用的技能引用。';
+
+  @override
+  String get skillDeleteAction => '删除';
+
+  @override
+  String get skillBackupSafetyNotice => '更改前会保存备份。';
+
+  @override
+  String get skillRestoreTitle => '恢复技能库';
+
+  @override
+  String get skillRestoreConfirmTitle => '确认恢复';
+
+  @override
+  String skillRestoreConfirm(int count) {
+    return '用此备份中的 $count 个技能替换当前库？';
+  }
+
+  @override
+  String get skillNoBackup => '没有可用的技能库备份。';
+
+  @override
+  String skillBackupEntry(int index) {
+    return '备份 $index';
+  }
+
+  @override
+  String get skillOperationFailed => '技能操作失败';
+
+  @override
+  String get assistantSkillsTitle => '技能';
+
+  @override
+  String get assistantCapabilitiesTitle => '能力';
+
+  @override
+  String assistantSelectedSkillCount(String count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get chatSkillsUnavailable => '所选技能已无法用于此助手。';
+
+  @override
+  String get chatSkillsFailed => '无法读取所选技能，草稿已保留。';
+
+  @override
+  String get chatSkillsTooLong => '所选技能内容超出请求大小限制。';
+
+  @override
+  String chatSkillsSizeEstimate(int count) {
+    return '约 $count 个字符';
+  }
+
+  @override
+  String get temporaryConversationRetention => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionDescription =>
+      '开启临时对话后立即显示时间胶囊。停留在对话中不会倒计时，离开后才开始计时，到期自动删除。';
+
+  @override
+  String get temporaryConversationRetentionPickerTitle => '临时对话保留时长';
+
+  @override
+  String get temporaryConversationRetentionResumeDescription =>
+      '返回临时对话时会暂停倒计时；下次离开时按此时长重新计时。';
+
+  @override
+  String get temporaryConversationDuration5Minutes => '5 分钟';
+
+  @override
+  String get temporaryConversationDuration15Minutes => '15 分钟';
+
+  @override
+  String get temporaryConversationDuration30Minutes => '30 分钟';
+
+  @override
+  String get temporaryConversationDuration1Hour => '1 小时';
+
+  @override
+  String get temporaryConversationDuration24Hours => '24 小时';
+
+  @override
+  String get settingsSearchHint => '搜索设置';
+
+  @override
+  String get capabilitiesSettingsTitle => '能力管理';
+
+  @override
+  String get settingsGroupGeneral => '通用';
+
+  @override
+  String get settingsGroupModelConversation => '模型与对话';
+
+  @override
+  String get settingsGroupDataApp => '数据与应用';
+
+  @override
+  String get settingsDestinationNotificationsBackground => '通知与后台';
+
+  @override
+  String get settingsDestinationProviderSettings => '供应商设置';
+
+  @override
+  String get settingsDestinationSystemAssistantContext => '系统助手与上下文';
+
+  @override
+  String get settingsDestinationDataPrivacy => '数据与隐私';
+
+  @override
+  String get settingsDestinationAbout => '关于 Stroom';
+
+  @override
+  String get providerSearchServicesAndTools => 'Search services and tools';
+
+  @override
+  String get providerClearSearch => 'Clear search';
+
+  @override
+  String get providerManageGroups => 'Manage groups';
+
+  @override
+  String providerSearchGroupSummary(int count) {
+    return '$count tools · web search and search services';
+  }
+
+  @override
+  String providerMcpGroupSummary(int count) {
+    return '$count services';
+  }
+
+  @override
+  String get providerTodoToolTitle => 'To-do';
+
+  @override
+  String get capabilitiesPageTitle => '能力管理';
+
+  @override
+  String get capabilitiesSkillsTab => '技能';
+
+  @override
+  String get capabilitiesToolsTab => '工具';
+
+  @override
+  String get capabilitiesBuiltInSection => '内置技能';
+
+  @override
+  String get capabilitiesMySkillsSection => '我的技能';
+
+  @override
+  String get capabilitiesGlobalSkills => '全局启用技能';
+
+  @override
+  String get capabilitiesNewSkillsDefaultAll => '新技能默认对所有助手启用。';
+
+  @override
+  String get capabilitiesIntelligentUiDescription => '按需生成交互式图表、表单和演示。';
+
+  @override
+  String get capabilitiesAllAssistants => '对所有助手可用';
+
+  @override
+  String get capabilitiesManageAssistants => '管理助手权限';
+
+  @override
+  String get capabilitiesAssistantAccessSubtitle => '默认遵循全局权限，可在此单独关闭。';
+
+  @override
+  String get capabilitiesMcpServices => '服务';
+
+  @override
+  String get capabilitiesRestoreGlobal => '恢复全局设置';
+
+  @override
+  String get capabilitiesResetAssistant => '恢复助手默认权限';
+
+  @override
+  String capabilitiesAssistantUsage(int count) {
+    return '$count 个助手';
+  }
+
+  @override
+  String get capabilitiesAssistantScope => '助手使用范围';
+
+  @override
+  String get capabilitiesAssistantFollowGlobal => '跟随全局设置';
+
+  @override
+  String get capabilitiesAssistantEnabled => '仅此助手启用';
+
+  @override
+  String get capabilitiesAssistantDisabled => '仅此助手关闭';
+
+  @override
+  String get capabilitiesDisabledGlobally => '已全局关闭';
+
+  @override
+  String skillLoadedLabel(String name) {
+    return '已加载技能 · $name';
+  }
+
+  @override
+  String skillFailedLabel(String name) {
+    return '技能加载失败 · $name';
+  }
+
+  @override
+  String get chatJumpTitle => '跳转';
+
+  @override
+  String get chatJumpMessages => '消息';
+
+  @override
+  String get chatJumpParagraphs => '目录';
+
+  @override
+  String get chatJumpNoHeadings => '这条消息没有标题';
+
+  @override
+  String get chatJumpAll => '全部';
+
+  @override
+  String get chatJumpUser => '用户';
+
+  @override
+  String get chatJumpAssistant => '助手';
+
+  @override
+  String get chatJumpFirst => '第一条消息';
+
+  @override
+  String get chatJumpMessageStart => '消息开头';
+
+  @override
+  String get chatJumpPrevious => '上一条消息';
+
+  @override
+  String get chatJumpNext => '下一条消息';
+
+  @override
+  String get chatJumpLast => '最后一条消息';
+
+  @override
+  String get chatJumpLoadFailed => '无法加载消息记录，请重试。';
+
+  @override
+  String get chatNoTextMessage => '无文本';
+
+  @override
+  String get homeToolsGridView => '网格视图';
+
+  @override
+  String get homeToolsListView => '列表视图';
+
+  @override
+  String get homeOcrDescription => '从图片和扫描件中提取文字';
+
+  @override
+  String get homeAsrDescription => '将音频转录为文字';
+
+  @override
+  String get homeWebDownloadDescription => '下载网页中的音视频';
+
+  @override
+  String get homeAudioSeparationDescription => '从视频中提取音轨';
+
+  @override
+  String get homeTtsDescription => '将文字转换为语音';
+
+  @override
+  String get homeChartsDescription => '使用 Mermaid 创建图表';
+
+  @override
+  String get homeMathDescription => '绘制数学函数曲线';
+
+  @override
+  String get homeAnkiDescription => '通过间隔重复辅助记忆';
+
+  @override
+  String get cameraCaptureSettings => '照片拍摄';
+
+  @override
+  String get cameraCaptureStroom => 'Stroom 相机';
+
+  @override
+  String get cameraCaptureStroomDescription => '在当前屏幕中拍摄';
+
+  @override
+  String get cameraCaptureSystem => '系统相机';
+
+  @override
+  String get cameraCaptureSystemDescription => '打开设备上的相机应用';
+
+  @override
+  String get cameraCaptureAppliesTo => '此选项适用于聊天、图库和文字识别。';
+
+  @override
+  String get inlineCameraUnavailable => '相机不可用';
+
+  @override
+  String get inlineCameraOpenSystem => '打开系统相机';
+
+  @override
+  String get inlineCameraFlash => '闪光灯';
+
+  @override
+  String get inlineCameraSwitch => '切换相机';
+
+  @override
+  String get inlineCameraCloseOptions => '关闭相机选项';
+
+  @override
+  String get inlineCameraBack => '返回';
+
+  @override
+  String get inlineCameraTakePhoto => '拍照';
+
+  @override
+  String get inlineCameraMoreOptions => '更多相机选项';
+
+  @override
+  String get cameraCaptureSaveFailed => '无法保存相机偏好设置。';
+
+  @override
+  String get assistantRemoteCatalogTitle => '连接远程助手';
+
+  @override
+  String get assistantImportDirectFileTitle => '导入助手文件';
+
+  @override
+  String get assistantImportDirectFileUrlLabel => '助手文件 URL';
+
+  @override
+  String get assistantImportDirectFileAction => '导入文件';
+
+  @override
+  String get assistantRemoteCatalogUrlHint => 'https://…/catalog.json';
+
+  @override
+  String get assistantImportDirectFileUrlHint => 'https://…/assistant.json';
+
+  @override
+  String get assistantImportUrlLabel => '目录清单或助手文件 URL';
+
+  @override
+  String get assistantImportAutomaticUpdates => '自动更新';
+
+  @override
+  String get assistantImportAutomaticUpdatesHint => '检查已导入助手的更新。';
+
+  @override
+  String get assistantUpdateSubscription => '订阅此助手的更新';
+
+  @override
+  String get assistantCheckForUpdates => '检查更新';
+
+  @override
+  String get assistantRestorePreviousVersion => '恢复上一版本';
+
+  @override
+  String get assistantUpdatePreferenceSaveFailed => '无法保存更新订阅设置';
+
+  @override
+  String get assistantRestoreSaveFailed => '无法保存已恢复的助手版本';
+
+  @override
+  String get assistantPreviousVersionRestored => '已恢复上一版本';
+
+  @override
+  String get assistantImportSafetyReview => '安全审查';
+
+  @override
+  String get assistantImportSafetyReviewHint => '使用当前配置的模型审查提示词，可能产生 API 用量。';
+
+  @override
+  String get assistantImportFileSection => '助手文件 URL';
+
+  @override
+  String get assistantImportLoadCatalog => '读取目录';
+
+  @override
+  String get assistantImportFileAction => '导入助手文件';
+
+  @override
+  String get assistantGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketAdded => '助手已添加';
+
+  @override
+  String get assistantMarketGoToChat => '去聊天';
+
+  @override
+  String get assistantMarketRetry => '重试';
+
+  @override
+  String get assistantMarketSearchOfficial => '搜索官方助手';
+
+  @override
+  String get assistantMarketRefreshCatalog => '刷新目录';
+
+  @override
+  String get assistantMarketUnavailable => '暂时无法加载官方助手';
+
+  @override
+  String get assistantMarketNoMatches => '没有匹配的助手';
+
+  @override
+  String get assistantMarketPromptPreview => '提示词预览';
+
+  @override
+  String get assistantMarketAddAssistant => '添加助手';
+
+  @override
+  String get assistantImportPasteLink => '粘贴链接';
+
+  @override
+  String get assistantImportPasteHelp => '粘贴单个助手的 HTTPS 链接，预览后即可添加。';
+
+  @override
+  String get assistantImportWebLimit => '网页版仅支持官方助手目录；直接链接导入仅在桌面和移动端可用。';
+
+  @override
+  String get assistantImportPreviewAssistant => '预览助手';
+
+  @override
+  String get assistantImportAlreadyCurrent => '此助手已是最新版本。';
+
+  @override
+  String get assistantImportReviewUpdate => '确认更新助手';
+
+  @override
+  String get assistantImportCurrentPrompt => '当前提示词';
+
+  @override
+  String get assistantImportNewPrompt => '新提示词';
+
+  @override
+  String get assistantImportUpdateAction => '更新';
+
+  @override
+  String get assistantImportUpdateFailed => '更新助手失败，请重试。';
+
+  @override
+  String get assistantImportAdded => '助手已添加';
+
+  @override
+  String get assistantImportFormatGuide => '查看文件格式示例';
+
+  @override
+  String get assistantImportFormatTitle => '助手文件格式';
+
+  @override
+  String get assistantImportStep1Title => '创建助手文件';
+
+  @override
+  String get assistantImportStep1Description => '创建 Markdown 文件，每个文件只包含一个助手。';
+
+  @override
+  String get assistantImportStep2Title => '发布 HTTPS 链接';
+
+  @override
+  String get assistantImportStep2Description => '使用公开的 HTTPS 地址；打开链接应直接显示文件内容。';
+
+  @override
+  String get assistantImportStep3Title => '发布更新';
+
+  @override
+  String get assistantImportStep3Description =>
+      '保持 URL 和 id 不变，修改文件后递增 version。';
+
+  @override
+  String get assistantImportExampleCopied => '示例已复制';
+
+  @override
+  String get assistantImportCopyExample => '复制示例';
+
+  @override
+  String get assistantImportFullPrompt => '完整提示词';
+
+  @override
+  String get assistantImportSeeFullPrompt => '查看全文';
+
+  @override
+  String get assistantImportSkillsLabel => '专属技能';
+
+  @override
+  String get assistantImportSubscribeTitle => '订阅此助手的更新';
+
+  @override
+  String get assistantImportSubscribeDescription => '有新版本时提醒我，由我确认更新。';
+
+  @override
+  String get assistantMarketCachedFailure => '离线显示缓存目录，刷新失败。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmWebsiteImportGuide => '在内置浏览器中登录并核对账号。如有导入按钮，点按后返回保存。也可以手动填写。';
+
+  @override
+  String get llmWebsiteImported => '登录信息已导入。请核对账号并保存。';
+
+  @override
+  String get llmWebsiteManualReturn => '登录后请返回此处，手动填写凭据并保存。';
+
+  @override
+  String llmAccountAuthSource(Object source) {
+    return '认证来源：$source';
+  }
+
+  @override
+  String get llmAccountUiAWSCredentials => 'AWS 凭据 JSON';
+
+  @override
+  String get llmAccountUiAuthenticationMethod => '认证方式';
+
+  @override
+  String get llmAccountUiCheckZed => '检查 Zed 钥匙串？';
+
+  @override
+  String get llmAccountUiCredentialsNot => '凭据未导入。钥匙串项目可能已更改、访问被拒绝，或安全存储不可用。';
+
+  @override
+  String get llmAccountUiCredentialsText => '凭据';
+
+  @override
+  String get llmChangeProvider => 'Change';
+
+  @override
+  String get llmAccountUiLegacyOAuth => '旧版 OAuth（不支持）';
+
+  @override
+  String get llmAccountUiLogIn => '在 Stroom 内登录 Trae SOLO';
+
+  @override
+  String get llmAccountUiLoginCallbacks => '登录回调只在本机接收并写入安全凭据存储；不会保存回调地址或浏览记录。';
+
+  @override
+  String get llmAccountUiLoginMeta => '登录 Meta Muse Code';
+
+  @override
+  String get llmAccountUiLoginTo => '登录 Kimi Code CLI';
+
+  @override
+  String get llmAccountUiLoginToKilo => '登录 Kilo Code';
+
+  @override
+  String get llmAccountUiMetaMuseOAuth =>
+      'Meta Muse OAuth 仅开放该订阅账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAccountUiPleaseEnterYourCredentials => '请输入凭据。';
+
+  @override
+  String get llmAccountUiProviderText => '提供商';
+
+  @override
+  String get llmAccountUiQoderOAuth =>
+      'Qoder OAuth 需要服务管理员提供完整的 OAuth authorize、token、user-info URL 和 client credentials。授权后只将 DashScope API key 与敏感 OAuth 凭据保存在平台安全存储中；不会使用浏览器 Cookie。上游未定义 refresh grant；凭据失效时请重新授权。';
+
+  @override
+  String get llmAccountUiReAuthentication => '需要重新认证';
+
+  @override
+  String get llmAccountUiReauthenticateThe => '重新认证此账号的独立 CLI 登录配置。';
+
+  @override
+  String get llmAccountUiServiceProvider => '服务商预设';
+
+  @override
+  String get llmAccountUiThisAuthentication => '该认证方式无需输入凭据';
+
+  @override
+  String get llmAccountUiUpstreamAuthentication => '上游认证失败';
+
+  @override
+  String get llmAccountUiXAIOAuth => 'xAI OAuth 仅开放该账号从 API 获取的模型目录。';
+
+  @override
+  String get llmAmazonQOAuthPrerequisites =>
+      '导入 AWS Builder ID OAuth 凭据 JSON，必须包含 refresh_token；access_token、clientId 和 clientSecret 可选。缺少客户端凭据时，Stroom 会通过 AWS OIDC 注册客户端后刷新令牌。令牌直接写入安全存储；Stroom 不读取浏览器 Cookie。仅支持 us-east-1 和 eu-central-1。';
+
+  @override
+  String get llmAuthenticationMethodLabel => '认证方式';
+
+  @override
+  String llmAuthorizationSource(Object source) {
+    return '授权来源：$source';
+  }
+
+  @override
+  String get llmCheckZedKeychain => '检查 Zed 钥匙串？';
+
+  @override
+  String llmConfirmDeleteAccountWithOAuth(String account) {
+    return '删除“$account”、撤销 OAuth 授权并从模型组中移除该账号？';
+  }
+
+  @override
+  String get llmDevinReauthSubtitle => '重新认证此账号独立的 CLI 登录。';
+
+  @override
+  String get llmDevinReauthTitle => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmGitlabOAuthPrerequisites =>
+      'GitLab Duo OAuth 需要先注册 GitLab 应用，并设置回调 http://localhost:20128/callback 和 ai_features read_user 权限。填写 client ID，并按应用类型填写 client secret。令牌会安全保存，并在支持时自动刷新。也可单独选择 PAT。';
+
+  @override
+  String get llmGoogleOAuthPrerequisites =>
+      '此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求按此项目计费，不使用 Code Assist 或 AI Studio 网页登录。';
+
+  @override
+  String llmImportCredentialsConfirmTitle(Object provider) {
+    return '导入 $provider 凭据？';
+  }
+
+  @override
+  String llmImportStoppedAfterCredentialFailure(int count) {
+    return '已导入 $count 个账号；后续凭据未导入，因为钥匙串项目已更改、访问被拒绝或安全存储不可用。';
+  }
+
+  @override
+  String get llmImportZedCredentials => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmKeepOAuthClientSecretHelp =>
+      '仅保存在平台安全存储中；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => '选择登录浏览器';
+
+  @override
+  String get llmOAuthBrowserInApp => '应用内浏览器';
+
+  @override
+  String get llmOAuthBrowserSystem => '系统浏览器';
+
+  @override
+  String get llmGoogleOAuthBilling => '请求按 Google Cloud 项目计费，不使用个人订阅额度。';
+
+  @override
+  String get llmGoogleOAuthSetup => '如何配置 Google OAuth';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '打开授权页面。';
+
+  @override
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
+
+  @override
+  String get llmOAuthGuideStepThree => 'Stroom 会等待并验证回调，然后自动保存账号。';
+
+  @override
+  String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthSystemOnly => '应用内登录不可用，请使用系统浏览器。';
+
+  @override
+  String get llmOAuthCopyLink => '复制登录链接';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle => '授权后没有自动返回？';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      '请在同一设备上完成登录，并保持 Stroom 打开。你可以重新打开授权页面。如果仍失败，请取消后从账号编辑器重新发起授权；原有账号会保留。';
+
+  @override
+  String get llmOAuthGuideOpenAction => '打开授权页面';
+
+  @override
+  String get llmOAuthGuideOpenAgain => '重新打开';
+
+  @override
+  String get llmOAuthGuideOpenFailed => '无法打开系统浏览器。请重试或取消。';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      '在 Stroom 内打开授权页面。\n在此设备上登录并同意授权。请保持 Stroom 打开。\nStroom 会检查回调并自动保存账号。';
+
+  @override
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
+
+  @override
+  String get llmOAuthGuideChatGpt => '此连接使用你的 ChatGPT 订阅计划。可用模型和使用限额由该计划决定。';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      '请使用你管理的 Google Cloud 项目，启用 Generative Language API，并提供 Desktop OAuth 客户端。请求费用计入该项目。';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      '请注册 GitLab OAuth 应用，并配置回调 http://localhost:20128/callback 和权限 ai_features read_user。填写 Client ID，以及应用要求的 Client Secret。';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      '请向 Qoder 服务管理员获取设置所需的授权、令牌、用户信息 URL、Client ID 和 Client Secret。';
+
+  @override
+  String llmOAuthInstructions(Object provider) {
+    return '打开 $provider 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。';
+  }
+
+  @override
+  String llmOAuthLimitationSaveMessage(String limitation) {
+    return '$limitation\n请选择受支持的认证方式后再保存此账号。';
+  }
+
+  @override
+  String llmOpenProviderAuthorization(Object provider) {
+    return '打开 $provider';
+  }
+
+  @override
+  String llmProviderAuthorizationFailed(String provider) {
+    return '$provider 授权失败，请重新开始登录。';
+  }
+
+  @override
+  String llmProviderCredential(String provider) {
+    return '$provider 提供的凭据';
+  }
+
+  @override
+  String llmProviderEnterpriseCredentials(String provider) {
+    return '$provider 企业服务凭据';
+  }
+
+  @override
+  String get llmProviderPresetLabel => '服务商预设';
+
+  @override
+  String llmProviderSessionToken(String provider) {
+    return '$provider 用户提供的会话令牌';
+  }
+
+  @override
+  String get llmPublicOauthClientSecretHelp => '仅保存在平台安全存储中；公开客户端可留空。';
+
+  @override
+  String get llmReauthorize => '重新授权';
+
+  @override
+  String get llmRouteDecisionRequestAuthentication => '上游拒绝了认证';
+
+  @override
+  String llmSignInProvider(Object provider) {
+    return '登录 $provider';
+  }
+
+  @override
+  String get llmSupportedAuthRequired => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get traeAuthorizationLoadError => '登录页面加载失败，请取消后重试。';
+
+  @override
+  String get traeAuthorizationTitle => '连接 Trae SOLO';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return '打开 $provider 验证链接；如果支持，页面会自动填入代码。';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return '打开 $provider 验证页面并输入此代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => '复制代码';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => '验证码已复制。';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed => '无法复制验证码。请选中上方代码并手动复制。';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return '代码将在 $time 后过期';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      '供应商未提供代码有效期。请保持此窗口打开；如果授权一直没有响应，可取消后重新开始。';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return '正在等待 $provider…';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired => '此代码已过期。请重新授权以获取新代码。';
+
+  @override
+  String get llmDeviceAuthorizationRetry => '获取新代码';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      '无法打开验证页面。请尝试另一种浏览器，或复制代码后手动输入。';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return '在 Stroom 中打开 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return '在系统浏览器中打开 $provider';
+  }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => '应用内';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => '系统浏览器';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return '登录 $provider 并同意授权；如有提示，请输入代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep => 'Stroom 会自动检查授权并保存账号。';
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return '已收到授权，正在完成 $provider 账号设置…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return '无法打开 $provider。请先设置默认系统浏览器，然后重试或复制验证码。';
+  }
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get providerSurfacesBack => '返回';
+
+  @override
+  String get providerSurfacesAdd => '添加';
+
+  @override
+  String get providerSurfacesProviders => '供应商';
+
+  @override
+  String get providerSurfacesModels => '模型';
+
+  @override
+  String get providerSurfacesClear => '清除搜索';
+
+  @override
+  String get providerSurfacesSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSurfacesSearchModels => '搜索模型';
+
+  @override
+  String get providerSurfacesNoResults => '没有结果';
+
+  @override
+  String providerSurfacesAccountCount(int count) {
+    return '账号数：$count';
+  }
+
+  @override
+  String providerSurfacesModelCount(int count) {
+    return '模型数：$count';
+  }
+
+  @override
+  String get providerSurfacesAccountActions => '账号操作';
+
+  @override
+  String get providerSurfacesManageGroups => '管理模型分组';
+
+  @override
+  String get providerSurfacesReuseAccount => '复用已有账号';
+
+  @override
+  String providerSurfacesAvailableAccounts(int count) {
+    return '可用账号数：$count';
+  }
+
+  @override
+  String get providerSurfacesChooseAccount => '选择账号';
+
+  @override
+  String get providerSurfacesClose => '关闭';
+
+  @override
+  String get providerSurfacesSearchAccounts => '搜索账号名称';
+
+  @override
+  String get providerSurfacesNoAccountsFound => '没有匹配的账号';
+
+  @override
+  String get providerSurfacesAccountName => '账号名称';
+
+  @override
+  String get providerSurfacesApiKey => 'API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrl => '服务地址';
+
+  @override
+  String get providerSurfacesProtocol => '接口协议';
+
+  @override
+  String get providerSurfacesHideKey => '隐藏 API 密钥';
+
+  @override
+  String get providerSurfacesShowKey => '显示 API 密钥';
+
+  @override
+  String get providerSurfacesAccountNameHint => '例如：我的账号';
+
+  @override
+  String get providerSurfacesApiKeyHint => '粘贴 API 密钥';
+
+  @override
+  String get providerSurfacesServiceUrlHint => 'https://api.example.com/v1';
+
+  @override
+  String get providerSurfacesRevealUnavailable => '无法显示 API 密钥';
+
+  @override
+  String mediaProviderAddAccount(String brand) {
+    return 'Add $brand account';
+  }
+
+  @override
+  String mediaProviderEditAccount(String brand) {
+    return 'Edit $brand account';
+  }
+
+  @override
+  String mediaProviderAccountService(String service) {
+    return 'Account and $service service';
+  }
+
+  @override
+  String get mediaProviderProtocolOcr => 'OpenAI Chat Completions';
+
+  @override
+  String get mediaProviderProtocolAsr => 'OpenAI Audio Transcriptions';
+
+  @override
+  String get mediaProviderProtocolTts => 'OpenAI Audio Speech';
+
+  @override
+  String get mediaProviderAdvancedSettings => 'Advanced settings';
+
+  @override
+  String get mediaProviderReplaceCredential => 'Replace API key';
+
+  @override
+  String get mediaProviderRequiredFields =>
+      'Enter an account name and a complete API endpoint.';
+
+  @override
+  String get mediaProviderSaveFailed =>
+      'Could not save the account configuration. Try again.';
+
+  @override
+  String get mediaProviderConfirmDestinationTitle =>
+      'Confirm service destination';
+
+  @override
+  String mediaProviderConfirmDestinationMessage(String origin) {
+    return 'Stroom will send requests and, if provided, the API key to this service origin:\n$origin\nContinue only if you trust it.';
+  }
+
+  @override
+  String get mediaProviderRotateCredentialTitle => 'Replace shared API key';
+
+  @override
+  String mediaProviderRotateCredentialMessage(int count, String services) {
+    return 'This changes the API key used by $count linked services: $services.';
+  }
+
+  @override
+  String get mediaProviderConfirmButton => 'Continue';
+
+  @override
+  String get mediaProviderTestSucceeded => 'Connection test succeeded';
+
+  @override
+  String get mediaProviderTestFailed => 'Connection test failed';
+
+  @override
+  String get mediaProviderNoCredential => 'No API key';
+
+  @override
+  String get llmRouteSignIn => '登录';
+
+  @override
+  String get llmRouteImport => '导入';
+
+  @override
+  String get llmRouteGateway => '网关';
+
+  @override
+  String get llmRouteWorkAccount =>
+      '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。';
+
+  @override
+  String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';
+
+  @override
+  String get llmNotionRetention => '每次发送都会在 Notion 工作区保存一个新对话。';
+
+  @override
+  String get llmPersonalSubscription => '个人订阅';
+
+  @override
+  String get llmPersonalUnavailable => '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。';
+
+  @override
+  String get llmApiKeyBillingNotice => '此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。';
+
+  @override
+  String get llmPoeClientId => 'Poe Client ID';
+
+  @override
+  String get llmPoePoints =>
+      'Uses your Poe points. You can also enter a key manually.';
+
+  @override
+  String get llmPoeClientHelp =>
+      'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.';
+
+  @override
+  String get llmLoopbackUnavailable =>
+      'Web cannot receive the localhost callback. Sign in using the Stroom app.';
+
+  @override
+  String get llmEmbeddedUnavailable =>
+      'In-app sign-in is unavailable on this device.';
+
+  @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name subscription gateway';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.';
+
+  @override
+  String get llmGatewayKey => 'Gateway key';
+
+  @override
+  String get llmGatewaySetup =>
+      'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.';
+
+  @override
+  String get llmClaudeCliGuide =>
+      '请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。';
+
+  @override
+  String get llmAgyGuide =>
+      '请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。';
+
+  @override
+  String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmGeminiCookieScope =>
+      '这些 Cookie 也可能用于其他 Google 服务。Stroom 仅将它们发送到 gemini.google.com。';
+
+  @override
+  String get llmTwinMindRecovery =>
+      '请使用同一 Firebase 项目和用户的刷新令牌。若旧凭据无法识别用户，请新增账号。';
+
+  @override
+  String get llmCliWaiting => '请在浏览器中完成登录…';
+
+  @override
+  String get llmCliDesktop => '本地 CLI 登录仅支持 Windows、macOS 或 Linux。';
+
+  @override
+  String get llmCliHelp => '查看设置步骤';
+
+  @override
+  String get llmCliSteps =>
+      '1. 将 Node 24 安装到 ~/.local/bin，将 Gemini CLI 0.74.0 安装到 ~/.stroom-gemini（参见 docs/google-cli.md）。\n2. 在项目目录外打开新终端（Windows 使用 PowerShell），粘贴命令。\n3. 选择 Login with Google 并按提示完成登录。关闭终端，检查 CLI 并保存。';
+
+  @override
+  String get llmCliCopy => '复制登录命令';
+
+  @override
+  String get llmCliCopied => '命令已复制';
+
+  @override
+  String get llmCliFailed => '请检查官方程序安装位置和登录状态后重试。';
+
+  @override
+  String get llmCliCancel => '取消登录';
+
+  @override
+  String get llmCliSuccess => '已登录。保存账号即可使用。';
+
+  @override
+  String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';
+
+  @override
+  String get llmClaudeCliCheck => '检查 Claude Code 登录状态';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code 已登录。';
+
+  @override
+  String get llmCodingPlan => 'Coding Plan';
+
+  @override
+  String get llmApiRegion => 'API region';
+
+  @override
+  String get llmDomesticRegion => 'China';
+
+  @override
+  String get llmInternationalRegion => 'International';
+
+  @override
+  String get llmAccountAdd => '添加账号';
+
+  @override
+  String get llmAccountCapabilitySupported => '支持';
+
+  @override
+  String get llmAccountCapabilityUnknown => '未知';
+
+  @override
+  String get llmAccountCapabilityUnsupported => '不支持';
+
+  @override
+  String get llmAccountEditTitleEdit => '编辑 LLM 账号';
+
+  @override
+  String get llmAccountEmpty => '还没有 LLM 账号。';
+
+  @override
+  String get llmAccountForThisRequest => '本次请求使用账号';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      '本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。';
+
+  @override
+  String llmAccountGroupUsageSummary(String usage) {
+    return '模型组本地累计用量：$usage';
+  }
+
+  @override
+  String get llmAccountLabel => '账号';
+
+  @override
+  String get llmAccountMetricUnitUnknown => '单位未知';
+
+  @override
+  String get llmAccountName => '账号名称';
+
+  @override
+  String llmAccountRecentError(Object error) {
+    return '最近错误：$error';
+  }
+
+  @override
+  String get llmAccountRemainingQuotaLabel => '剩余额度：';
+
+  @override
+  String get llmAccountUiACPDoes => 'ACP 未提供稳定的模型目录；使用官方 CLI 当前默认模型。';
+
+  @override
+  String get llmAccountUiAIHorde => 'AI Horde 使用固定 HTTPS Chat 端点';
+
+  @override
+  String get llmAccountUiAIHordeAPI => 'AI Horde API Key（可选优先级）';
+
+  @override
+  String get llmAccountUiAIHordeS => 'AI Horde 的匿名键或优先级 API Key 仅发送到其固定聊天服务端点。';
+
+  @override
+  String get llmAccountUiAPIKeys =>
+      'API Key 可添加为多个独立连接并通过模型组轮询。匿名模式只显示并调用已确认的免费模型；不会使用账号目录。';
+
+  @override
+  String get llmAccountUiAWSAccess =>
+      'AWS Access + Secret Key（Session Token 可选）';
+
+  @override
+  String get llmAccountUiAWSBedrock => 'AWS Bedrock 用户提供的静态凭据';
+
+  @override
+  String get llmAccountUiAWSBuilder => 'AWS Builder ID OAuth 凭据 JSON';
+
+  @override
+  String get llmAccountUiAWSDefault => 'AWS 默认凭据链';
+
+  @override
+  String get llmAccountUiAbilityUnknown => '能力未知';
+
+  @override
+  String get llmAccountUiAbilityValues => '能力值只能是 true 或 false。';
+
+  @override
+  String get llmAccountUiAccountAnd => '账号与上游模型';
+
+  @override
+  String get llmAccountUiAccountDeletion => '账号删除失败。';
+
+  @override
+  String get llmAccountUiAccountSaving => '账号保存失败。请检查账号信息和安全存储状态。';
+
+  @override
+  String get llmAccountUiAccountsCan => '账号可参与其模型组路由。';
+
+  @override
+  String get llmAccountUiAddModel => '添加模型组';
+
+  @override
+  String get llmAccountUiAmazonQ => 'Amazon Q Developer 区域';
+
+  @override
+  String get llmAccountUiAnonymousFree => '匿名（仅免费模型）';
+
+  @override
+  String get llmAccountUiAnonymousMode =>
+      '匿名模式只允许 openrouter/free。连接账号后可使用该账号目录中的模型。';
+
+  @override
+  String get llmAccountUiAuggieCLI => 'Auggie CLI model list 未返回目录；已保留固定模型目录。';
+
+  @override
+  String get llmAccountUiAuggieCLIIs => 'Auggie CLI 已安装并可运行。';
+
+  @override
+  String get llmAccountUiAvailableModels =>
+      '可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。';
+
+  @override
+  String get llmAccountUiCalendarTime => '日历时区';
+
+  @override
+  String get llmAccountUiCalendarWindow => '日历窗口';
+
+  @override
+  String get llmAccountUiChatAdapterDoes => 'ChatAdapter 暂不支持此连接器。';
+
+  @override
+  String get llmAccountUiChatAdapterDoesNot =>
+      'ChatAdapter 暂不支持此连接器；保存后，该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。';
+
+  @override
+  String get llmAccountUiCheckLocal => '检查本地 Codex CLI 登录状态';
+
+  @override
+  String get llmAccountUiClineUses => 'Cline 使用固定服务端点';
+
+  @override
+  String get llmAccountUiCloudflareWorkers =>
+      'Cloudflare Workers AI 仅提供已验证的固定模型目录。';
+
+  @override
+  String get llmAccountUiCodeBuddyDomestic => 'CodeBuddy 国内设备 OAuth';
+
+  @override
+  String get llmAccountUiCodeBuddyInternational =>
+      'CodeBuddy International 设备 OAuth';
+
+  @override
+  String get llmAccountUiCodeReview => '代码审查额度剩余';
+
+  @override
+  String get llmAccountUiCodexCLI => 'Codex CLI 已登录并可运行。';
+
+  @override
+  String get llmAccountUiCommandCode => 'Command Code 模型能力只能由上游目录声明。';
+
+  @override
+  String get llmAccountUiConcurrencyLimit => '并发上限';
+
+  @override
+  String get llmAccountUiConnectionStatus => '连接状态未知';
+
+  @override
+  String get llmAccountUiConnectionStatusText => '连接状态';
+
+  @override
+  String get llmAccountUiCopyThe => '从 Devin 官方安装位置复制 devin 可执行文件的完整路径。';
+
+  @override
+  String get llmAccountUiCurrentModel => '当前模型组';
+
+  @override
+  String get llmAccountUiCustomOpenAI => '自定义 OpenAI 兼容端点';
+
+  @override
+  String get llmAccountUiDailyQuota => '每日额度剩余';
+
+  @override
+  String get llmAccountUiDailyText => '每日';
+
+  @override
+  String get llmAccountUiDayWindow => '日窗口';
+
+  @override
+  String get llmAccountUiDefaultAPI => '默认 API 协议';
+
+  @override
+  String get llmAccountUiDeleteModel => '删除模型组';
+
+  @override
+  String get llmAccountUiEachCline =>
+      '每个 Cline API Key 需保存为独立账号。模型目录按 Cline 或 ClinePass 分开刷新；目录本身不代表账号拥有订阅授权。';
+
+  @override
+  String get llmAccountUiEndpointAddress => '端点地址（连接器需要时填写）';
+
+  @override
+  String get llmAccountUiEnterAzure =>
+      '输入 Azure OpenAI resource 或 Azure AI Foundry host；部署和版本分别配置。';
+
+  @override
+  String get llmAccountUiFailedTo => '模型目录读取失败，请检查账号认证和连接设置。';
+
+  @override
+  String get llmAccountSaved => 'Account saved';
+
+  @override
+  String get llmAccountOptions => 'Name, models and connection settings';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Model catalog refreshed';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Account saved, but synchronization failed. Check your settings.';
+
+  @override
+  String get llmAccountUiFindThe => '在 Cloudflare Dashboard 右侧找到 Account ID。';
+
+  @override
+  String get llmAccountUiFixedHTTPS => '使用 Command Code 的固定 HTTPS API 端点。';
+
+  @override
+  String get llmAccountUiFixedHTTPSChat =>
+      '使用 Cline 的固定 HTTPS Chat Completions 端点。';
+
+  @override
+  String get llmAccountUiFixedHTTPSEndpoint => '使用 Kilo Code 模型网关的固定 HTTPS 端点。';
+
+  @override
+  String get llmAccountUiFixedService => '固定服务端点';
+
+  @override
+  String get llmAccountUiFixedValue => '固定值';
+
+  @override
+  String get llmAccountUiForExample => '例如 Asia/Taipei 或 UTC';
+
+  @override
+  String get llmAccountUiGetThe =>
+      '从 cursor.com/dashboard/api 获取 User API Key（crsr_… 或 grok_…）。不会读取 Cursor IDE 登录。';
+
+  @override
+  String get llmAccountUiGitHubEnterprise =>
+      'GitHub Enterprise Cloud 或 Server 必须启用 Copilot，并允许 device OAuth。使用 HTTPS 实例地址；OAuth 应用客户端 ID 可由管理员提供，留空时使用公开客户端 ID。';
+
+  @override
+  String get llmAccountUiGitLabUser => 'GitLab 用户设置 → Applications';
+
+  @override
+  String get llmAccountUiGoogleCloud => 'Google Cloud 项目 ID';
+
+  @override
+  String get llmAccountUiGoogleService => 'Google 服务账号';
+
+  @override
+  String get llmAccountUiGrokBuild => 'Grok Build 仅开放已验证的订阅模型目录。';
+
+  @override
+  String get llmAccountUiGroupMembers => '同一模型引用下的组成员必须使用相同聊天协议。';
+
+  @override
+  String get llmAccountUiHourWindow => '5 小时窗口';
+
+  @override
+  String get llmAccountUiHoursText => '5 小时';
+
+  @override
+  String get llmAccountUiIHave => '我已从 Devin 官方渠道安装并信任此可执行文件';
+
+  @override
+  String get llmAccountUiImportAPI => '从 Zed 导入 API 凭据';
+
+  @override
+  String get llmAccountUiImportThis => '导入此账号';
+
+  @override
+  String get llmAccountUiInheritAccount => '继承账号默认协议';
+
+  @override
+  String get llmAccountUiInsufficientUpstream => '上游额度不足';
+
+  @override
+  String get llmAccountUiKeepChecking => '继续检查';
+
+  @override
+  String get llmAccountUiKiloCodeDevice => 'Kilo Code 设备 OAuth';
+
+  @override
+  String get llmAccountUiKiloCodeUses => 'Kilo Code 使用固定服务端点';
+
+  @override
+  String get llmAccountUiKimiCodeAccounts =>
+      'Kimi Code 账号只能使用已验证的 Coding Plan 模型。';
+
+  @override
+  String get llmAccountUiKimiCodeCLI =>
+      'Kimi Code CLI 仅开放已验证的 Coding Plan 模型目录。';
+
+  @override
+  String get llmAccountUiLLMAccount => 'LLM 账号与模型组';
+
+  @override
+  String get llmAccountUiLeastUsed => '最少使用';
+
+  @override
+  String get llmAccountUiLeaveBlank => '留空以使用此账号类型的官方模型目录和 API 端点。';
+
+  @override
+  String get llmAccountUiLeaveBlankTo => '留空以保留当前安全凭据';
+
+  @override
+  String get llmAccountUiLeaveBlankToIndicate => '留空表示不限制；账号和模型组分别配置。';
+
+  @override
+  String get llmAccountUiLegacyAI => '旧版 AI Studio relay（已停用）';
+
+  @override
+  String get llmAccountUiLegacyAIStudio =>
+      '旧版 AI Studio 网页会话连接已停用，请改用 API Key 或受支持的 OAuth。';
+
+  @override
+  String get llmAccountUiLocalModel => '本地模型引用 ID';
+
+  @override
+  String get llmAccountUiLocalObservationUsage => '本地观测用量未知（路由记录无法读取）';
+
+  @override
+  String get llmAccountUiLocalReferences =>
+      '本地引用用于兼容已有会话模型 ID；账号成员只会在这个稳定组内参与选择。';
+
+  @override
+  String get llmAccountUiLocalStatistics => '最近 62 天的本地统计，不代表账号余额。';
+
+  @override
+  String get llmAccountUiLogBack => '重新登录官方 Devin CLI';
+
+  @override
+  String get llmAccountUiMacOSDenied => '如果 macOS 拒绝某个钥匙串请求，该条目将被跳过。';
+
+  @override
+  String get llmAccountUiMacOSMay =>
+      'macOS 可能在生成可导入清单时，逐项询问是否允许 Stroom 检查匹配的钥匙串条目。';
+
+  @override
+  String get llmAccountUiMainWindow => '主窗口额度剩余';
+
+  @override
+  String get llmAccountUiModelAPI => '模型 API 协议';
+
+  @override
+  String get llmAccountUiModelGroup => '模型组删除失败。';
+
+  @override
+  String get llmAccountUiModelGroupLocal => '模型组本地累计用量：未知';
+
+  @override
+  String get llmAccountUiModelGroupLocalCumulative => '模型组本地累计用量：未知（路由记录无法读取）';
+
+  @override
+  String get llmAccountUiModelGroupName => '模型组名称';
+
+  @override
+  String get llmAccountUiModelID => '模型 ID 和上下文长度来自固定目录；其他能力保持未知。';
+
+  @override
+  String get llmAccountUiModelTo => '要配置的模型';
+
+  @override
+  String get llmAccountUiModelsAndCapabilities =>
+      '模型和能力来自上游目录；在上方为每个模型选择其声明支持的 API 协议。';
+
+  @override
+  String get llmAccountUiModelsCome =>
+      '模型来自 Kilo Code 目录；API Key 和设备 OAuth 使用各自保存的凭据。';
+
+  @override
+  String get llmAccountUiModelsComeFrom =>
+      '模型来自 Cline 的 Chat Completions 目录；可用性由对应账号和订阅决定。';
+
+  @override
+  String get llmAccountUiMonthWindow => '月窗口';
+
+  @override
+  String get llmAccountUiMonthlyQuota => '每月额度剩余';
+
+  @override
+  String get llmAccountUiMonthlyText => '每月';
+
+  @override
+  String get llmAccountUiNativeCompatible => '本地兼容端点，无凭据';
+
+  @override
+  String get llmAccountUiNoAPI => '无需 API key；可选 key 仅用于身份标识。';
+
+  @override
+  String get llmAccountUiNoCertification => '无需密钥';
+
+  @override
+  String get llmAccountUiNoLocal => '暂无本地记录（最近 62 天）';
+
+  @override
+  String get llmAccountUiNoReadable =>
+      '没有找到可读取的 Zed OpenAI、Anthropic、Google、Mistral 或 xAI 凭据。';
+
+  @override
+  String get llmAccountUiOfficialDevin => '官方 Devin CLI 独立登录';
+
+  @override
+  String get llmAccountUiOfficialDevinCLI => '官方 Devin CLI 可执行文件绝对路径';
+
+  @override
+  String get llmAccountUiOldSession => '旧会话引用所需成员';
+
+  @override
+  String get llmAccountUiOnePer => '每行一个：模型 ID,streaming,vision,tools';
+
+  @override
+  String get llmAccountUiOnlyLaunch =>
+      '仅启动官方 devin CLI。登录配置保存在此账号独立的 Stroom 应用目录；不会读取主机 Devin 登录或 API key。';
+
+  @override
+  String get llmAccountUiOnlySaved => '仅保存在平台安全存储；公开客户端可留空。';
+
+  @override
+  String get llmAccountUiOnlyStored => '只保存在平台安全存储中。';
+
+  @override
+  String get llmAccountUiPasteCloud => '粘贴 Cloud-IDE-JWT';
+
+  @override
+  String get llmAccountUiPasteThe =>
+      '粘贴 JWT 本身或完整的 “Cloud-IDE-JWT <token>” 请求头值。导入令牌不会自动刷新；应用内 Trae 登录的凭据会在到期时自动刷新。';
+
+  @override
+  String get llmAccountUiPercentageText => '百分比';
+
+  @override
+  String get llmAccountUiPleaseAdd => '请先在账号中添加模型，再创建模型组。';
+
+  @override
+  String get llmAccountUiPleaseConfirm => '请确认此可执行文件来自 Devin 官方安装渠道。';
+
+  @override
+  String get llmAccountUiPleaseEnter => '请输入账号名称。';
+
+  @override
+  String get llmAccountUiPleaseEnterA => '请输入有效的 HTTPS Qoder OAuth 管理员端点。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValid =>
+      '请输入有效的 Azure HTTPS resource host、deployment ID 和 API version。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidAmazon =>
+      '请输入有效的 Amazon Q OAuth 凭据 JSON 和受支持区域。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidCloudflare =>
+      '请输入有效的 Cloudflare Account ID。';
+
+  @override
+  String get llmAccountUiPleaseEnterAValidGitHub =>
+      '请输入有效的 GitHub Enterprise HTTPS 实例地址。';
+
+  @override
+  String get llmAccountUiPleaseEnterQODER =>
+      '请输入 QODER_OAUTH_CLIENT_ID 和 client secret。';
+
+  @override
+  String get llmAccountUiPleaseEnterThe =>
+      '请输入以 crsr_ 开头的 Cursor User API Key。';
+
+  @override
+  String get llmAccountUiPleaseEnterTheAmazon =>
+      '请输入包含 AWS Builder ID refresh token 的 Amazon Q 凭据 JSON。';
+
+  @override
+  String get llmAccountUiPleaseEnterYour => '请输入 GitLab Duo OAuth client ID。';
+
+  @override
+  String get llmAccountUiPleaseFill => '请填写官方 Devin CLI 可执行文件的完整路径。';
+
+  @override
+  String get llmAccountUiPleaseProvide =>
+      '请提供 Google OAuth Desktop client ID 和对应的 client secret。';
+
+  @override
+  String get llmAccountUiPleaseRefresh =>
+      '请先刷新该模型目录，并选择其 supportedApiProtocols 中的协议。';
+
+  @override
+  String get llmAccountUiPleaseSelect => '请选择受支持的认证方式后再保存此账号。';
+
+  @override
+  String get llmAccountUiPollingText => '轮询';
+
+  @override
+  String get llmAccountUiPrioritizeConsumption => '优先消耗较低余额';
+
+  @override
+  String get llmAccountUiPrioritizeHigher => '优先较高余额';
+
+  @override
+  String get llmAccountUiQoderAdministrator => 'Qoder 管理员配置 OAuth';
+
+  @override
+  String get llmAccountUiQuotaAnd => '额度与并发策略';
+
+  @override
+  String get llmAccountUiQuotaAndFallback => '额度与回退策略';
+
+  @override
+  String get llmAccountUiQuotaAndUsage => '额度和使用上限必须是非负数；百分比不能超过 100。';
+
+  @override
+  String get llmAccountUiQwenCloud => 'Qwen Cloud 区域 ID';
+
+  @override
+  String get llmAccountUiReadyText => '就绪';
+
+  @override
+  String get llmAccountUiRefreshModel => '刷新模型目录';
+
+  @override
+  String get llmAccountUiRemoveMember => '移除成员';
+
+  @override
+  String get llmAccountUiRequestCanceled => '请求已取消';
+
+  @override
+  String get llmAccountUiRequestText => '请求';
+
+  @override
+  String get llmAccountUiRetrustCurrent => '重新信任当前 CLI 可执行文件并更新 SHA-256';
+
+  @override
+  String get llmAccountUiRollingWindow => '滚动窗口';
+
+  @override
+  String get llmAccountUiSOLOUses =>
+      'SOLO 使用固定的 Trae 服务端点；仅将 Cloud-IDE-JWT 发送到该端点。粘贴令牌约 14 天后需重新输入。';
+
+  @override
+  String get llmAccountUiSameConnector => '同一连接器账号';
+
+  @override
+  String get llmAccountUiSamePriority => '同优先级选择';
+
+  @override
+  String get llmAccountUiSavedIn => '保存在平台安全存储中';
+
+  @override
+  String get llmAccountUiServiceAccount => '服务账号 JSON';
+
+  @override
+  String get llmAccountUiSessionToken => '会话令牌';
+
+  @override
+  String get llmAccountUiStroomDevin => 'Stroom 为此账号单独创建的 Devin CLI 登录配置';
+
+  @override
+  String get llmAccountUiStroomFixes => 'Stroom 固定当前文件的 SHA-256；文件改变后会拒绝启动。';
+
+  @override
+  String get llmAccountUiSubmitTo => '只提交到平台安全存储；留空以保留现有 OAuth client secret。';
+
+  @override
+  String get llmAccountUiSubscribeTo => '订阅 OAuth';
+
+  @override
+  String get llmAccountUiSuspendedText => '已暂停';
+
+  @override
+  String get llmAccountUiTestThe => '测试本地 Auggie CLI';
+
+  @override
+  String get llmAccountUiTheAbility => '能力为显式声明；用 vision=false 显式禁用，未填写保持未知。';
+
+  @override
+  String get llmAccountUiTheAccount => '账号已删除，但旧配置清理失败。';
+
+  @override
+  String get llmAccountUiTheAccountHas => '账号已暂停，不会参与路由。';
+
+  @override
+  String get llmAccountUiTheAccountNeeds => '账号需要重新认证后才会参与路由。';
+
+  @override
+  String get llmAccountUiTheAccountOr => '账号或模型组无法读取。';
+
+  @override
+  String get llmAccountUiTheAccountWas => '账号已删除，但 OAuth 撤销失败。请到提供商账户设置中撤销授权。';
+
+  @override
+  String get llmAccountUiTheCalendar => '日历窗口需要填写时区。';
+
+  @override
+  String get llmAccountUiTheConcurrency => '并发上限必须是正整数，或留空表示不限。';
+
+  @override
+  String get llmAccountUiTheConnection => '连接状态未知；路由仍可尝试请求，请根据请求结果更新状态。';
+
+  @override
+  String get llmAccountUiTheCorresponding => '需保留旧会话模型引用对应的成员及本地引用 ID。';
+
+  @override
+  String get llmAccountUiTheDeployment => '部署 ID 会作为该账号唯一的上游模型 ID。';
+
+  @override
+  String get llmAccountUiTheLegacyAI =>
+      '旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。';
+
+  @override
+  String get llmAccountUiTheModel => '模型组保存失败。请确认成员账号中存在对应的上游模型。';
+
+  @override
+  String get llmAccountUiTheModelDirectory => '保存账号和修改后可刷新模型目录。';
+
+  @override
+  String get llmAccountUiTheModelGroup => '模型组当前没有成员。';
+
+  @override
+  String get llmAccountUiTheOptional =>
+      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。';
+
+  @override
+  String get llmAccountUiTheRemaining => '次窗口额度剩余';
+
+  @override
+  String get llmAccountUiTheRouting => '路由策略保存失败。';
+
+  @override
+  String get llmAccountUiTheSelected => '所选 CLI 路径无效或不可执行。';
+
+  @override
+  String get llmAccountUiThereAre => '没有可路由的账号成员';
+
+  @override
+  String get llmAccountUiThisAccount => '该账号的模型组不会出现在聊天与 Task Flow 模型选择器中。';
+
+  @override
+  String get llmAccountUiThisStep => '这一步不会保存账号；之后你仍需逐个确认要导入的账号。';
+
+  @override
+  String get llmAccountUiTraeThe => 'Trae 登录未完成，请重试或使用 Cloud-IDE-JWT 手动导入。';
+
+  @override
+  String get llmAccountUiUnableTo => '无法读取系统钥匙串。请检查系统钥匙串访问权限后重试。';
+
+  @override
+  String get llmAccountUiUncloseAIUses =>
+      'UncloseAI 使用固定 OpenAI Chat Completions 端点';
+
+  @override
+  String get llmAccountUiUnitText => '单位';
+
+  @override
+  String get llmAccountUiUpstreamConnection => '上游连接失败';
+
+  @override
+  String get llmAccountUiUpstreamModels => '上游模型与能力';
+
+  @override
+  String get llmAccountUiUpstreamRejects => '上游拒绝请求';
+
+  @override
+  String get llmAccountUiUpstreamRequest => '上游请求失败';
+
+  @override
+  String get llmAccountUiUpstreamRequests => '上游请求受限';
+
+  @override
+  String get llmAccountUiUpstreamService => '上游服务错误';
+
+  @override
+  String get llmAccountUiUseThe =>
+      '使用本机 Codex CLI。请先在终端运行 codex login；Stroom 不读取或保存 CLI 登录数据。';
+
+  @override
+  String get llmAccountUiUseTheNative =>
+      '使用本机 ZCode app-server 和 GLM Coding Plan。需要时请先在官方 ZCode 应用中登录；Stroom 不读取或保存 ZCode 登录数据。';
+
+  @override
+  String get llmAccountUiUsingThe => '使用运行环境的 AWS 默认凭据链';
+
+  @override
+  String get llmAccountUiVertexAI =>
+      'Vertex AI Partners 需要有效的 Google Cloud 项目和有权限的服务账号；Express API Key 仅支持 Gemini。';
+
+  @override
+  String get llmAccountUiVertexAIPartners =>
+      'Vertex AI Partners 需要有效项目 ID；服务账号可从 JSON 读取，API Key 必须绑定项目。';
+
+  @override
+  String get llmAccountUiWeeklyQuota => '每周额度剩余';
+
+  @override
+  String get llmAccountUiWeeklyText => '每周';
+
+  @override
+  String get llmAccountUiWeeklyWindow => '周窗口';
+
+  @override
+  String get llmAccountUiWorkBuddyCLI => 'WorkBuddy CLI 设备 OAuth';
+
+  @override
+  String get llmAccountUsageRemainingLabel => '剩余';
+
+  @override
+  String get llmAccountUsageTotalLabel => '总额';
+
+  @override
+  String get llmAccountUsageUsedLabel => '已用';
+
+  @override
+  String get llmAccountUseModelGroup => '按模型组策略路由';
+
+  @override
+  String get llmAccountsTab => '账号';
+
+  @override
+  String get llmAddMember => '添加成员';
+
+  @override
+  String get llmAddModelGroupMemberTitle => '添加模型组成员';
+
+  @override
+  String get llmAzureApiVersionLabel => 'Azure API 版本';
+
+  @override
+  String get llmAzureDeploymentIdLabel => 'Azure 部署 ID';
+
+  @override
+  String get llmAzureApiVersionHelp => '默认值依据 Azure 模型目录配置。';
+
+  @override
+  String get llmCancel => '取消';
+
+  @override
+  String llmCliReady(Object cli) {
+    return '$cli CLI 已安装并可运行。';
+  }
+
+  @override
+  String get llmCloudflareAccountIdLabel => 'Cloudflare 账号 ID';
+
+  @override
+  String get llmConcurrencyLimitLabel => '并发上限';
+
+  @override
+  String llmConfirmDeleteAccount(String account) {
+    return '删除“$account”并从模型组中移除该账号？';
+  }
+
+  @override
+  String llmConfirmDeleteModelGroup(String group) {
+    return '删除“$group”的路由配置？已有会话中的模型引用不会改写。';
+  }
+
+  @override
+  String get llmConnectionStatusLabel => '连接状态';
+
+  @override
+  String get llmDelete => '删除';
+
+  @override
+  String get llmEdit => '编辑';
+
+  @override
+  String get llmFallbackScopeLabel => '跨账号回退范围';
+
+  @override
+  String llmImportStoppedAfterLegacySyncFailure(int count) {
+    return '已导入 $count 个账号，但旧配置同步失败。';
+  }
+
+  @override
+  String llmImportedAccounts(Object count) {
+    return '已安全导入 $count 个提供商账号。';
+  }
+
+  @override
+  String get llmKeepLegacyGroup => '为旧会话保留此模型组';
+
+  @override
+  String llmKeychainImportAccountSource(String account, String provider) {
+    return '将从本机钥匙串导入“$account”到 Stroom 的 $provider API 账号。';
+  }
+
+  @override
+  String get llmKeychainImportExistingAccountNotice =>
+      '这会更新该 Stroom 账号的密钥，并保留名称、模型和路由设置。';
+
+  @override
+  String get llmKeychainImportSecurityNote =>
+      '确认后 Stroom 会重新读取并核对该凭据。密钥不会显示在界面中。';
+
+  @override
+  String get llmLastAttemptedAccount => '最后尝试账号';
+
+  @override
+  String get llmLocalObservedUsageHeading => '本地观测用量';
+
+  @override
+  String get llmMembersHeading => '成员';
+
+  @override
+  String get llmModelApiProtocolLabel => '模型 API 协议';
+
+  @override
+  String get llmModelGroupSettings => '模型组设置';
+
+  @override
+  String get llmModelGroupsTab => '模型组';
+
+  @override
+  String get llmModelsCapabilitiesHeading => '模型与能力';
+
+  @override
+  String llmNoAccountCanProcessModel(String model) {
+    return '没有账号可处理 $model';
+  }
+
+  @override
+  String get llmNoModelGroups => '还没有模型组。';
+
+  @override
+  String get llmNoModelsConfigured => '未配置模型';
+
+  @override
+  String get llmOpenferenceCatalogNote =>
+      '可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。';
+
+  @override
+  String get llmPriorityTierLabel => '优先级层级';
+
+  @override
+  String llmPriorityTierValue(int tier) {
+    return '层级 $tier';
+  }
+
+  @override
+  String get llmQwenCloudRegionHelp =>
+      'API Key 与区域绑定。支持：ap-southeast-1、cn-beijing、eu-central-1、cn-hongkong、ap-northeast-1、us-east-1。';
+
+  @override
+  String get llmRemainingQuotaFloorLabel => '剩余额度保留线';
+
+  @override
+  String get llmRequestUsedAccount => '本轮使用账号';
+
+  @override
+  String get llmRouteDecisionAccountIdInvalid => '账号标识无效';
+
+  @override
+  String get llmRouteDecisionAccountMissing => '账号已删除';
+
+  @override
+  String get llmRouteDecisionAccountUnavailable => '账号已暂停或需要重新认证';
+
+  @override
+  String get llmRouteDecisionBalanceAtOrBelowReserve => '余额已达到或低于保留线';
+
+  @override
+  String get llmRouteDecisionBalanceUnknownOrIncomparable => '额度未知或计量单位不可比较';
+
+  @override
+  String get llmRouteDecisionCapabilityMismatch => '账号模型不支持此请求所需能力';
+
+  @override
+  String get llmRouteDecisionConcurrencyLimit => '账号或模型组已达到并发上限';
+
+  @override
+  String get llmRouteDecisionConnectionUnknown => '连接状态未知';
+
+  @override
+  String get llmRouteDecisionConnectorProtocolIncompatible => '连接器协议不适用于此聊天模型';
+
+  @override
+  String get llmRouteDecisionConversationIdInvalid => '对话标识无效，未使用会话亲和';
+
+  @override
+  String get llmRouteDecisionCooldown => '账号仍在故障冷却期';
+
+  @override
+  String get llmRouteDecisionExplicitAccountSelection => '按用户选择的账号路由';
+
+  @override
+  String get llmRouteDecisionFallbackScope => '回退范围不允许切换到此连接器';
+
+  @override
+  String get llmRouteDecisionInvalidWindowTimezone => '额度窗口时区配置无效';
+
+  @override
+  String get llmRouteDecisionModelGroupAmbiguous => '此模型同时关联多个模型组';
+
+  @override
+  String get llmRouteDecisionModelGroupMissing => '没有找到此模型的稳定模型组';
+
+  @override
+  String get llmRouteDecisionModelMappingMismatch => '账号没有映射到所选模型';
+
+  @override
+  String get llmRouteDecisionModelNotMapped => '账号中找不到对应的上游模型';
+
+  @override
+  String get llmRouteDecisionRequestCancelled => '请求已取消';
+
+  @override
+  String get llmRouteDecisionRequestConnection => '连接上游失败';
+
+  @override
+  String get llmRouteDecisionRequestInvalidRequest => '上游拒绝了请求参数';
+
+  @override
+  String get llmRouteDecisionRequestOther => '上游请求失败';
+
+  @override
+  String get llmRouteDecisionRequestQuotaExhausted => '上游报告额度耗尽';
+
+  @override
+  String get llmRouteDecisionRequestRateLimited => '上游限流';
+
+  @override
+  String get llmRouteDecisionRequestServer => '上游服务错误';
+
+  @override
+  String get llmRouteDecisionReserveBalanceUnknown => '剩余额度未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionReserveFloor => '剩余额度低于保留线';
+
+  @override
+  String get llmRouteDecisionReserveFloorReached => '剩余额度低于保留线';
+
+  @override
+  String get llmRouteDecisionReserveInFlightUsageUnknown =>
+      '进行中的请求用量未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknown => '额度总量未知，无法计算保留线';
+
+  @override
+  String get llmRouteDecisionReserveTotalUnknownOrIncomparable => '额度总量未知或不可比较';
+
+  @override
+  String get llmRouteDecisionReserveUnitUnknownOrIncomparable =>
+      '保留线计量单位未知或不可比较';
+
+  @override
+  String get llmRouteDecisionReserveUsageEstimateUnknown => '请求用量估算未知，无法判断保留线';
+
+  @override
+  String get llmRouteDecisionSelectedAccountOutsideGroup => '所选账号不属于当前模型组';
+
+  @override
+  String get llmRouteDecisionSessionAffinity => '沿用此对话最近成功的账号';
+
+  @override
+  String get llmRouteDecisionSessionAffinityPersistenceFailed => '本次账号连续性未能保存';
+
+  @override
+  String get llmRouteDecisionUsageCeiling => '已达到使用上限';
+
+  @override
+  String get llmRouteDecisionUsageCeilingReached => '已达到使用上限';
+
+  @override
+  String get llmRouteDecisionUsageCeilingTotalUnknown => '使用总额未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageEstimateUnknown => '请求用量估算未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageInFlightUnknown => '进行中的请求用量未知，无法判断上限';
+
+  @override
+  String get llmRouteDecisionUsageSourceMismatch => '使用量与额度数据来源不匹配';
+
+  @override
+  String get llmRouteDecisionUsageUnitMismatch => '使用量计量单位不匹配';
+
+  @override
+  String get llmRouteDecisionUsageUnknown => '使用量未知，无法判断限制';
+
+  @override
+  String llmRoutingPolicyTitle(Object target) {
+    return '$target 路由策略';
+  }
+
+  @override
+  String get llmSamePrioritySelectionLabel => '同优先级账号选择';
+
+  @override
+  String get llmSave => '保存';
+
+  @override
+  String get llmSaveBeforeModelRefresh => '保存后，可在账号中刷新模型列表。';
+
+  @override
+  String get llmSavePolicy => '保存策略';
+
+  @override
+  String llmTestLocalCli(Object cli) {
+    return '测试本地 $cli CLI';
+  }
+
+  @override
+  String get llmTypeLabel => '类型';
+
+  @override
+  String get llmUpstreamModelLabel => '上游模型';
+
+  @override
+  String get llmUsageQuotaHeading => '用量与额度';
+
+  @override
+  String get llmValueLabel => '数值';
+
+  @override
+  String get llmWindowModeLabel => '窗口模式';
+
+  @override
+  String get llmWindowUsageCeilingLabel => '窗口使用量上限';
+
+  @override
+  String get llmAccountUiEditAccount => '编辑账号';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 位成员';
+  }
+
+  @override
+  String get llmAccountUiModelName => '模型名称';
+
+  @override
+  String get llmAccountUiRemainingQuota => '剩余额度';
+
+  @override
+  String get llmAccountUiCatalogSource => '目录来源';
+
+  @override
+  String get llmAccountUiInheritProtocol => '继承账号默认协议';
+
+  @override
+  String get llmGroupNeedsAttention => '有成员需要检查';
+
+  @override
+  String get llmAccountUiManageCatalog => '管理模型目录';
+
+  @override
+  String get llmAccountUiEditModel => '编辑模型';
+
+  @override
+  String get llmAccountUiPause => '暂停账号';
+
+  @override
+  String get llmAccountUiResume => '恢复账号';
+
+  @override
+  String get llmAccountUiSearchModels => '搜索模型';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名称或上游 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance => '供应商目录可以刷新；本地模型设置仍可编辑。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手动添加的模型可在目录编辑器中管理。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '没有匹配的模型。';
+
+  @override
+  String get llmAccountUiDuplicateAlias => '此账号在当前模型组中已使用该本地模型引用。';
+
+  @override
+  String get llmAccountCapabilityChat => '对话';
+
+  @override
+  String get llmAccountCapabilityVision => '视觉';
+
+  @override
+  String get llmAccountCapabilityTools => '工具';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推理';
+
+  @override
+  String get llmAccountCapabilityAudio => '音频';
+
+  @override
+  String get llmAccountCapabilityStreaming => '流式输出';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '仅文本';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '支持的协议';
+
+  @override
+  String get llmAccountUiSetupToken => '设置令牌';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '个人访问令牌';
+
+  @override
+  String get siwcWelcomeTitle => '正在使用你的 ChatGPT 套餐';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。';
+
+  @override
+  String get siwcWelcomeDismiss => '知道了';
+
+  @override
+  String get siwcManageUsage => '管理用量';
+
+  @override
+  String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
+
+  @override
+  String get llmChatGptSignInGuide =>
+      'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 订阅';
+
+  @override
+  String get llmLocalCodexCli => '本机 Codex CLI';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return '改用 $alternative';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return '当前操作：$action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return '预期结果：$result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return '如果失败：$recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => '准备本机 CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => '在 Stroom 中连接';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady => '账号已保存，且 Stroom 能启动本机 CLI。';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps => '确认官方 CLI 已安装并登录，再重试检查或保存账号。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare => '在官方应用或终端安装并登录。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect => '保存账号；如有检查按钮，请先运行检查。';
+
+  @override
+  String get llmAccountUiLocalCliPrepared => '本机 CLI 已就绪，Stroom 可以在此桌面启动它。';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      '安装 Auggie CLI 并运行 `auggie login` 登录；保存账号后使用下方的“测试”按钮。';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      '安装官方 Devin CLI，在下方填写完整路径，并确认信任该可执行文件。';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      '新账号：保存以启动独立登录。已有账号：勾选“重新登录官方 Devin CLI”，再保存。';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      '检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.';
+
+  @override
+  String get llmAccountUiQoderPatPrepared =>
+      'You have a private Qoder token that starts with pt-.';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      'Enter the pt- token in the Qoder PAT field below, then save the account.';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      'The saved token is ready for Qoder requests through the local qodercli.';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      'If the token is rejected, create a new pt- token in Qoder and replace the saved token.';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.';
+
+  @override
+  String get llmAccountGuidePrepare => 'Prepare';
+
+  @override
+  String get llmAccountGuideConnect => 'Enter and save';
+
+  @override
+  String get llmAccountGuideVerify => 'Verify models';
+
+  @override
+  String get llmAccountGuideAnonymous =>
+      'This mode needs no credential; only confirmed free models are available.';
+
+  @override
+  String get llmAccountGuideJson =>
+      'Download the matching service-account or cloud credential JSON from your provider’s cloud console.';
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.';
+
+  @override
+  String get llmAccountGuideOpenConsole => 'Open official key console';
+
+  @override
+  String get llmAccountGuidePaste => 'Paste';
+
+  @override
+  String get llmAccountGuideChooseJson => 'Choose JSON file';
+
+  @override
+  String get llmAccountGuideInvalidJson =>
+      'Credential content is not valid JSON for this authentication method.';
+
+  @override
+  String get llmAccountGuideClipboardFailed =>
+      'Could not read the clipboard. Copy the credential again and try Paste.';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      'Could not read that JSON file. Choose another file or paste the JSON.';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed =>
+      'Could not open the provider console. Try opening its official address in a browser.';
+
+  @override
+  String get llmAccountGoogleClientId => 'Google OAuth Desktop client ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth client secret';
+
+  @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth client ID (optional)';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth client ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth client secret';
+
+  @override
+  String get llmAccountGuideCookie =>
+      'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      'Enter an HTTPS API base URL with its version and no login details, query or fragment.';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.';
+
+  @override
+  String get llmAccountGuideOmniRoute =>
+      'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
+
+  @override
+  String get llmOcrAccountSyncFailed => 'OCR 账号同步失败；请在账号管理中检查配置。';
+
+  @override
+  String get llmAccountUiCrossAccount => '跨账号回退范围';
 }

@@ -1,9 +1,110 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
+import 'package:stroom/providers/conversation_provider.dart';
 
 void main() {
   group('ChatMessage rawRequest/rawResponse', () {
+    test('persists per-message skill and MCP references', () {
+      final original = ChatMessage(
+        role: 'user',
+        content: 'Use these references',
+        referencedSkillIds: const ['translate'],
+        referencedSkillNames: const {'translate': 'Translation'},
+        referencedToolNames: const ['read_file'],
+      );
+
+      final restored = ChatMessage.fromMap(original.toMap());
+
+      expect(restored.referencedSkillIds, ['translate']);
+      expect(restored.referencedSkillNames, {'translate': 'Translation'});
+      expect(restored.referencedToolNames, ['read_file']);
+      expect(restored.copyWith(content: 'Edited').referencedSkillIds, [
+        'translate',
+      ]);
+      expect(
+        ChatMessage.fromMap({'role': 'user', 'content': 'legacy'})
+            .referencedToolNames,
+        isEmpty,
+      );
+    });
+
+    test('persists private skill snapshots only in the DB representation', () {
+      const skillSnapshot =
+          '<skill_content id="translate" name="Translation">\nUse v1.\n</skill_content>';
+      final message = ChatMessage(
+        role: 'user',
+        content: 'translate this',
+        referencedSkillIds: const ['translate'],
+        manualSkillContentSnapshots: const {'translate': skillSnapshot},
+      );
+
+      expect(jsonEncode(message.toMap()), isNot(contains(skillSnapshot)));
+      final persisted = message.toMap(includeSkillContentSnapshots: true);
+      final restored = ChatMessage.fromMap(persisted);
+
+      expect(restored.manualSkillContentSnapshots, {
+        'translate': skillSnapshot,
+      });
+      expect(restored.copyWith(content: 'edit').manualSkillContentSnapshots, {
+        'translate': skillSnapshot,
+      });
+    });
+
+    test('persists autonomous skill results as hidden request snapshots', () {
+      const skillSnapshot =
+          '<skill_content id="meeting" name="Meeting">\nTake notes.\n</skill_content>';
+      final message = ChatMessage(
+        role: 'assistant',
+        content: 'Done.',
+        toolCalls: const [
+          ToolCallData(
+            id: 'load-1',
+            name: 'load_skill',
+            arguments: {'id': 'meeting'},
+            status: ToolCallStatus.completed,
+            result: 'Skill tool result omitted from chat history.',
+            loadedSkillId: 'meeting',
+            loadedSkillName: 'Meeting',
+            skillContentSnapshot: skillSnapshot,
+          ),
+        ],
+      );
+
+      final defaultMap = message.toMap();
+      expect(jsonEncode(defaultMap), isNot(contains(skillSnapshot)));
+      final restored = ChatMessage.fromMap(
+        message.toMap(includeSkillContentSnapshots: true),
+      );
+
+      expect(restored.toolCalls!.single.result, contains('omitted'));
+      expect(restored.toolCalls!.single.skillContentSnapshot, skillSnapshot);
+      expect(
+        restored
+            .copyWith(content: 'changed')
+            .toolCalls!
+            .single
+            .skillContentSnapshot,
+        skillSnapshot,
+      );
+    });
+
+    test('persists loaded skill IDs with the assistant response', () {
+      final message = ChatMessage(
+        role: 'assistant',
+        content: 'Answer',
+        loadedSkillIds: const ['skill-a', 'skill-a'],
+      );
+
+      final restored = ChatMessage.fromMap(message.toMap());
+
+      expect(restored.loadedSkillIds, ['skill-a']);
+      expect(message.toMap().toString(), isNot(contains('skill body')));
+      expect(restored.copyWith(content: 'Updated').loadedSkillIds, ['skill-a']);
+    });
+
     test('toMap includes rawRequest and rawResponse when set', () {
       final msg = ChatMessage(
         role: 'assistant',
@@ -17,7 +118,7 @@ void main() {
         rawResponse: {
           'statusCode': 404,
           'data': {
-            'error': {'message': 'Not Found'}
+            'error': {'message': 'Not Found'},
           },
         },
       );
@@ -25,16 +126,15 @@ void main() {
       final map = msg.toMap();
       expect(map['rawRequest'], isA<Map<String, dynamic>>());
       expect(map['rawResponse'], isA<Map<String, dynamic>>());
-      expect((map['rawRequest'] as Map<String, dynamic>)['url'],
-          'https://api.example.com/chat');
+      expect(
+        (map['rawRequest'] as Map<String, dynamic>)['url'],
+        'https://api.example.com/chat',
+      );
       expect((map['rawResponse'] as Map<String, dynamic>)['statusCode'], 404);
     });
 
     test('toMap does NOT include rawRequest/rawResponse when null', () {
-      final msg = ChatMessage(
-        role: 'user',
-        content: 'Hello',
-      );
+      final msg = ChatMessage(role: 'user', content: 'Hello');
 
       final map = msg.toMap();
       expect(map.containsKey('rawRequest'), false);
@@ -57,7 +157,7 @@ void main() {
         'rawResponse': {
           'statusCode': 404,
           'data': {
-            'error': {'message': 'Not Found'}
+            'error': {'message': 'Not Found'},
           },
         },
       };
@@ -97,7 +197,7 @@ void main() {
           'body': {
             'model': 'gpt-4',
             'messages': [
-              {'role': 'user', 'content': 'Hello'}
+              {'role': 'user', 'content': 'Hello'},
             ],
           },
         },
@@ -106,7 +206,7 @@ void main() {
           'data': {
             'error': {
               'message': 'Internal Server Error',
-              'type': 'server_error'
+              'type': 'server_error',
             },
           },
         },
@@ -188,10 +288,7 @@ void main() {
     });
 
     test('toMap omits toolCallRoundStarts when null', () {
-      final msg = ChatMessage(
-        role: 'assistant',
-        content: 'answer',
-      );
+      final msg = ChatMessage(role: 'assistant', content: 'answer');
       final map = msg.toMap();
       expect(map.containsKey('toolCallRoundStarts'), false);
     });
@@ -272,5 +369,45 @@ void main() {
       expect(msg.textSections, ['text2']);
       expect(msg.reasoningSections, ['r1', 'r3']);
     });
+  });
+  test('inline reference identities and offsets round-trip', () {
+    final message = ChatMessage(
+      role: 'user',
+      content: 'Use @Translate now',
+      inlineReferences: const [
+        InlineMessageReference(
+          id: 'skill-translate',
+          name: 'Translate',
+          skill: true,
+          start: 4,
+          end: 14,
+        ),
+      ],
+    );
+    final restored = ChatMessage.fromMap(message.toMap());
+    expect(restored.inlineReferences, hasLength(1));
+    expect(restored.inlineReferences.single.id, 'skill-translate');
+    expect(restored.inlineReferences.single.start, 4);
+    expect(restored.inlineReferences.single.end, 14);
+  });
+
+  test('conversation drafts preserve inline reference offsets', () {
+    final conversation = Conversation(
+      id: 'draft-ref-conversation',
+      title: 'Draft',
+      draftText: 'Use @Translate',
+      draftInlineReferences: const [
+        InlineMessageReference(
+          id: 'skill-translate',
+          name: 'Translate',
+          skill: true,
+          start: 4,
+          end: 14,
+        ),
+      ],
+    );
+    final restored = Conversation.fromMap(conversation.toMap());
+    expect(restored.draftInlineReferences.single.id, 'skill-translate');
+    expect(restored.draftInlineReferences.single.start, 4);
   });
 }

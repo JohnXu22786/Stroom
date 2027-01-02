@@ -5,6 +5,8 @@
 // the edit capsule's row, replacing the capsule while visible. Fades in on
 // entry, auto-dismisses after 2 seconds or via close; both fade the pill
 // out before the edit capsule fades back in.
+import 'package:stroom/pages/chat/widgets/message_action_row.dart'
+    show UserMessageMenu;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -134,19 +136,24 @@ Future<void> _pumpLoadedChatPage(
   tester.takeException();
 }
 
-/// The edit (pencil) button under a user message bubble.
-Finder _editButton({required bool last}) {
-  final matches = find.byIcon(Icons.edit_outlined);
-  return last ? matches.last : matches.first;
+Future<void> _edit(WidgetTester tester, {required bool last}) async {
+  final messages = find.byType(UserMessageMenu);
+  final bubble = last ? messages.last : messages.first;
+  await tester.ensureVisible(bubble);
+  await tester.pump();
+  await tester.tap(
+      find.descendant(of: bubble, matching: find.byIcon(Icons.more_horiz)));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byIcon(Icons.edit_outlined));
+  // MenuItemButton restores focus before dispatching its action post-frame.
+  await tester.pump();
 }
 
 /// The close (X) button of the composer's edit capsule (only present when
 /// the capsule — not the warning pill — is shown).
 Finder _editCapsuleCloseButton() {
-  return find.descendant(
-    of: find.byType(ChatComposerWidget),
-    matching: find.byIcon(Icons.close),
-  );
+  return find.byKey(const Key('editModeCancelButton'));
 }
 
 void main() {
@@ -165,20 +172,19 @@ void main() {
   group('ChatPage edit data-loss warning', () {
     testWidgets(
       'editing a user message with newer messages below reveals the '
-      'warning immediately, centered in the composer and replacing the '
-      'capsule, with a close button',
+      'warning appears above an edit row with an accessible cancel action',
       (tester) async {
         // user_0 has assistant_1 and user_2 below it.
         await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-        await tester.tap(_editButton(last: false));
+        await _edit(tester, last: false);
         await tester.pump();
 
         // Revealed immediately — no keyboard/fallback wait.
         expect(find.text(_warningText), findsOneWidget);
         expect(find.byKey(_closeButtonKey), findsOneWidget);
-        // The pill replaces the capsule in its row while visible.
-        expect(find.text(_capsuleText), findsNothing);
+        expect(find.text(_capsuleText), findsOneWidget);
+        expect(_editCapsuleCloseButton(), findsOneWidget);
         // It sits in the composer (not the message display area)…
         expect(
           find.ancestor(
@@ -187,23 +193,46 @@ void main() {
           ),
           findsOneWidget,
         );
-        // …horizontally centered on the capsule's row.
+        // …centered in the composer.
         final composerCenter = tester.getCenter(
           find.byType(ChatComposerWidget),
         );
         final pillCenter = tester.getCenter(find.byKey(_pillKey));
         expect((pillCenter.dx - composerCenter.dx).abs(), lessThan(1.0));
 
-        // Close: the pill fades out first, then the capsule returns.
+        // Dismiss the safety note while keeping the edit controls available.
         await tester.tap(find.byKey(_closeButtonKey));
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
-        expect(find.text(_capsuleText), findsNothing);
+        expect(find.text(_capsuleText), findsOneWidget);
         await tester.pump(_fadeDuration);
         expect(find.text(_warningText), findsNothing);
         expect(find.text(_capsuleText), findsOneWidget);
       },
     );
+
+    testWidgets('short search and edit keep the editor reachable',
+        (tester) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpLoadedChatPage(tester, _alternatingMessages(3));
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      await _edit(tester, last: false);
+      await tester.pump();
+      await tester.binding.setSurfaceSize(const Size(350, 160));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(_closeButtonKey).hitTestable(), findsOneWidget);
+      final editor = find.descendant(
+          of: find.byType(ChatComposerWidget),
+          matching: find.byType(TextField));
+      await tester.ensureVisible(editor);
+      await tester.pump();
+      expect(editor.hitTestable(), findsOneWidget);
+    });
 
     testWidgets(
       'short keyboard viewport keeps the localized warning and editor reachable',
@@ -227,12 +256,13 @@ void main() {
         for (var frame = 0; frame < 12; frame++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(find.text('Fixture model | Fixture'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('chat-input-hit-target')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Fixture model'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
-        final editButton = _editButton(last: false);
-        await tester.ensureVisible(editButton);
-        await tester.tap(editButton);
+        await _edit(tester, last: false);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         final warning = AppLocalizations.of(
@@ -252,8 +282,12 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text(warning), findsOneWidget);
+        final viewport = find.byKey(const Key('editWarningTextScrollView'));
+        final visible = tester.getRect(viewport);
+        expect(visible.bottom, lessThanOrEqualTo(380));
+        expect(visible.height, greaterThan(0));
         expect(
-            tester.getRect(find.text(warning)).bottom, lessThanOrEqualTo(380));
+            tester.getTopLeft(find.text(warning)).dy, closeTo(visible.top, 1));
         await expectLater(
           find.byType(ChatPage),
           matchesGoldenFile(
@@ -261,6 +295,11 @@ void main() {
           ),
         );
 
+        // The full warning can be taller than its pinned scroll viewport.
+        await tester.drag(viewport, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(find.text(warning)).dy,
+            lessThanOrEqualTo(visible.bottom + 1));
         final closeButton = find.byKey(_closeButtonKey);
         expect(tester.getRect(closeButton).bottom, lessThanOrEqualTo(380));
         await tester.tap(closeButton);
@@ -290,17 +329,16 @@ void main() {
     testWidgets('warning auto-dismisses after 2 seconds', (tester) async {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-      await tester.tap(_editButton(last: false));
+      await _edit(tester, last: false);
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
-      expect(find.text(_capsuleText), findsNothing);
+      expect(find.text(_capsuleText), findsOneWidget);
 
       // The countdown starts after the fade-in completes (300ms fade-in +
       // 2s hold = 2.3s): at 2s the pill is still fully visible…
       await tester.pump(const Duration(seconds: 2));
       expect(find.text(_warningText), findsOneWidget);
-      // …then the countdown fires, the pill fades out and is removed, and
-      // the edit capsule is back in its row.
+      // …then the countdown fires and the pill fades out.
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text(_warningText), findsNothing);
       expect(find.text(_capsuleText), findsOneWidget);
@@ -311,7 +349,7 @@ void main() {
     ) async {
       await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-      await tester.tap(_editButton(last: false));
+      await _edit(tester, last: false);
       await tester.pump();
       expect(find.text(_warningText), findsOneWidget);
 
@@ -333,7 +371,7 @@ void main() {
 
         expect(find.text(_warningText), findsNothing);
 
-        await tester.tap(_editButton(last: true));
+        await _edit(tester, last: true);
         await tester.pump();
 
         expect(find.text(_warningText), findsNothing);
@@ -347,12 +385,11 @@ void main() {
       (tester) async {
         await _pumpLoadedChatPage(tester, _alternatingMessages(3));
 
-        await tester.tap(_editButton(last: false));
+        await _edit(tester, last: false);
         await tester.pump();
         expect(find.text(_warningText), findsOneWidget);
 
-        // Let the warning auto-hide (fade-in 300ms + 2s hold, then the
-        // fade-out completes), then cancel via the capsule's X.
+        // Let the warning auto-hide, then cancel via the edit row.
         await tester.pump(const Duration(seconds: 2));
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.text(_capsuleText), findsOneWidget);

@@ -64,7 +64,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('expand:false still uses default height of 300',
+    testWidgets('expand:false still uses the compact default height',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(

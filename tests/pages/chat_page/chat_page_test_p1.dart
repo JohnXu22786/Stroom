@@ -13,8 +13,10 @@ void chatPageGroup1() {
       await pumpChatPage(tester);
 
       // Find the top bar row and the composer elements
-      final topBar = find.text('新对话');
-      final sendButton = find.byIcon(Icons.send_rounded);
+      final topBar = find.descendant(
+          of: find.byKey(const ValueKey('chat-title')),
+          matching: find.text('新对话'));
+      final sendButton = find.byIcon(Icons.arrow_upward_rounded);
 
       // Verify the top bar title is above the send button on the page
       // (top bar has smaller y coordinate than the composer)
@@ -28,7 +30,7 @@ void chatPageGroup1() {
       await pumpChatPage(tester);
 
       // The composer (send button) should be in the lower portion of the screen
-      final sendButton = find.byIcon(Icons.send_rounded);
+      final sendButton = find.byIcon(Icons.arrow_upward_rounded);
       final sendRect = tester.getRect(sendButton.first);
       final screenSize = tester.getSize(find.byType(MaterialApp));
       // Send button should be in bottom third of screen

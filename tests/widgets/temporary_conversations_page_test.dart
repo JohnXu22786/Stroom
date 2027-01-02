@@ -239,7 +239,11 @@ void main() {
 
     await tester.tap(find.text('设为临时对话'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('一小时后删除'), findsOneWidget);
+    final explanation = AppLocalizations.of(
+      tester.element(find.byType(ConversationsPage)),
+    )!
+        .conversationTemporaryExplanation;
+    expect(find.text(explanation), findsOneWidget);
     final countdownStartedAt = DateTime.now();
     await tester.tap(find.text('开启临时模式').last);
     // 菜单关闭动画 + 状态变更重建。

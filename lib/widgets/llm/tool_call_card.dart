@@ -4,15 +4,10 @@ import '../../l10n/app_localizations.dart';
 import '../../models/tool_call.dart';
 import '../../services/context_manager.dart'
     show kCompactedToolResultPlaceholder;
-import '../constrained_text.dart';
+import 'process_row.dart';
 
-/// 工具调用卡片。
-///
-/// 折叠交互：
-/// - 调用进行中（[ToolCallStatus.pending] / [ToolCallStatus.running]）：
-///   始终展开显示参数与结果，不可折叠；
-/// - 调用完成（[ToolCallStatus.completed] / [ToolCallStatus.error]）：
-///   自动收起为一行（仅工具名称），失败时名称使用主题错误色，点击可展开/收起。
+/// Tool rows start folded, including running tools. Keep the reader's
+/// choice when new results arrive for this call.
 class ToolCallCard extends StatefulWidget {
   final ToolCallData data;
 
@@ -22,38 +17,17 @@ class ToolCallCard extends StatefulWidget {
   State<ToolCallCard> createState() => _ToolCallCardState();
 }
 
-class _ToolCallCardState extends State<ToolCallCard> {
-  bool _expanded = false;
-
-  /// 调用结束后才可折叠。进行中时点击为 no-op（见 [_toggle]），
-  /// 且状态退回进行中时 [didUpdateWidget] 会重置 _expanded，
-  /// 因此状态一转为 completed/error 即自动收起。
-  bool get _collapsible =>
-      widget.data.status == ToolCallStatus.completed ||
-      widget.data.status == ToolCallStatus.error;
-
-  bool get _showDetails => _expanded || !_collapsible;
-
+class _ToolCallCardState extends State<ToolCallCard>
+    with ProcessExpansion<ToolCallCard> {
+  bool _finished(ToolCallStatus status) =>
+      status == ToolCallStatus.completed || status == ToolCallStatus.error;
   @override
   void didUpdateWidget(ToolCallCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 重置展开状态：
-    // - 新工具调用复用同一 element（例如列表原地替换）时；
-    // - 状态从可折叠（completed/error）退回进行中（pending/running）时
-    //   （同 id 重跑场景），保证"完成后自动收起"的不变量始终成立。
-    final oldCollapsible = oldWidget.data.status == ToolCallStatus.completed ||
-        oldWidget.data.status == ToolCallStatus.error;
     if (oldWidget.data.id != widget.data.id ||
-        (oldCollapsible && !_collapsible)) {
-      _expanded = false;
+        (_finished(oldWidget.data.status) && !_finished(widget.data.status))) {
+      saveExpansion(false);
     }
-  }
-
-  void _toggle() {
-    // onTap 无条件挂载，由此处统一决定是否可折叠：
-    // 进行中（pending/running）卡片点击为 no-op，绝不收起。
-    if (!_collapsible) return;
-    setState(() => _expanded = !_expanded);
   }
 
   @override
@@ -61,140 +35,79 @@ class _ToolCallCardState extends State<ToolCallCard> {
     final data = widget.data;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final bgColor = colorScheme.surfaceContainerHigh;
     final borderColor = colorScheme.outlineVariant;
-
-    final statusColor = switch (data.status) {
-      ToolCallStatus.running => Colors.orange,
-      ToolCallStatus.completed => Colors.green,
-      ToolCallStatus.error => colorScheme.error,
-      ToolCallStatus.pending => colorScheme.onSurfaceVariant,
-    };
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      // 收起态也保持整卡全宽：展开态的结果容器（width: double.infinity）
-      // 恒为全宽，若收起态收缩为内容宽，切换时会水平跳动。
-      width: double.infinity,
+    final l = AppLocalizations.of(context)!;
+    final (icon, label, summary) = _toolSummary(data, l);
+    return ProcessRow(
+      label: label,
+      preview:
+          summary.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('**', ''),
+      ellipsis: true,
+      expanded: data.loadedSkillId == null && expanded,
+      error: data.status == ToolCallStatus.error,
+      onToggle: data.loadedSkillId == null ? toggleExpansion : null,
+      icon: data.status == ToolCallStatus.error
+          ? Icon(Icons.error_outline, semanticLabel: l.statusFailed)
+          : Icon(icon),
+      badge: data.status == ToolCallStatus.running
+          ? const SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : data.compactedAt == null
+              ? null
+              : Text(l.toolCallCompacted,
+                  style: TextStyle(
+                      fontSize: 11, color: colorScheme.onSurfaceVariant)),
       child: GestureDetector(
-        // opaque：让整张卡片（含参数/结果之间的空白区域）都可点击，
-        // 否则点击落在空白处会命中测试穿透而不触发切换。
         behavior: HitTestBehavior.opaque,
-        onTap: _toggle,
-        // GestureDetector 包在装饰外层，使含 10px 内边距环带在内的
-        // 整张卡片都可点击。
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.troubleshoot, size: 16, color: statusColor),
-                  const SizedBox(width: 6),
-                  // Flexible + ellipsis：长工具名（如 MCP 工具）在收起态
-                  // 单行省略、不溢出、不换行；展开态允许换行完整显示。
-                  Flexible(
-                    child: ConstrainedText(
-                      data.name,
-                      maxLines: _showDetails ? null : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        // 失败的调用名称使用主题错误色（收起与展开时一致）。
-                        color: data.status == ToolCallStatus.error
-                            ? colorScheme.error
-                            : theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (data.compactedAt != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.blueGrey.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        AppLocalizations.of(context)!.toolCallCompacted,
-                        style: TextStyle(fontSize: 10, color: Colors.blueGrey),
-                      ),
-                    ),
-                  if (data.status == ToolCallStatus.running)
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: statusColor,
-                      ),
-                    ),
-                  // 可折叠卡片才显示展开/收起箭头，提示可点击。
-                  if (_collapsible) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      _showDetails ? Icons.expand_less : Icons.expand_more,
-                      size: 16,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                  ],
-                ],
+        onTap: toggleExpansion,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (label != data.name && data.loadedSkillId == null)
+              Text(data.name, style: theme.textTheme.labelMedium),
+            if (data.arguments.isNotEmpty && data.loadedSkillId == null) ...[
+              const SizedBox(height: 4),
+              Text(
+                _formatArgs(data.arguments),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'monospace',
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
-              if (_showDetails) ...[
-                if (data.arguments.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    _formatArgs(data.arguments),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-                if (data.result != null) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: borderColor.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: Text(
-                      // 软删除语义：compacted 后渲染占位符（数据仍保留，
-                      // 旧工具结果清除提示）
-                      data.compactedAt != null
-                          ? kCompactedToolResultPlaceholder
-                          : data.result!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontFamily: 'monospace',
-                        color: data.status == ToolCallStatus.error
-                            ? colorScheme.error
-                            : theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
             ],
-          ),
+            if (data.result != null && data.loadedSkillId == null) ...[
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: borderColor.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Text(
+                  // 软删除语义：compacted 后渲染占位符（数据仍保留，
+                  // 旧工具结果清除提示）
+                  data.compactedAt != null
+                      ? kCompactedToolResultPlaceholder
+                      : data.result!,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontFamily: 'monospace',
+                    color: data.status == ToolCallStatus.error
+                        ? colorScheme.error
+                        : theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -202,5 +115,87 @@ class _ToolCallCardState extends State<ToolCallCard> {
 
   String _formatArgs(Map<String, dynamic> args) {
     return args.entries.map((e) => '${e.key}: ${e.value}').join(', ');
+  }
+}
+
+/// Prefer the subject of the operation over argument insertion order.
+/// Keep unknown MCP tool names and all original details on expansion.
+(IconData, String, String) _toolSummary(ToolCallData tool, AppLocalizations l) {
+  final args = tool.arguments;
+  if (tool.loadedSkillId != null) {
+    return (
+      Icons.auto_awesome,
+      l.skillLoadedLabel(tool.loadedSkillName ?? tool.loadedSkillId!),
+      '',
+    );
+  }
+  if (tool.name == 'load_skill' && tool.status == ToolCallStatus.error) {
+    return (
+      Icons.error_outline,
+      l.skillFailedLabel(tool.arguments['id']?.toString() ?? ''),
+      '',
+    );
+  }
+  String value(List<String> keys) {
+    for (final key in keys) {
+      final v = args[key];
+      if (v is String && v.trim().isNotEmpty) return v;
+    }
+    return args.values.whereType<String>().firstOrNull ?? '';
+  }
+
+  final name = tool.name.split('__').last.toLowerCase();
+  switch (name) {
+    case 'web_search' ||
+          'bocha_web_search' ||
+          'brave_web_search' ||
+          'querit_search' ||
+          'searxng_search' ||
+          'search' ||
+          'grep':
+      return (
+        Icons.search,
+        l.conversationSearch,
+        value(['query', 'q', 'pattern']),
+      );
+    case 'read_file' ||
+          'read' ||
+          'write_file' ||
+          'write' ||
+          'edit_file' ||
+          'edit':
+      final path = value(['path', 'file_path', 'filePath', 'filename']);
+      if (name.startsWith('read'))
+        return (Icons.description_outlined, l.chatToolRead, path);
+      if (name.startsWith('write'))
+        return (Icons.save_outlined, l.chatToolWrite, path);
+      return (Icons.edit_outlined, l.actionEdit, path);
+    case 'bash' || 'shell' || 'run_command' || 'exec':
+      return (
+        Icons.terminal,
+        l.chatToolRun,
+        value(['command', 'cmd', 'script']),
+      );
+    case 'web_fetch' || 'fetch' || 'fetch_url':
+      return (Icons.language, l.chatToolFetch, value(['url', 'uri']));
+    case 'todowrite':
+      final todos = args['todos'];
+      if (todos is! List) return (Icons.checklist, l.chatToolViewTasks, '');
+      final tasks = todos.whereType<Map>();
+      final active =
+          tasks.where((t) => t['status'] == 'in_progress').firstOrNull ??
+              tasks.where((t) => t['status'] == 'pending').firstOrNull ??
+              tasks.firstOrNull;
+      return (
+        Icons.checklist,
+        l.chatToolUpdateTasks,
+        active?['content']?.toString() ?? '',
+      );
+    default:
+      return (
+        Icons.build_outlined,
+        tool.name,
+        value(['query', 'path', 'url', 'title', 'name']),
+      );
   }
 }

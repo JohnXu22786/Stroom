@@ -61,10 +61,10 @@ class MermaidCanvas extends StatefulWidget {
   final MermaidEdgeTapCallback? onEdgeTap;
   final MermaidErrorWidgetBuilder? errorBuilder;
   @override
-  State<MermaidCanvas> createState() => _MermaidCanvasState();
+  MermaidCanvasState createState() => MermaidCanvasState();
 }
 
-class _MermaidCanvasState extends State<MermaidCanvas> {
+class MermaidCanvasState extends State<MermaidCanvas> {
   final _transform = TransformationController();
   final _area = GlobalKey();
 
@@ -148,6 +148,12 @@ class _MermaidCanvasState extends State<MermaidCanvas> {
       _zoom(math.exp(-event.scrollDelta.dy / 200), event.localPosition);
     });
   }
+
+  void zoomIn() => _zoom(1.25);
+
+  void zoomOut() => _zoom(0.8);
+
+  void fit() => _transform.value = Matrix4.identity();
 
   void _zoom(double factor, [Offset? anchor]) {
     final center = anchor ?? _area.currentContext!.size!.center(Offset.zero);

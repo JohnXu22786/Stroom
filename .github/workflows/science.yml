@@ -1,0 +1,158 @@
+name: Offline diagrams
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/science.yml'
+      - 'integration_test/science_offline_test.dart'
+      - 'android/app/build.gradle.kts'
+      - 'assets/vendor/science/**'
+      - 'lib/widgets/science/**'
+      - 'linux/CMakeLists.txt'
+      - 'linux/runner/CMakeLists.txt'
+      - 'linux/science/**'
+      - 'macos/Runner/DebugProfile.entitlements'
+      - 'macos/Runner/Release.entitlements'
+      - 'tools/science/**'
+      - 'web/index.html'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Render diagrams (${{ matrix.target }})
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux, os: ubuntu-latest }
+          - { target: windows, os: windows-latest }
+          - { target: macos, os: macos-15 }
+          - { target: ios, os: macos-26 }
+          - { target: android, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          cache: true
+          pub-cache: true
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'android'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Generate the untracked Apple workspace
+        if: runner.os == 'macOS'
+        run: |
+          flutter create --platforms=${{ matrix.target }} .
+          # Let CocoaPods retry partial downloads of the mdk binary.
+          echo 'retry-all-errors' > "$RUNNER_TEMP/.curlrc"
+          echo "CURL_HOME=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: Test Linux bundle and headless worker
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libsecret-1-dev librsvg2-dev libseccomp-dev zlib1g-dev libxi-dev python3-pil
+          xvfb-run -a flutter test --no-pub -d linux integration_test/science_offline_test.dart
+          /usr/bin/python3 tools/science/linux_test.py build/linux/x64/debug/bundle/lib/stroom_science
+      - name: Test WebView2 on Windows
+        if: matrix.target == 'windows'
+        run: flutter test --no-pub -d windows integration_test/science_offline_test.dart
+      - name: Test WKWebView on macOS
+        if: matrix.target == 'macos'
+        env:
+          # Flutter only disables macOS app sandboxing for CI runs when
+          # `--ci` or LUCI_CI=True is set; GitHub runners cannot answer the
+          # sandbox consent prompt, so the app exits before attaching.
+          LUCI_CI: "True"
+        run: |
+          flutter build macos --debug --no-pub --dart-define=SCIENCE_REPORT=true -t integration_test/science_offline_test.dart
+          app=build/macos/Build/Products/Debug/stroom.app
+          exe="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          report="$RUNNER_TEMP/science-result"
+          rm -f "$report"
+          TMPDIR="$RUNNER_TEMP" "$exe" > "$RUNNER_TEMP/macos-app.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..90}; do
+            test -s "$report" && break
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 2
+          done
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          trap - EXIT
+          cat "$RUNNER_TEMP/macos-app.log"
+          if test -s "$report"; then
+            cat "$report"
+            grep -qx passed "$report"
+          else
+            echo "macOS app produced no science-result"
+            exit 1
+          fi
+      - name: Test iOS WKWebView
+        if: matrix.target == 'ios'
+        run: |
+          # Xcode 16.4's iOS 18.5 simulator lacks libswiftWebKit.dylib.
+          # Use the iOS runtime matching the runner's current SDK.
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1,2)
+          id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + sys.argv[1].replace(".", "-")
+          devices = json.load(sys.stdin)["devices"][runtime]
+          print(next(d["udid"] for d in devices if d["name"].startswith("iPhone")))
+          ' "$sdk")
+          xcrun simctl bootstatus "$id" -b
+          # Launch directly so native startup errors are visible even when
+          # the app exits before the Dart VM service can start.
+          flutter build ios --debug --simulator --no-pub --dart-define=SCIENCE_REPORT=true -t integration_test/science_offline_test.dart
+          app=build/ios/iphonesimulator/Runner.app
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          xcrun simctl install "$id" "$app"
+          report="$(xcrun simctl get_app_container "$id" "$bundle" data)/tmp/science-result"
+          test ! -e "$report"
+          xcrun simctl launch --console "$id" "$bundle" &
+          pid=$!
+          trap 'xcrun simctl terminate "$id" "$bundle" || true' EXIT
+          for attempt in {1..100}; do
+            if test -s "$report"; then
+              cat "$report"
+              grep -qx passed "$report" || exit 1
+              exit 0
+            fi
+            kill -0 "$pid"
+            sleep 2
+          done
+          echo "Timed out waiting for the iOS integration test result"
+          exit 1
+      - name: Enable emulator acceleration
+        if: matrix.target == 'android'
+        run: |
+          sudo chgrp "$(id -g)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.target == 'android'
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          script: flutter test -r expanded --no-pub -d emulator-5554 integration_test/science_offline_test.dart
+
+  web:
+    name: Render offline SVG and PNG in Chrome
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pillow playwright
+      - run: python tools/science/browser_test.py "$RUNNER_TEMP/diagrams"

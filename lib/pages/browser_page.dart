@@ -53,8 +53,8 @@ void noteBrowserPageNavigationUrl(String url) {
 /// Records a main-frame redirect URL and returns it for active-navigation
 /// tracking.
 @visibleForTesting
-String? trackBrowserPageRedirectUrl(String? url) {
-  if (url != null) noteBrowserPageNavigationUrl(url);
+String? trackBrowserPageRedirectUrl(String? url, {bool sensitive = false}) {
+  if (url != null && !sensitive) noteBrowserPageNavigationUrl(url);
   return url;
 }
 
@@ -66,6 +66,7 @@ String? trackBrowserPageRedirectUrl(String? url) {
 Future<bool> navigateBrowserPageAfterCookiePreparation({
   required Future<bool> Function() prepareCookies,
   required Future<void> Function() loadUrl,
+  bool sensitive = false,
 }) async {
   try {
     if (!await prepareCookies()) {
@@ -75,7 +76,11 @@ Future<bool> navigateBrowserPageAfterCookiePreparation({
       return false;
     }
   } catch (e) {
-    debugPrint('[BrowserPage] cookie preparation failed: $e');
+    debugPrint(
+      sensitive
+          ? '[BrowserPage] sensitive cookie preparation failed'
+          : '[BrowserPage] cookie preparation failed: $e',
+    );
     return false;
   }
   await loadUrl();
@@ -154,8 +159,14 @@ class BrowserCookieStorePreparation {
 ///   (`useWideViewPort: true` with `loadWithOverviewMode: true`) so
 ///   desktop-optimized pages render correctly at ~1280px viewport width
 ///   and are properly zoomed to fit.
-InAppWebViewSettings _buildSettings({required bool isDesktopMode}) {
+InAppWebViewSettings _buildSettings(
+    {required bool isDesktopMode,
+    required bool privateStore,
+    required bool websiteLogin}) {
   return InAppWebViewSettings(
+    incognito: privateStore ||
+        (websiteLogin &&
+            requestsWindowsPrivateMode(defaultTargetPlatform, web: kIsWeb)),
     javaScriptEnabled: true,
     // Keep site storage available so Android's WebView profile can be included
     // in manual browser-data backups.
@@ -163,7 +174,9 @@ InAppWebViewSettings _buildSettings({required bool isDesktopMode}) {
     // Generated pages and older sites often host scripts/styles over HTTP
     // while the top-level page is HTTPS. Do not silently suppress those
     // resources in the in-app browser.
-    mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
+    mixedContentMode: websiteLogin
+        ? MixedContentMode.MIXED_CONTENT_NEVER_ALLOW
+        : MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
     // Mobile mode: use device viewport for correct touch targeting.
     // Desktop mode: use wide viewport to show full desktop pages.
     useWideViewPort: isDesktopMode,
@@ -431,9 +444,31 @@ Future<String> _fetchUserscript(String sourceUrl) async {
   return source;
 }
 
+// Android's incognito switch clears the shared CookieManager.
+bool usesPrivateWebsiteStore(
+  TargetPlatform platform, {
+  required bool web,
+  bool dedicatedEnvironment = false,
+}) =>
+    !web &&
+    (platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.macOS ||
+        (platform == TargetPlatform.windows && dedicatedEnvironment));
+
+// WebView2 may fall back to a shared store on older runtimes.
+bool requestsWindowsPrivateMode(TargetPlatform platform, {required bool web}) =>
+    !web && platform == TargetPlatform.windows;
+
 class BrowserPage extends StatefulWidget {
+  final bool websiteLogin;
+  final WebViewEnvironment? loginEnvironment;
   final String initialUrl;
+  final bool Function(Uri)? oauthRedirectHandler;
+  final Uri? oauthCallbackUri;
+  final bool oauthCallbackWaitForResponse;
   final bool recoveryMode;
+  final bool sensitiveNavigation;
+  final bool closeOnInitialUrlFailure;
 
   /// Builds a test body with the real capture callback, without a native WebView.
   @visibleForTesting
@@ -442,7 +477,14 @@ class BrowserPage extends StatefulWidget {
   const BrowserPage({
     super.key,
     this.initialUrl = 'https://www.google.com',
+    this.oauthRedirectHandler,
+    this.oauthCallbackUri,
+    this.oauthCallbackWaitForResponse = false,
     this.recoveryMode = false,
+    this.sensitiveNavigation = false,
+    this.websiteLogin = false,
+    this.loginEnvironment,
+    this.closeOnInitialUrlFailure = false,
     this.testBodyBuilder,
   });
 
@@ -515,6 +557,8 @@ class _BrowserPageState extends State<BrowserPage> {
   /// The URL of the most recently loaded page (or about to load), used for
   /// user-script match rules and cookie domain tracking.
   String _currentUrl = '';
+  bool _initialUrlResultReported = false;
+  bool _initialMainFrameFailed = false;
 
   /// The current main-frame request URL, including redirects, for load errors.
   String? _activeNavigationUrl;
@@ -553,8 +597,8 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void initState() {
     super.initState();
-    _urlController.text = widget.initialUrl;
-    _loadScripts();
+    _urlController.text = widget.sensitiveNavigation ? '' : widget.initialUrl;
+    if (!widget.sensitiveNavigation) _loadScripts();
     _loadRetentionMode();
   }
 
@@ -570,8 +614,15 @@ class _BrowserPageState extends State<BrowserPage> {
     await BrowserCookieService.persistCookiesToFile();
   }
 
-  Future<bool> _ensureCookieStorePrepared() =>
-      _cookieStorePreparation.ensurePrepared();
+  bool get _privateStore =>
+      widget.websiteLogin &&
+      widget.sensitiveNavigation &&
+      usesPrivateWebsiteStore(defaultTargetPlatform,
+          web: kIsWeb, dedicatedEnvironment: widget.loginEnvironment != null);
+
+  Future<bool> _ensureCookieStorePrepared() => _privateStore
+      ? Future.value(true)
+      : _cookieStorePreparation.ensurePrepared();
 
   @override
   void dispose() {
@@ -582,7 +633,10 @@ class _BrowserPageState extends State<BrowserPage> {
     _urlHintStates.dispose();
     _scriptRuntimeErrors.dispose();
 
-    unawaited(BrowserCookieService.handleBrowserClose());
+    if (!_privateStore) {
+      unawaited(BrowserCookieService.handleBrowserClose(
+          sensitive: widget.sensitiveNavigation));
+    }
 
     super.dispose();
   }
@@ -736,7 +790,7 @@ class _BrowserPageState extends State<BrowserPage> {
   /// Injects all user scripts whose match rules apply to [_currentUrl].
   /// An empty match list means "run everywhere".
   void _injectScripts() {
-    if (_isLoading || _currentUrl.isEmpty) return;
+    if (widget.sensitiveNavigation || _isLoading || _currentUrl.isEmpty) return;
     Future<void> injectionChain = Future.value();
     for (final script in _scripts) {
       if (!script.shouldRunAt(_currentUrl)) continue;
@@ -749,6 +803,7 @@ class _BrowserPageState extends State<BrowserPage> {
     UserScript script, {
     bool requestedByManager = false,
   }) async {
+    if (widget.sensitiveNavigation) return;
     final controller = _webViewController;
     if (controller == null || _isLoading || !script.shouldRunAt(_currentUrl)) {
       return;
@@ -890,7 +945,7 @@ class _BrowserPageState extends State<BrowserPage> {
   /// Inject the cat-catch JS hook script into the WebView.
   /// Called at page start time (onLoadStart) so it runs before any page scripts.
   Future<void> _injectCatCatchHook(String url) async {
-    if (_webViewController == null) return;
+    if (widget.sensitiveNavigation || _webViewController == null) return;
     try {
       await _webViewController!.evaluateJavascript(source: JsHookScript.script);
       // Only record the injection if this page is still current — a slow
@@ -898,7 +953,9 @@ class _BrowserPageState extends State<BrowserPage> {
       if (url == _currentUrl) {
         _catCatchHookInjected = true;
         _catCatchHookInjectedFor = url;
-        debugPrint('[BrowserPage] CatCatch hook injected for $url');
+        if (!widget.sensitiveNavigation) {
+          debugPrint('[BrowserPage] CatCatch hook injected for $url');
+        }
       }
     } catch (e) {
       _catCatchHookInjected = false;
@@ -908,6 +965,7 @@ class _BrowserPageState extends State<BrowserPage> {
 
   /// Handle a message received from the JS hook's CatCatchChannel.
   void _onCatCatchMessage(String message) {
+    if (widget.sensitiveNavigation) return;
     try {
       final data = jsonDecode(message) as Map<String, dynamic>;
       final url = data['url'] as String?;
@@ -915,7 +973,9 @@ class _BrowserPageState extends State<BrowserPage> {
       final mimeType = data['mimeType'] as String?;
       final initiator = data['initiator'] as String?;
 
-      debugPrint('[BrowserPage] CatCatch sniffed: $url');
+      if (!widget.sensitiveNavigation) {
+        debugPrint('[BrowserPage] CatCatch sniffed: $url');
+      }
       setState(() {
         // Dedup: only add if not already in list
         if (!_detectedUrls.contains(url)) {
@@ -943,7 +1003,10 @@ class _BrowserPageState extends State<BrowserPage> {
   /// Recovery routes return a typed recovery result; normal browser routes
   /// return the selected URL so their caller can pre-fill the download form.
   void _onConfirmCapture(String selectedUrl) {
-    debugPrint('[BrowserPage] User confirmed capture: $selectedUrl');
+    if (widget.sensitiveNavigation) return;
+    if (!widget.sensitiveNavigation) {
+      debugPrint('[BrowserPage] User confirmed capture: $selectedUrl');
+    }
     if (widget.recoveryMode) {
       _pauseRecoveryRetriesForUserAction();
       unawaited(_continueRecovery(selectedMediaUrl: selectedUrl));
@@ -975,6 +1038,9 @@ class _BrowserPageState extends State<BrowserPage> {
         requestUrl != _activeNavigationUrl) {
       return;
     }
+    if (widget.closeOnInitialUrlFailure && !_initialUrlResultReported) {
+      _initialMainFrameFailed = true;
+    }
 
     // The WebView error callback has no navigation ID. A matching same-URL
     // error may belong to an older load, so wait for a quiet period before
@@ -1000,7 +1066,20 @@ class _BrowserPageState extends State<BrowserPage> {
       }
       _pendingMainFrameErrorUrl = null;
       setState(() => _isLoading = false);
+      _reportInitialUrlResult(false);
     });
+  }
+
+  void _reportInitialUrlResult(bool succeeded) {
+    if (!widget.closeOnInitialUrlFailure || _initialUrlResultReported) return;
+    _initialUrlResultReported = true;
+    if (!succeeded &&
+        widget.closeOnInitialUrlFailure &&
+        mounted &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        Navigator.of(context).canPop()) {
+      Navigator.of(context).pop(false);
+    }
   }
 
   void _cancelPendingMainFrameError() {
@@ -1019,7 +1098,9 @@ class _BrowserPageState extends State<BrowserPage> {
       previousAddress: previousAddress,
       currentUrl: _currentUrl,
       updateAddress: (address) {
-        if (mounted) _urlController.text = address;
+        if (mounted) {
+          _urlController.text = widget.sensitiveNavigation ? '' : address;
+        }
       },
       prepareCookies: _ensureCookieStorePrepared,
       loadUrl: (address) async {
@@ -1128,14 +1209,15 @@ class _BrowserPageState extends State<BrowserPage> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          IconButton(
-            icon: const Icon(Icons.extension, size: 20),
-            tooltip: l10n.browserUserScripts,
-            onPressed: () {
-              _pauseRecoveryRetriesForUserAction();
-              _showScriptManager();
-            },
-          ),
+          if (!widget.sensitiveNavigation)
+            IconButton(
+              icon: const Icon(Icons.extension, size: 20),
+              tooltip: l10n.browserUserScripts,
+              onPressed: () {
+                _pauseRecoveryRetriesForUserAction();
+                _showScriptManager();
+              },
+            ),
         ],
         bottom: widget.recoveryMode
             ? PreferredSize(
@@ -1178,8 +1260,12 @@ class _BrowserPageState extends State<BrowserPage> {
                         // The initial page is loaded explicitly in onWebViewCreated
                         // after the native cookie store is prepared for the selected
                         // retention mode.
+                        webViewEnvironment:
+                            _privateStore ? widget.loginEnvironment : null,
                         initialUrlRequest: null,
                         initialSettings: _buildSettings(
+                          privateStore: _privateStore,
+                          websiteLogin: widget.websiteLogin,
                           isDesktopMode: _isDesktopMode,
                         ),
                         onWebViewCreated: (controller) async {
@@ -1225,8 +1311,10 @@ class _BrowserPageState extends State<BrowserPage> {
                           // the first page load. If native cleanup fails, skip the
                           // first navigation rather than sending stale cookies.
                           try {
-                            await navigateBrowserPageAfterCookiePreparation(
+                            final navigated =
+                                await navigateBrowserPageAfterCookiePreparation(
                               prepareCookies: _ensureCookieStorePrepared,
+                              sensitive: widget.sensitiveNavigation,
                               loadUrl: () async {
                                 if (!mounted) return;
                                 await controller.loadUrl(
@@ -1236,16 +1324,48 @@ class _BrowserPageState extends State<BrowserPage> {
                                 );
                               },
                             );
+                            if (!navigated) _reportInitialUrlResult(false);
                           } catch (e) {
-                            debugPrint('[BrowserPage] initial load failed: $e');
+                            debugPrint(
+                              widget.sensitiveNavigation
+                                  ? '[BrowserPage] sensitive initial load failed'
+                                  : '[BrowserPage] initial load failed: $e',
+                            );
+                            _reportInitialUrlResult(false);
                           }
                         },
                         onLoadStart: (controller, url) {
+                          final parsedUrl = Uri.tryParse(url.toString());
+                          if (widget.sensitiveNavigation &&
+                              parsedUrl != null &&
+                              widget.oauthRedirectHandler?.call(parsedUrl) ==
+                                  true) {
+                            unawaited(controller.stopLoading());
+                            return;
+                          }
+                          final callbackUrl = widget.oauthCallbackUri;
+                          if (callbackUrl != null &&
+                              parsedUrl != null &&
+                              parsedUrl.scheme == callbackUrl.scheme &&
+                              parsedUrl.host == callbackUrl.host &&
+                              parsedUrl.port == callbackUrl.port &&
+                              parsedUrl.path == callbackUrl.path) {
+                            if (!widget.oauthCallbackWaitForResponse) {
+                              Navigator.of(context).pop(true);
+                            }
+                            return;
+                          }
                           final urlString = url.toString();
                           _cancelPendingMainFrameError();
+                          if (widget.closeOnInitialUrlFailure &&
+                              !_initialUrlResultReported) {
+                            _initialMainFrameFailed = false;
+                          }
                           // Record the requested host before a redirect replaces
                           // it with the final URL reported by onLoadStop.
-                          noteBrowserPageNavigationUrl(urlString);
+                          if (!widget.sensitiveNavigation) {
+                            noteBrowserPageNavigationUrl(urlString);
+                          }
                           _activeNavigationUrl = urlString;
                           setState(() {
                             _isLoading = true;
@@ -1254,7 +1374,8 @@ class _BrowserPageState extends State<BrowserPage> {
                           _currentUrl = urlString;
                           _userscriptNavigationGeneration++;
                           _scriptInjectionsByPage.clear();
-                          _urlController.text = urlString;
+                          _urlController.text =
+                              widget.sensitiveNavigation ? '' : urlString;
                           if (_recoveryReloadAwaitingNavigation) {
                             _recoveryReloadAwaitingNavigation = false;
                             _recoveryNavigationFallbackTimer?.cancel();
@@ -1267,9 +1388,32 @@ class _BrowserPageState extends State<BrowserPage> {
                           // Reset detection for new page
                           _resetDetection();
                           // Inject cat-catch hook as early as possible
-                          _injectCatCatchHook(urlString);
+                          if (!widget.sensitiveNavigation) {
+                            _injectCatCatchHook(urlString);
+                          }
                         },
                         onLoadStop: (controller, url) {
+                          if (widget.closeOnInitialUrlFailure &&
+                              _initialMainFrameFailed) {
+                            _reportInitialUrlResult(false);
+                            return;
+                          }
+                          _reportInitialUrlResult(true);
+                          final parsedUrl = Uri.tryParse(url.toString());
+                          final callbackUrl = widget.oauthCallbackUri;
+                          if (widget.oauthCallbackWaitForResponse &&
+                              callbackUrl != null &&
+                              parsedUrl != null &&
+                              parsedUrl.scheme == callbackUrl.scheme &&
+                              parsedUrl.host == callbackUrl.host &&
+                              parsedUrl.port == callbackUrl.port &&
+                              parsedUrl.path == callbackUrl.path) {
+                            if (mounted &&
+                                ModalRoute.of(context)?.isCurrent == true) {
+                              Navigator.of(context).pop(true);
+                            }
+                            return;
+                          }
                           _cancelPendingMainFrameError();
                           setState(() {
                             _isLoading = false;
@@ -1285,18 +1429,22 @@ class _BrowserPageState extends State<BrowserPage> {
                           _currentUrl = url.toString();
                           // Track the host so cookies can be persisted/displayed
                           // even on platforms without CookieManager.getAllCookies.
-                          noteBrowserPageNavigationUrl(url.toString());
+                          if (!widget.sensitiveNavigation) {
+                            noteBrowserPageNavigationUrl(url.toString());
+                          }
                           _injectScripts();
                           // Re-inject cat-catch hook if somehow missed or if an
                           // earlier injection was for a previous page
-                          if (!_catCatchHookInjected ||
-                              _catCatchHookInjectedFor != url.toString()) {
+                          if (!widget.sensitiveNavigation &&
+                              (!_catCatchHookInjected ||
+                                  _catCatchHookInjectedFor != url.toString())) {
                             _injectCatCatchHook(url.toString());
                           }
                           // Persist cookies after page load (if retention enabled)
-                          _persistCookies();
+                          if (!widget.sensitiveNavigation) _persistCookies();
                           // Also run a DOM scan after page load
-                          _safeEvaluate('''
+                          if (!widget.sensitiveNavigation) {
+                            _safeEvaluate('''
 (function() {
   document.querySelectorAll('video, audio').forEach(function(el) {
     var src = el.currentSrc || el.src || '';
@@ -1311,19 +1459,34 @@ class _BrowserPageState extends State<BrowserPage> {
   });
 })();
 ''');
+                          }
                         },
                         onReceivedError: (controller, request, error) {
                           _handleMainFrameError(request);
                         },
                         onReceivedHttpError: (controller, request, response) {
-                          // HTTP error responses can still load a body; progress
-                          // is completed by onLoadStop.
+                          if (widget.sensitiveNavigation &&
+                              widget.closeOnInitialUrlFailure &&
+                              !_initialUrlResultReported &&
+                              request.isForMainFrame == true &&
+                              request.url.toString() == _activeNavigationUrl &&
+                              (response.statusCode ?? 0) >= 400) {
+                            _initialMainFrameFailed = true;
+                          }
                         },
                         shouldOverrideUrlLoading: (controller, action) async {
                           if (action.isForMainFrame) {
+                            final uri = action.request.url;
+                            if (widget.sensitiveNavigation &&
+                                uri != null &&
+                                widget.oauthRedirectHandler?.call(uri) ==
+                                    true) {
+                              return NavigationActionPolicy.CANCEL;
+                            }
                             _cancelPendingMainFrameError();
                             _activeNavigationUrl = trackBrowserPageRedirectUrl(
                               action.request.url?.toString(),
+                              sensitive: widget.sensitiveNavigation,
                             );
                           }
                           return NavigationActionPolicy.ALLOW;
@@ -1348,7 +1511,7 @@ class _BrowserPageState extends State<BrowserPage> {
               // compositing layer (Stack + IgnorePointer + SizedBox.expand())
               // that interferes with the WebView's platform-level event routing.
               // The panel now only renders within its own natural content bounds.
-              if (_catCatchPanelVisible)
+              if (_catCatchPanelVisible && !widget.sensitiveNavigation)
                 Positioned(
                   // Clamp on every build (not only while dragging) so the panel
                   // can never be lost off-screen, including after rotation or
@@ -1449,7 +1612,10 @@ class _BrowserPageState extends State<BrowserPage> {
                   // with the selected mode when the page starts loading.
                   try {
                     await controller.setSettings(
-                      settings: _buildSettings(isDesktopMode: _isDesktopMode),
+                      settings: _buildSettings(
+                          isDesktopMode: _isDesktopMode,
+                          privateStore: _privateStore,
+                          websiteLogin: widget.websiteLogin),
                     );
                     controller.reload();
                   } catch (e) {
@@ -1495,27 +1661,28 @@ class _BrowserPageState extends State<BrowserPage> {
                 },
               ),
               // CatCatch panel show/hide toggle
-              IconButton(
-                icon: SvgPicture.asset(
-                  'assets/images/cat_head.svg',
-                  width: 24,
-                  height: 24,
-                  colorFilter: ColorFilter.mode(
-                    _catCatchPanelVisible
-                        ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    BlendMode.srcIn,
+              if (!widget.sensitiveNavigation)
+                IconButton(
+                  icon: SvgPicture.asset(
+                    'assets/images/cat_head.svg',
+                    width: 24,
+                    height: 24,
+                    colorFilter: ColorFilter.mode(
+                      _catCatchPanelVisible
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      BlendMode.srcIn,
+                    ),
                   ),
+                  tooltip: _catCatchPanelVisible
+                      ? l10n.browserSniffPanelHideTooltip
+                      : l10n.browserSniffPanelShowTooltip,
+                  onPressed: () {
+                    setState(() {
+                      _catCatchPanelVisible = !_catCatchPanelVisible;
+                    });
+                  },
                 ),
-                tooltip: _catCatchPanelVisible
-                    ? l10n.browserSniffPanelHideTooltip
-                    : l10n.browserSniffPanelShowTooltip,
-                onPressed: () {
-                  setState(() {
-                    _catCatchPanelVisible = !_catCatchPanelVisible;
-                  });
-                },
-              ),
             ],
           ),
         ),
@@ -1524,6 +1691,7 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   void _showScriptManager() {
+    if (widget.sensitiveNavigation) return;
     showModalBottomSheet(
       context: context,
       constraints: modalBottomSheetWidthConstraints(context),

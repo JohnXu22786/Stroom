@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,10 @@ class _ControlledStreamManager extends ChatStreamManager {
     List<ChatMessage>? historyOnSuccess,
     bool replaceHistoryOnError = false,
     List<ToolDefinition> tools = const [],
+    List<String> manualSkillIds = const [],
+    Map<String, String> manualSkillNames = const {},
+    Set<String>? authorizedSkillIds,
+    String skillPrompt = '',
     bool reasoning = false,
     String reasoningEffort = 'medium',
     Map<String, String> reasoningParamValues = const {},
@@ -63,6 +68,7 @@ class _ControlledStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
     bool userInitiated = false,
   }) {
     _conversationId = convId;
@@ -282,7 +288,7 @@ Future<void> _startReply(
   await tester.pump();
   final sendButtons = tester
       .widgetList<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.send_rounded),
+        find.widgetWithIcon(IconButton, Icons.arrow_upward_rounded),
       )
       .where((button) => button.onPressed != null)
       .toList();
@@ -312,6 +318,82 @@ void main() {
       milliseconds: 500,
     );
   });
+
+  testWidgets('a blurred reply stays unread until the preview closes',
+      (tester) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+    final scope =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final rail = find
+        .byWidgetPredicate((w) =>
+            w is InkWell &&
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('rail-'))
+        .first;
+    final press = await tester.startGesture(tester.getCenter(rail));
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    await manager.finish();
+    await tester.pumpAndSettle();
+    String? lastRead() =>
+        scope.read(conversationsProvider).single.lastReadMessageId;
+    expect(lastRead(), isNot(manager.completedMessageId));
+    await press.up();
+    await tester.pumpAndSettle();
+    // Touch previews stay pinned after release until the overlay is dismissed.
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(lastRead(), isNot(manager.completedMessageId));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(lastRead(), manager.completedMessageId);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  for (final switchTopic in [false, true]) {
+    testWidgets(
+        'a reply behind the drawer stays unread until revealed (switch: $switchTopic)',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final manager = _ControlledStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      await _startReply(tester);
+      final scope =
+          ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(Drawer), findsOneWidget);
+      await manager.finish();
+      await tester.pumpAndSettle();
+      String? lastRead() => scope
+          .read(conversationsProvider)
+          .singleWhere((c) => c.id == _conversationId)
+          .lastReadMessageId;
+      expect(lastRead(), isNot(manager.completedMessageId));
+      if (switchTopic) {
+        await tester.tap(find.descendant(
+            of: find.byType(Drawer),
+            matching: find.byIcon(CupertinoIcons.square_pencil)));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      if (switchTopic) {
+        expect(
+            scope.read(activeConversationIdProvider), isNot(_conversationId));
+        expect(lastRead(), isNot(manager.completedMessageId));
+      } else {
+        expect(lastRead(), manager.completedMessageId);
+      }
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
 
   testWidgets('marks a completed reply read while the chat route is visible', (
     tester,

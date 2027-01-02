@@ -97,6 +97,7 @@ class _ConversationStreamState {
   final List<ChatMessage> pendingContinuations = [];
   final Set<ChatMessage> deliveringContinuations = {};
   final List<GeneratedImageEvent> generatedImages = [];
+  final List<Attachment> mediaAttachments = [];
   // The text sections are the canonical live representation. Completed
   // sections are immutable strings, and only the current section remains a
   // mutable buffer. This lets throttled snapshots reuse sealed sections
@@ -192,7 +193,13 @@ class _ConversationStreamState {
   }
 
   void endReasoningSection() {
-    if (_reasoningSectionActive) _reasoningSections.add(_reasoningSnapshot);
+    // Keep one slot per completed tool round, even if the first round
+    // contained only text. Later empty rounds already have a placeholder
+    // from the previous boundary. appendReasoning replaces only the last
+    // (next round) placeholder.
+    if (_reasoningSectionActive || _reasoningSections.isEmpty) {
+      _reasoningSections.add(_reasoningSnapshot);
+    }
     _reasoningSections.add('');
     _reasoningBuffer.clear();
     _reasoningBufferSnapshot = null;
@@ -468,7 +475,9 @@ class _ConversationStreamState {
             .where(
               (message) => !_checkpointedHistoryMessageIds.contains(message.id),
             )
-            .map((message) => message.toMap())
+            .map(
+              (message) => message.toMap(includeSkillContentSnapshots: true),
+            )
             .toList();
     return {
       'conversationId': convId,
@@ -478,7 +487,7 @@ class _ConversationStreamState {
       'reasoningDeltas': reasoning,
       'toolCalls': accumulatedToolCalls
           .where((call) => _dirtyToolCallIds.contains(call.id))
-          .map((call) => call.toMap())
+          .map((call) => call.toMap(includeSkillContentSnapshot: true))
           .toList(),
       'toolCallRoundStarts': List<int>.from(toolCallRoundStarts),
       'baseSnapshotPending': _checkpointBasePending,
@@ -512,7 +521,9 @@ class _ConversationStreamState {
         final id = raw['id'] as String;
         final current =
             accumulatedToolCalls.where((call) => call.id == id).firstOrNull;
-        if (current != null && jsonEncode(current.toMap()) == jsonEncode(raw)) {
+        if (current != null &&
+            jsonEncode(current.toMap(includeSkillContentSnapshot: true)) ==
+                jsonEncode(raw)) {
           _dirtyToolCallIds.remove(id);
         }
       }
@@ -867,6 +878,7 @@ class _ConversationStreamState {
 
   /// Accumulator for tool calls across streaming rounds (used for history).
   final List<ToolCallData> accumulatedToolCalls = [];
+  final Set<String> loadedSkillIds = {};
 
   /// Indices into [toolCalls] where each new tool-call round begins.
   /// Used by buildAgentChainSegments to correctly group consecutive
@@ -895,6 +907,7 @@ class _ConversationStreamState {
 
   /// Periodic persistence timer
   Timer? persistTimer;
+  Timer? textFlushTimer;
 
   /// Completer used to return the same future for duplicate startStreaming
   /// calls on the same conversation.

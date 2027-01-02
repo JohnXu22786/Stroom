@@ -1,4 +1,5 @@
 import 'tool_call.dart';
+import 'chat_message.dart';
 
 sealed class ChatEvent {
   const ChatEvent();
@@ -6,8 +7,20 @@ sealed class ChatEvent {
 
 class TextEvent extends ChatEvent {
   final String text;
+  final int? contentOrder;
   final bool alreadyAccumulated;
-  TextEvent(this.text, {this.alreadyAccumulated = false});
+  TextEvent(this.text, {this.contentOrder, this.alreadyAccumulated = false});
+}
+
+class InputTranscriptEvent extends ChatEvent {
+  final String text;
+  const InputTranscriptEvent(this.text);
+}
+
+class MediaAttachmentsEvent extends ChatEvent {
+  final List<Attachment> attachments;
+  final int? contentOrder;
+  const MediaAttachmentsEvent(this.attachments, {this.contentOrder});
 }
 
 class ToolCallStartEvent extends ChatEvent {
@@ -18,7 +31,18 @@ class ToolCallStartEvent extends ChatEvent {
 class ToolCallCompleteEvent extends ChatEvent {
   final String toolCallId;
   final String result;
-  ToolCallCompleteEvent(this.toolCallId, this.result);
+  final String? loadedSkillId;
+  final String? loadedSkillName;
+  final String? skillContentSnapshot;
+  final bool isError;
+  ToolCallCompleteEvent(
+    this.toolCallId,
+    this.result, {
+    this.loadedSkillId,
+    this.loadedSkillName,
+    this.skillContentSnapshot,
+    this.isError = false,
+  });
 }
 
 /// Reasoning text chunk emitted during streaming.

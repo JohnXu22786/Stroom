@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:stroom/feedback/stroom_feedback.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/semantics.dart';
 
 import '../l10n/app_localizations.dart';
@@ -11,6 +12,7 @@ import '../widgets/notification_ball_avoidance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'home_shared.dart';
 
@@ -27,6 +29,7 @@ import '../catcatch/models/media_resource.dart';
 import '../providers/task_provider.dart';
 import '../providers/background_task_provider.dart';
 import 'chat_page.dart';
+import 'home_navigation_modal_scope.dart';
 import 'files_page.dart';
 import 'settings_page.dart';
 import 'ocr_page.dart';
@@ -70,22 +73,62 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   final _chatNavigatorKey = GlobalKey<NavigatorState>();
+  final _chatRouteObserver = ConversationRouteObserver();
+  final _navigationModalController = HomeNavigationModalController();
+  bool _chatOpened = false;
   final _openMediaSelectionDialogs = <String>{};
   final _dismissedMediaSelectionDialogs = <String>{};
+  static const _toolsListPreferenceKey = 'home_tools_list_view';
+  bool _toolsListView = false;
+  int _toolsViewRevision = 0;
+  Future<void> _toolsViewSave = Future<void>.value();
 
   @override
   void initState() {
     super.initState();
+    _restoreToolsView();
     // 备份由 Application._runPostStartupTasks 在启动后自动触发。
     // 生命周期取消备份由 Application.didChangeAppLifecycleState 统一处理。
   }
 
+  Future<void> _restoreToolsView() async {
+    final revision = _toolsViewRevision;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getBool(_toolsListPreferenceKey) ?? false;
+      if (!mounted || revision != _toolsViewRevision) return;
+      setState(() => _toolsListView = saved);
+    } catch (_) {
+      // Keep the default grid when local preferences are unavailable.
+    }
+  }
+
+  void _setToolsListView(bool listView) {
+    _toolsViewRevision++;
+    if (_toolsListView != listView) {
+      setState(() => _toolsListView = listView);
+    }
+    final revision = _toolsViewRevision;
+    _toolsViewSave = _toolsViewSave.then((_) async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        if (revision == _toolsViewRevision) {
+          await preferences.setBool(_toolsListPreferenceKey, listView);
+        }
+      } catch (_) {
+        // The in-memory selection remains usable when persistence fails.
+      }
+    });
+  }
+
   /// Resets the chat tab's nested navigator to its root route
-  /// ([AssistantSelectionPage]) — triggered by double-tapping the chat tab.
+  /// ([ChatPage]) — triggered by double-tapping the chat tab.
   void _resetChatNavigator() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_chatNavigatorKey.currentState != null) {
-        _chatNavigatorKey.currentState!.popUntil((route) => route.isFirst);
+        // A phone drawer adds local history to the root route itself.
+        _chatNavigatorKey.currentState!.popUntil(
+            (route) => route.isFirst && !route.willHandlePopInternally);
       }
     });
   }
@@ -109,12 +152,21 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   @override
+  void dispose() {
+    _navigationModalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     // 在启动时消费 catcatchStartupProvider，触发 restoreUnfinishedTasks
     ref.watch(main_lib.catcatchStartupProvider);
 
     final isPortrait = _isPortrait(context);
     final selectedPage = ref.watch(selectedPageProvider);
+    // Mount the retained shell on first use. Initializing ChatPage on Home
+    // would create a conversation and start its services before opening Chat.
+    _chatOpened |= selectedPage == AppPage.chat;
 
     ref.listen(catcatchTasksProvider, (prev, next) {
       if (!mounted) return;
@@ -150,73 +202,80 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     });
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        // 返回键处理 — 层次导航（非历史导航）：
-        // 1. 如果当前在聊天页且嵌套导航器有历史路由，先弹出嵌套路由（上一级页面）
-        final currentPage = ref.read(selectedPageProvider);
-        if (currentPage == AppPage.chat &&
-            _chatNavigatorKey.currentState != null) {
-          _chatNavigatorKey.currentState!.maybePop().then((popped) {
-            if (!popped && mounted) {
-              // 嵌套导航器已在根路由 → 跳转到主页
-              ref.read(selectedPageProvider.notifier).state = AppPage.home;
-            }
-          });
-          return;
-        }
-        // 2. 如果在文件页面，读取共享的文件夹状态：
-        //    - 如果非空（在子文件夹中），通过信号通知文件管理器导航到父文件夹，
-        //      然后不跳转到主页。
-        //    - 如果为空（在根目录），跳转到主页。
-        if (currentPage == AppPage.files) {
-          final currentFolder = ref.read(filesPageCurrentFolderProvider);
-          if (currentFolder.isNotEmpty) {
-            // 在子文件夹中 → 发送导航到父文件夹的信号
-            ref.read(filesPageNavigateToParentSignalProvider.notifier).state =
-                ref.read(filesPageNavigateToParentSignalProvider) + 1;
+    return HomeNavigationModalScope(
+      controller: _navigationModalController,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          // 返回键处理 — 层次导航（非历史导航）：
+          // 1. 如果当前在聊天页且嵌套导航器有历史路由，先弹出嵌套路由（上一级页面）
+          final currentPage = ref.read(selectedPageProvider);
+          if (currentPage == AppPage.chat &&
+              _chatNavigatorKey.currentState != null) {
+            _chatNavigatorKey.currentState!.maybePop().then((popped) {
+              if (!popped && mounted) {
+                // 嵌套导航器已在根路由 → 跳转到主页
+                ref.read(selectedPageProvider.notifier).state = AppPage.home;
+              }
+            });
             return;
           }
-        }
-        // 3. 如果在非主页标签页（对话根路由、文件、设置），跳转到主页（上一级页面）
-        if (currentPage != AppPage.home) {
-          ref.read(selectedPageProvider.notifier).state = AppPage.home;
-          return;
-        }
-        // 4. 如果在主页，不做任何操作，不退出应用
-      },
-      child: Scaffold(
-        body: Row(
-          children: [
-            // 较宽（横向）的屏幕显示左侧导航栏
-            if (!isPortrait) _buildNavigationRail(context),
-            // 页面内容区域，使用 IndexedStack 保持各页面状态（嵌套导航器
-            // 路由栈、滚动位置等），切换页面不放弃状态。ChatStreamManager
-            // 独立于页面生命周期运行，因此页面常驻不影响后台流式响应。
-            Expanded(
-              child: IndexedStack(
-                index: selectedPage.index,
-                children: AppPage.values.map((page) {
-                  final content = _buildPageContent(page);
-                  if (page != AppPage.chat) return content;
-                  return RootRouteVisibility(
-                    child: ChatTabVisibility(
-                      isVisible: selectedPage == AppPage.chat,
-                      child: content,
-                    ),
-                  );
-                }).toList(),
+          // 2. 如果在文件页面，读取共享的文件夹状态：
+          //    - 如果非空（在子文件夹中），通过信号通知文件管理器导航到父文件夹，
+          //      然后不跳转到主页。
+          //    - 如果为空（在根目录），跳转到主页。
+          if (currentPage == AppPage.files) {
+            final currentFolder = ref.read(filesPageCurrentFolderProvider);
+            if (currentFolder.isNotEmpty) {
+              // 在子文件夹中 → 发送导航到父文件夹的信号
+              ref.read(filesPageNavigateToParentSignalProvider.notifier).state =
+                  ref.read(filesPageNavigateToParentSignalProvider) + 1;
+              return;
+            }
+          }
+          // 3. 如果在非主页标签页（对话根路由、文件、设置），跳转到主页（上一级页面）
+          if (currentPage != AppPage.home) {
+            ref.read(selectedPageProvider.notifier).state = AppPage.home;
+            return;
+          }
+          // 4. 如果在主页，不做任何操作，不退出应用
+        },
+        child: Scaffold(
+          extendBody: isPortrait,
+          body: Row(
+            children: [
+              // 较宽（横向）的屏幕显示左侧导航栏
+              if (!isPortrait) _buildNavigationRail(context),
+              // 页面内容区域，使用 IndexedStack 保持各页面状态（嵌套导航器
+              // 路由栈、滚动位置等），切换页面不放弃状态。ChatStreamManager
+              // 独立于页面生命周期运行，因此页面常驻不影响后台流式响应。
+              Expanded(
+                child: IndexedStack(
+                  index: selectedPage.index,
+                  children: AppPage.values.map((page) {
+                    if (page == AppPage.chat && !_chatOpened) {
+                      return const SizedBox.shrink();
+                    }
+                    final content = _buildPageContent(page);
+                    if (page != AppPage.chat) return content;
+                    return RootRouteVisibility(
+                      child: ChatTabVisibility(
+                        isVisible: selectedPage == AppPage.chat,
+                        child: content,
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          bottomNavigationBar: isPortrait
+              ? NotificationAvoidanceObstacle(
+                  child: _buildBottomNavigationBar(context),
+                )
+              : null,
         ),
-        bottomNavigationBar: isPortrait
-            ? NotificationAvoidanceObstacle(
-                child: _buildBottomNavigationBar(context),
-              )
-            : null,
       ),
     );
   }

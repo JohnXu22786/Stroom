@@ -1,11 +1,237 @@
 part of 'chat_page.dart';
 
 extension _ChatPageAttachmentsExt on _ChatPageState {
+  bool get _supportsSystemFileShare =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.windows);
+
   Widget _buildMessageAttachmentPreview(Attachment att) {
+    final identity = att.hash.isNotEmpty ? att.hash : att.storagePath;
+    final heroTag = ValueKey('chat-message-image-preview-${att.id}-$identity');
     return MessageAttachmentPreview(
       attachment: att,
-      onTap: () => _showAttachmentPreview(att),
+      previewHeroTag: att.fileType == 'image' ? heroTag : null,
+      onTap: () => _showAttachmentPreview(
+        att,
+        sourceImage: att.fileType == 'image'
+            ? ChatThumbnailLoader.peek(identity, size: 768) ??
+                ChatThumbnailLoader.peek(identity, size: 256)
+            : null,
+        sourceHeroTag: att.fileType == 'image' ? heroTag : null,
+      ),
+      onMore: () => _showAttachmentActions(att),
     );
+  }
+
+  void _showAttachmentActions(Attachment attachment) {
+    final l10n = AppLocalizations.of(context)!;
+    Widget actions(BuildContext panelContext) => SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.chatAttachmentDetails,
+                            style: Theme.of(panelContext)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(panelContext)
+                              .closeButtonLabel,
+                          onPressed: () => Navigator.of(panelContext).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                    child: ConstrainedText(
+                      attachment.fileName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          Theme.of(panelContext).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(panelContext)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.visibility_outlined),
+                    title: Text(l10n.mediaPreview),
+                    onTap: () {
+                      Navigator.of(panelContext).pop();
+                      _showAttachmentPreview(attachment);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.download_outlined),
+                    title: Text(l10n.actionSave),
+                    onTap: () {
+                      Navigator.of(panelContext).pop();
+                      _saveAttachmentToDevice(attachment);
+                    },
+                  ),
+                  if (_supportsSystemFileShare) ...[
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(Icons.share_outlined),
+                      title: Text(
+                        MaterialLocalizations.of(panelContext).shareButtonLabel,
+                      ),
+                      onTap: () {
+                        final box =
+                            panelContext.findRenderObject() as RenderBox?;
+                        final origin = box != null && box.hasSize
+                            ? box.localToGlobal(Offset.zero) & box.size
+                            : null;
+                        Navigator.of(panelContext).pop();
+                        _shareAttachment(attachment,
+                            sharePositionOrigin: origin);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    if (viewportWidth >= 600) {
+      showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        barrierColor:
+            Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
+        builder: (dialogContext) => Dialog(
+          constraints: BoxConstraints(
+            maxWidth: 448,
+            maxHeight: (MediaQuery.sizeOf(dialogContext).height * 0.8)
+                .clamp(0.0, 640.0)
+                .toDouble(),
+          ),
+          backgroundColor: chatActionSurfaceColor(
+            Theme.of(dialogContext).colorScheme,
+          ),
+          surfaceTintColor: Colors.transparent,
+          child: actions(dialogContext),
+        ),
+      );
+    } else {
+      final viewport = MediaQuery.sizeOf(context);
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        constraints: BoxConstraints(
+          maxWidth: double.infinity,
+          maxHeight: (viewport.height * 0.8).clamp(0.0, 640.0).toDouble(),
+        ),
+        useSafeArea: true,
+        backgroundColor: chatActionSurfaceColor(Theme.of(context).colorScheme),
+        barrierColor:
+            Theme.of(context).colorScheme.scrim.withValues(alpha: 0.23),
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        isScrollControlled: true,
+        builder: actions,
+      );
+    }
+  }
+
+  Future<void> _shareAttachment(
+    Attachment attachment, {
+    Rect? sharePositionOrigin,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final data = await AttachmentStorage.readFile(attachment.storagePath);
+      if (data == null || data.isEmpty) {
+        throw StateError(l10n.chatCannotLoadFile);
+      }
+      if (!mounted) return;
+      final safeName = p.basename(sanitizeFileName(attachment.fileName)).trim();
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              data,
+              name: safeName.isEmpty ? 'attachment' : safeName,
+              mimeType: attachment.mimeType.isEmpty
+                  ? 'application/octet-stream'
+                  : attachment.mimeType,
+            ),
+          ],
+          fileNameOverrides: [safeName.isEmpty ? 'attachment' : safeName],
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      );
+      if (result.status == ShareResultStatus.unavailable && mounted) {
+        StroomFeedback.showText(
+          context,
+          l10n.chatCannotLoadFile,
+          kind: IslandFeedbackKind.error,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        StroomFeedback.showText(
+          context,
+          l10n.chatCannotLoadFile,
+          kind: IslandFeedbackKind.error,
+        );
+      }
+    }
+  }
+
+  Future<void> _saveAttachmentToDevice(Attachment attachment) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final data = await AttachmentStorage.readFile(attachment.storagePath);
+      if (data == null || data.isEmpty) {
+        throw StateError(l10n.chatCannotLoadFile);
+      }
+      final extension = p.extension(attachment.fileName).replaceFirst('.', '');
+      final output = await saveFileWithType(
+        fileName: attachment.fileName,
+        bytes: data,
+        extensions: extension.isEmpty ? const [] : [extension],
+        mimeType: attachment.mimeType,
+        initialDirectory: SystemPickDirectories.documents(),
+      );
+      if (output != null && mounted) {
+        StroomFeedback.showText(
+          context,
+          l10n.chatSavedToPath(filePickerLocationLabel(output)),
+          kind: IslandFeedbackKind.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        StroomFeedback.showText(
+          context,
+          l10n.chatSaveFailed(error.toString()),
+          kind: IslandFeedbackKind.error,
+        );
+      }
+    }
   }
 
   /// Returns true if the attachment is a text-based file that can be
@@ -67,13 +293,19 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     return p.extension(att.fileName).toLowerCase() == '.pdf';
   }
 
-  void _showAttachmentPreview(Attachment att) async {
+  void _showAttachmentPreview(
+    Attachment att, {
+    Uint8List? sourceImage,
+    Object? sourceHeroTag,
+  }) async {
     // 图片附件：立即弹出预览对话框，字节由 dataLoader 在对话框内异步
     // 加载 —— 大图（数 MB）不再阻塞弹窗前读盘，这是预览卡顿的来源
     if (att.fileType == 'image') {
       showImagePreviewDialog(
         context: context,
         fileName: att.fileName,
+        sourceImage: sourceImage,
+        sourceHeroTag: sourceHeroTag,
         dataLoader: () => AttachmentStorage.readFile(att.storagePath),
       );
       return;
@@ -127,6 +359,7 @@ extension _ChatPageAttachmentsExt on _ChatPageState {
     }
     showDialog(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),
         child: Column(

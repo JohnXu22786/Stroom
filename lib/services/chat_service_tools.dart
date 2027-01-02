@@ -10,11 +10,58 @@ extension _ChatServiceToolsExt on ChatService {
   ///   真实工具，模型需要改用真实工具名重试）。
   /// - 调用名已在某服务器的工具缓存中（模型从上一条错误信息得知的真实
   ///   工具名）：确保连接后直接调用。
-  Future<String> _executeTool(String name, Map<String, dynamic> args) async {
+  Future<String> _executeTool(
+    String name,
+    Map<String, dynamic> args, {
+    void Function(String id, String name)? onSkillLoaded,
+  }) async {
     final locale = _localeOverride?.call();
     final l10n = appLocalizationsForLocale(locale);
     final routeSeparator = l10n.localeName.startsWith('en') ? ', ' : '、';
     final isDisabled = ChatService._disabledToolNames.contains(name);
+    final assistantId = _activeAssistantId;
+    final mcpConfigId = ChatService._mcpClientManager?.getConfigIdForToolName(
+      name,
+    );
+    final permissions = CapabilityPermissionStore.instance;
+    final globallyAllowed = assistantId == null
+        ? await permissions.isToolGloballyEnabled(
+            name,
+            mcpConfigId: mcpConfigId,
+          )
+        : await permissions.allowsToolForAssistantId(
+            assistantId,
+            name,
+            mcpConfigId: mcpConfigId,
+          );
+    if (!globallyAllowed) {
+      return l10n.toolResultToolDisabled(name);
+    }
+
+    if (name == kLoadSkillToolName) {
+      if (isDisabled || !_loadSkillToolEnabled) {
+        return l10n.toolResultToolDisabled(name);
+      }
+      final id = args['id'];
+      if (id is! String) return 'A valid skill ID is required.';
+      final result = await _skillRequestBudget?.load(
+            id,
+            onSuccess: (skillName) => onSkillLoaded?.call(id, skillName),
+          ) ??
+          'Skill loading is unavailable for this request.';
+      final loadedContent = _skillRequestBudget?.contentFor(id);
+      if (loadedContent != null) {
+        _skillContentsForRedaction.add(loadedContent);
+        _skillContentsForRedaction.add(
+          formatSkillContent(
+            id,
+            _skillRequestBudget?.nameFor(id) ?? id,
+            loadedContent,
+          ),
+        );
+      }
+      return result;
+    }
 
     // First check locally registered tools
     // A disabled provider may have a placeholder name that matches an active
@@ -30,9 +77,8 @@ extension _ChatServiceToolsExt on ChatService {
           ? contextualHandler(args, _localeOverride?.call(), conversationId)
           : localizedHandler != null
               ? localizedHandler(args, _localeOverride?.call())
-              : (entry['handler'] as dynamic Function(Map<String, dynamic>))(
-                  args,
-                );
+              : (entry['handler'] as dynamic Function(
+                  Map<String, dynamic>))(args);
       // Handle both sync and async handlers
       if (result is Future<String>) {
         return await result;

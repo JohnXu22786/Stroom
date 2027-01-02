@@ -6,13 +6,17 @@ extension _SettingsPageSystemAssistantExt on _SettingsPageState {
     final entries = entriesState.entries
         .where((entry) => entry.id != kBuiltinWebSearchEntryId)
         .toList();
+    final llmEntries = entries.where((entry) => entry.type == 'llm');
+    final otherEntries = entries.where((entry) => entry.type != 'llm');
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [...entries.map((entry) => _buildProviderEntryTile(entry))],
+          children: [
+            ...[...llmEntries, ...otherEntries].map(_buildProviderEntryTile),
+          ],
         ),
       ),
     );
@@ -31,7 +35,14 @@ extension _SettingsPageSystemAssistantExt on _SettingsPageState {
       ),
       trailing: const Icon(Icons.chevron_right),
       contentPadding: EdgeInsets.zero,
-      onTap: () => _openProviderConfig(entry.id),
+      onTap: () => entry.type == 'mcp'
+          ? Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const CapabilitiesPage(initialTools: true),
+              ),
+            )
+          : _openProviderConfig(entry.id),
     );
   }
 
@@ -339,6 +350,7 @@ class _SystemAssistantConfigPanelState
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
+      clipBehavior: Clip.antiAlias,
       builder: (ctx) {
         final cs = Theme.of(ctx).colorScheme;
         final strings = AppLocalizations.of(ctx)!;

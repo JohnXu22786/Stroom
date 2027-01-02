@@ -76,6 +76,8 @@ Future<void> pumpChat(
   int messageCount = 60,
   TargetPlatform? platform,
   bool visible = true,
+  bool temporary = false,
+  bool darkMode = false,
   double textScale = 1,
 }) async {
   final messages = _testMessages(messageCount);
@@ -88,6 +90,11 @@ Future<void> pumpChat(
         'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
         'messages': messages.map((m) => m.toMap()).toList(),
         'isPinned': false,
+        'isTemporary': temporary,
+        if (temporary) 'temporaryExpiryVersion': 1,
+        if (temporary)
+          'temporaryExpiresAt':
+              DateTime.now().add(const Duration(hours: 1)).toIso8601String(),
         'sortOrder': 0,
       }
     ]),
@@ -115,9 +122,13 @@ Future<void> pumpChat(
             GlobalCupertinoLocalizations.delegate,
           ],
 
-          theme: platform == null
+          theme: platform == null && !darkMode
               ? null
-              : ThemeData(platform: platform, useMaterial3: true),
+              : ThemeData(
+                  brightness: darkMode ? Brightness.dark : Brightness.light,
+                  platform: platform,
+                  useMaterial3: true,
+                ),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
@@ -297,6 +308,60 @@ void main() {
         reason: 'the keyboard closing must not move the list',
       );
       await settle(tester);
+    });
+
+    testWidgets(
+        'a large keyboard leaves both scaled search and composer reachable',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await pumpChat(tester, textScale: 2, messageCount: 0);
+      await tester.tap(find.byKey(const ValueKey('chat-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.search));
+      await settle(tester);
+      await setKeyboardInset(tester, 500);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget);
+      final composerInput = find.byKey(const ValueKey('chat-input-hit-target'));
+      await tester.ensureVisible(composerInput);
+      await tester.tap(composerInput);
+      await settle(tester);
+      final model = find.byKey(const ValueKey('chat-model'));
+      await tester.ensureVisible(model);
+      await settle(tester);
+      expect(model.hitTestable(), findsOneWidget);
+      await closeKeyboard(tester);
+      await settle(tester);
+    });
+
+    testWidgets(
+        'switching to the constrained layout preserves reading position',
+        (tester) async {
+      tester.view.physicalSize = const Size(960, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await pumpChat(tester, textScale: 2);
+      expect(
+          find.byKey(const ValueKey('chat-page-header-scroll')), findsNothing);
+      await scrollToBottom(tester);
+      await scrollUp(tester, amount: 400);
+      final savedPosition = _scrollPosition(tester).pixels;
+      expect(savedPosition, greaterThan(0));
+      await setKeyboardInset(tester, 500);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget);
+      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
+      await closeKeyboard(tester);
+      await settle(tester);
+      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
     });
 
     testWidgets(
@@ -533,6 +598,81 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       await setKeyboardInset(tester, 300);
       await tester.pump(const Duration(milliseconds: 16));
+      await closeKeyboard(tester);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('temporary chat keeps composer input through keyboard resize',
+        (tester) async {
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(1080, 2340);
+      await pumpChat(
+        tester,
+        platform: TargetPlatform.android,
+        temporary: true,
+        darkMode: true,
+      );
+      final field = find.byType(TextField);
+      final editable =
+          tester.state<EditableTextState>(find.byType(EditableText));
+      tester.testTextInput.log.clear();
+      await tester.tap(field);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(editable),
+        reason: 'the compact-to-expanded focus transition must retain the '
+            'original editable state',
+      );
+      expect(
+        tester.testTextInput.log.map((event) => event.method),
+        isNot(contains('TextInput.clearClient')),
+        reason: 'focusing the composer must not clear the IME client',
+      );
+
+      const composingValue = TextEditingValue(
+        text: '输入pin',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 2, end: 5),
+      );
+      tester.testTextInput.updateEditingValue(composingValue);
+      await tester.pump();
+      for (final inset in [40, 120, 200, 260, 300, 340, 380]) {
+        await setKeyboardInset(tester, inset.toDouble());
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(editable),
+          reason: 'the EditableText state must survive inset $inset',
+        );
+        expect(editable.widget.controller.value, composingValue);
+        expect(editable.widget.focusNode.hasFocus, isTrue);
+      }
+      await tester.drag(_chatScrollable(), const Offset(0, 120));
+      await settle(tester);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester.testTextInput.log.map((event) => event.method),
+        isNot(contains('TextInput.clearClient')),
+      );
+
+      await tester.tap(find.byIcon(Icons.keyboard_hide));
+      await tester.pump();
+      await closeKeyboard(tester);
+      await settle(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      await tester.tap(field);
+      await tester.pump();
+      await setKeyboardInset(tester, 340);
+      await settle(tester);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(editable),
+      );
+      expect(editable.widget.controller.text, composingValue.text);
       await closeKeyboard(tester);
       await settle(tester);
       expect(tester.takeException(), isNull);

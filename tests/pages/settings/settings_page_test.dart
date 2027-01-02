@@ -8,8 +8,11 @@
 //   tests/pages/notification_settings_page_test.dart
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,7 +30,9 @@ import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+
 import '../../qa/round14_qa_font_loader.dart';
+import '../provider_test_store.dart';
 
 /// Builds the SettingsPage test app without notification override.
 /// Used by ASR / OCR / license groups.
@@ -39,7 +44,8 @@ Widget _buildSettingsTestApp({
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier =
+            ProviderEntriesNotifier(credentialStore: ProviderTestStore());
         // load() is normally called in the provider factory, so we call it here too.
         notifier.load();
         return notifier;
@@ -63,6 +69,22 @@ Widget _buildSettingsTestApp({
 Future<void> _scrollSettingsToEnd(WidgetTester tester) async {
   await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
   await tester.pumpAndSettle();
+}
+
+// Indeterminate update progress indicators never settle, so scrolling tests
+// that render one must pump a bounded duration instead of pumpAndSettle.
+Future<void> _scrollSettingsToEndWithoutSettling(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> _openSettingsDestination(WidgetTester tester, String title) async {
+  final destination = find.text(title).first;
+  await tester.ensureVisible(destination);
+  await tester.pump();
+  await tester.tap(destination);
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 class _FixedErrorUpdateNotifier extends UpdateNotifier {
@@ -188,6 +210,75 @@ String _llmEntryWithModels() {
 }
 
 void main() {
+  testWidgets('settings responsive screenshots render in light and dark themes',
+      (
+    tester,
+  ) async {
+    await loadRound14QaFonts();
+    final cjkFont = File(
+      '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+    );
+    if (cjkFont.existsSync()) {
+      await (FontLoader('Noto')
+            ..addFont(
+              Future.value(ByteData.sublistView(cjkFont.readAsBytesSync())),
+            ))
+          .load();
+    }
+    for (final width in [390.0, 820.0, 1280.0]) {
+      for (final dark in [false, true]) {
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final captureKey = GlobalKey();
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: captureKey,
+            child: ProviderScope(
+              overrides: [
+                themeProvider.overrideWith((ref) => ThemeNotifier()),
+                providerEntriesProvider.overrideWith((ref) {
+                  final notifier = ProviderEntriesNotifier();
+                  notifier.load();
+                  return notifier;
+                }),
+                updateProvider.overrideWith((ref) => UpdateNotifier()),
+              ],
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: ThemeData(
+                  colorScheme: ColorScheme.fromSeed(
+                    seedColor: Colors.blue,
+                    brightness: dark ? Brightness.dark : Brightness.light,
+                  ),
+                ),
+                locale: const Locale('en', 'US'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const SettingsPage(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('settings-search-field')), findsOneWidget);
+        await tester.runAsync(() async {
+          final boundary = captureKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          final file = File(
+            '${Directory.systemTemp.path}/stroom-settings-${width.toInt()}-${dark ? 'dark' : 'light'}.png',
+          );
+          await file.writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
+  });
+
   setUpAll(loadRound14QaFonts);
   testWidgets('notification guide step badges grow with text scaling', (
     tester,
@@ -245,8 +336,9 @@ void main() {
         tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     pageScroll.jumpTo(pageScroll.maxScrollExtent);
     await tester.pump();
-    final firstGuideTitle =
-        find.text(strings.notificationSettingsAndroidEnableTitle);
+    final firstGuideTitle = find.text(
+      strings.notificationSettingsAndroidEnableTitle,
+    );
     while (firstGuideTitle.evaluate().isEmpty &&
         pageScroll.pixels < pageScroll.maxScrollExtent) {
       pageScroll.jumpTo(
@@ -272,8 +364,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings page headings follow the selected locale',
-      (tester) async {
+  testWidgets('settings page headings follow the selected locale', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -287,11 +380,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
-    expect(find.text('Task Completion Notifications'), findsOneWidget);
-    expect(find.text('Background Operation Optimization'), findsOneWidget);
-    await _scrollSettingsToEnd(tester);
-    await tester.ensureVisible(find.text('About'));
-    expect(find.text('About'), findsOneWidget);
+    expect(find.text('Models & Conversation'), findsOneWidget);
+    expect(find.text('Data & App'), findsOneWidget);
+    expect(find.text('Notifications & Background'), findsOneWidget);
+    await _openSettingsDestination(tester, 'Notifications & Background');
+    expect(
+      find.descendant(
+        of: find.byType(AppBar).last,
+        matching: find.text('Notifications & Background'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('System notifications'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     SharedPreferences.setMockInitialValues({});
@@ -300,12 +400,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('设置'), findsOneWidget);
-    expect(find.text('常规设置'), findsOneWidget);
-    expect(find.text('任务完成通知'), findsOneWidget);
-    expect(find.text('后台运行优化'), findsOneWidget);
-    await _scrollSettingsToEnd(tester);
-    await tester.ensureVisible(find.text('关于'));
-    expect(find.text('关于'), findsOneWidget);
+    expect(find.text('通用'), findsOneWidget);
+    expect(find.text('模型与对话'), findsOneWidget);
+    expect(find.text('数据与应用'), findsOneWidget);
+    expect(find.text('通知与后台'), findsOneWidget);
+    await _openSettingsDestination(tester, '通知与后台');
+    expect(
+      find.descendant(
+        of: find.byType(AppBar).last,
+        matching: find.text('通知与后台'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('系统通知'), findsOneWidget);
   });
 
   testWidgets('denied iOS notification request stays disabled', (tester) async {
@@ -365,62 +472,66 @@ void main() {
   });
 
   testWidgets(
-      'disposed notification settings page ignores pending permission request',
-      (tester) async {
-    const permissionsChannel = MethodChannel(
-      'flutter.baseflow.com/permissions/methods',
-    );
-    final permissionRequestStarted = Completer<void>();
-    final permissionRequest = Completer<Map<int, int>>();
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(permissionsChannel, (call) async {
-      if (call.method == 'checkPermissionStatus') return 0;
-      if (call.method == 'requestPermissions') {
-        permissionRequestStarted.complete();
-        return permissionRequest.future;
-      }
-      return true;
-    });
-    addTearDown(() {
+    'disposed notification settings page ignores pending permission request',
+    (tester) async {
+      const permissionsChannel = MethodChannel(
+        'flutter.baseflow.com/permissions/methods',
+      );
+      final permissionRequestStarted = Completer<void>();
+      final permissionRequest = Completer<Map<int, int>>();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(permissionsChannel, null);
-    });
-    SharedPreferences.setMockInitialValues({'notifications_enabled': false});
+          .setMockMethodCallHandler(permissionsChannel, (call) async {
+        if (call.method == 'checkPermissionStatus') return 0;
+        if (call.method == 'requestPermissions') {
+          permissionRequestStarted.complete();
+          return permissionRequest.future;
+        }
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(permissionsChannel, null);
+      });
+      SharedPreferences.setMockInitialValues({'notifications_enabled': false});
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          locale: const Locale('en', 'US'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: const NotificationSettingsPage(),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('en', 'US'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: const NotificationSettingsPage(),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final strings = AppLocalizations.of(
-      tester.element(find.byType(NotificationSettingsPage)),
-    )!;
-    await tester.tap(find.text(strings.notificationSettingsRequestPermission));
-    await permissionRequestStarted.future;
+      );
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(NotificationSettingsPage)),
+      )!;
+      await tester.tap(
+        find.text(strings.notificationSettingsRequestPermission),
+      );
+      await permissionRequestStarted.future;
 
-    await tester.pumpWidget(const SizedBox.shrink());
-    permissionRequest.complete(<int, int>{17: 1});
-    await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      permissionRequest.complete(<int, int>{17: 1});
+      await tester.pump();
 
-    debugDefaultTargetPlatformOverride = null;
-    expect(tester.takeException(), isNull);
-  });
+      debugDefaultTargetPlatformOverride = null;
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('provisional iOS permission allows saving notification toggle',
-      (tester) async {
+  testWidgets('provisional iOS permission allows saving notification toggle', (
+    tester,
+  ) async {
     const permissionsChannel = MethodChannel(
       'flutter.baseflow.com/permissions/methods',
     );
@@ -440,9 +551,9 @@ void main() {
     NotificationService().resetNotificationSettingQueueForTesting();
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({'notifications_enabled': false});
-    final prefsStore = _BlockingInitialPrefsReadStore(
-      {'flutter.notifications_enabled': false},
-    );
+    final prefsStore = _BlockingInitialPrefsReadStore({
+      'flutter.notifications_enabled': false,
+    });
     SharedPreferencesStorePlatform.instance = prefsStore;
 
     await tester.pumpWidget(
@@ -483,68 +594,70 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('failed notification save does not block initial preference load',
-      (tester) async {
-    const permissionsChannel = MethodChannel(
-      'flutter.baseflow.com/permissions/methods',
-    );
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(permissionsChannel, (call) async {
-      if (call.method == 'checkPermissionStatus') return 5;
-      return true;
-    });
-    addTearDown(() {
+  testWidgets(
+    'failed notification save does not block initial preference load',
+    (tester) async {
+      const permissionsChannel = MethodChannel(
+        'flutter.baseflow.com/permissions/methods',
+      );
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(permissionsChannel, null);
-    });
-    // ignore: invalid_use_of_visible_for_testing_member
-    NotificationService().resetNotificationSettingQueueForTesting();
-    // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({'notifications_enabled': true});
-    final prefsStore = _BlockingInitialPrefsReadStore(
-      {'flutter.notifications_enabled': true},
-      failNotificationWrites: true,
-    );
-    SharedPreferencesStorePlatform.instance = prefsStore;
+          .setMockMethodCallHandler(permissionsChannel, (call) async {
+        if (call.method == 'checkPermissionStatus') return 5;
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(permissionsChannel, null);
+      });
+      // ignore: invalid_use_of_visible_for_testing_member
+      NotificationService().resetNotificationSettingQueueForTesting();
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({'notifications_enabled': true});
+      final prefsStore = _BlockingInitialPrefsReadStore({
+        'flutter.notifications_enabled': true,
+      }, failNotificationWrites: true);
+      SharedPreferencesStorePlatform.instance = prefsStore;
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          locale: const Locale('en', 'US'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: const NotificationSettingsPage(),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('en', 'US'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: const NotificationSettingsPage(),
+          ),
         ),
-      ),
-    );
-    await prefsStore.initialReadStarted.future;
-    await tester.pump();
+      );
+      await prefsStore.initialReadStarted.future;
+      await tester.pump();
 
-    const systemToggle = ValueKey('system-notification-toggle');
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isFalse);
-    await tester.tap(find.byKey(systemToggle));
-    prefsStore.releaseInitialRead.complete();
-    await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      await tester.tap(find.byType(Switch));
+      prefsStore.releaseInitialRead.complete();
+      await tester.pumpAndSettle();
 
-    expect(tester.widget<Switch>(find.byKey(systemToggle)).value, isTrue);
-    expect(
-      (await SharedPreferences.getInstance()).getBool('notifications_enabled'),
-      isTrue,
-    );
-    final notificationService = NotificationService();
-    // ignore: invalid_use_of_visible_for_testing_member
-    await notificationService.notificationSettingQueueForTesting;
-    // ignore: invalid_use_of_visible_for_testing_member
-    notificationService.resetNotificationSettingQueueForTesting();
-    debugDefaultTargetPlatformOverride = null;
-  });
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(
+        (await SharedPreferences.getInstance()).getBool(
+          'notifications_enabled',
+        ),
+        isTrue,
+      );
+      final notificationService = NotificationService();
+      // ignore: invalid_use_of_visible_for_testing_member
+      await notificationService.notificationSettingQueueForTesting;
+      // ignore: invalid_use_of_visible_for_testing_member
+      notificationService.resetNotificationSettingQueueForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
 
   testWidgets('later toggle wins while initial load and save are pending', (
     tester,
@@ -567,10 +680,9 @@ void main() {
     NotificationService().resetNotificationSettingQueueForTesting();
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues({'notifications_enabled': true});
-    final prefsStore = _BlockingInitialPrefsReadStore(
-      {'flutter.notifications_enabled': true},
-      blockNotificationWrites: true,
-    );
+    final prefsStore = _BlockingInitialPrefsReadStore({
+      'flutter.notifications_enabled': true,
+    }, blockNotificationWrites: true);
     addTearDown(() {
       if (!prefsStore.releaseInitialRead.isCompleted) {
         prefsStore.releaseInitialRead.complete();
@@ -710,9 +822,8 @@ void main() {
               GlobalCupertinoLocalizations.delegate,
             ],
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(1.5),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.5)),
               child: child!,
             ),
             home: const NotificationSettingsPage(),
@@ -764,11 +875,16 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      )!;
+      await _openSettingsDestination(tester, strings.settingsDestinationAbout);
       await _scrollSettingsToEnd(tester);
       final checkForUpdates = find.text(
         locale.languageCode == 'en' ? 'Check for Updates' : '检查更新',
       );
       await tester.ensureVisible(checkForUpdates);
+      await tester.pump();
       await tester.tap(checkForUpdates);
       await tester.pumpAndSettle();
       expect(find.text(expectedText), findsAtLeastNWidgets(1));
@@ -807,16 +923,17 @@ void main() {
         updateNotifier: notifier,
       ),
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    await _openSettingsDestination(tester, 'About Stroom');
+    await _scrollSettingsToEndWithoutSettling(tester);
 
     expect(find.text('Downloading update… 1.0 KB'), findsOneWidget);
     notifier.state = notifier.state.copyWith(downloadTotalBytes: 2048);
     await tester.pump();
     expect(
-        find.text('Downloading update… 1.0 KB / 2.0 KB (42%)'), findsOneWidget);
+      find.text('Downloading update… 1.0 KB / 2.0 KB (42%)'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Check for Updates'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -848,8 +965,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -10000));
-    await tester.pump(const Duration(milliseconds: 300));
+    await _openSettingsDestination(tester, 'About Stroom');
+    await _scrollSettingsToEnd(tester);
 
     expect(find.text('Download failed: no network'), findsOneWidget);
     await tester.tap(find.text('Check for Updates'));
@@ -878,6 +995,13 @@ void main() {
 
         await tester.pumpWidget(_buildSettingsTestApp());
         await tester.pumpAndSettle();
+        final strings = AppLocalizations.of(
+          tester.element(find.byType(SettingsPage)),
+        )!;
+        await _openSettingsDestination(
+          tester,
+          strings.settingsDestinationProviderSettings,
+        );
 
         // ASR should be migrated in and displayed
         expect(find.text('TTS（文本转语音）'), findsOneWidget);
@@ -893,27 +1017,36 @@ void main() {
   // ─────────────────────────────────────────────────────────────────────
 
   group('SettingsPage - OCR supplier display', () {
-    testWidgets('shows OCR supplier after migration from saved data without it',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 4000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'shows OCR supplier after migration from saved data without it',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 4000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      SharedPreferences.setMockInitialValues({
-        'provider_entries': _savedDataWithoutOcr(),
-      });
+        SharedPreferences.setMockInitialValues({
+          'provider_entries': _savedDataWithoutOcr(),
+        });
 
-      await tester.pumpWidget(_buildSettingsTestApp());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_buildSettingsTestApp());
+        await tester.pumpAndSettle();
+        final strings = AppLocalizations.of(
+          tester.element(find.byType(SettingsPage)),
+        )!;
+        await _openSettingsDestination(
+          tester,
+          strings.settingsDestinationProviderSettings,
+        );
 
-      // OCR should be migrated in and displayed
-      expect(find.text('TTS（文本转语音）'), findsOneWidget);
-      expect(find.text('LLM（大语言模型）'), findsOneWidget);
-      expect(find.text('OCR（光学字符识别）'), findsOneWidget);
-    });
+        // OCR should be migrated in and displayed
+        expect(find.text('TTS（文本转语音）'), findsOneWidget);
+        expect(find.text('LLM（大语言模型）'), findsOneWidget);
+        expect(find.text('OCR（光学字符识别）'), findsOneWidget);
+      },
+    );
   });
 
   // ─────────────────────────────────────────────────────────────────────
@@ -922,13 +1055,17 @@ void main() {
 
   group('SettingsPage - 压缩触发设置面板', () {
     Future<void> openCompactionPanel(WidgetTester tester) async {
-      final title = AppLocalizations.of(
+      final strings = AppLocalizations.of(
         tester.element(find.byType(SettingsPage)),
-      )!
-          .contextCompactionTriggerSettings;
+      )!;
+      await _openSettingsDestination(
+        tester,
+        strings.settingsDestinationSystemAssistantContext,
+      );
+      final title = strings.contextCompactionTriggerSettings;
       final tileFinder = find.text(title).first;
-      await tester.scrollUntilVisible(tileFinder, 300,
-          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(tileFinder);
+      await tester.pump();
       await tester.tap(tileFinder);
       await tester.pumpAndSettle();
     }
@@ -962,96 +1099,113 @@ void main() {
       expect(
         tester
             .widget<TextFormField>(
-                find.byKey(const Key('global-percent-field')))
+              find.byKey(const Key('global-percent-field')),
+            )
             .controller
             ?.text,
         '95',
       );
     });
 
-    testWidgets('field labels are constrained without changing native editing',
-        (tester) async {
-      tester.view.physicalSize = const Size(1080, 8000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+    testWidgets(
+      'field labels are constrained without changing native editing',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 8000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-      SharedPreferences.setMockInitialValues({
-        'provider_entries': _llmEntryWithModels(),
-      });
+        SharedPreferences.setMockInitialValues({
+          'provider_entries': _llmEntryWithModels(),
+        });
 
-      await tester.pumpWidget(
-        _buildSettingsTestApp(locale: const Locale('de', 'DE')),
-      );
-      await tester.pumpAndSettle();
-      await openCompactionPanel(tester);
-      tester.view.physicalSize = const Size(320, 640);
-      await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpWidget(
+          _buildSettingsTestApp(locale: const Locale('de', 'DE')),
+        );
+        await tester.pumpAndSettle();
+        await openCompactionPanel(tester);
+        tester.view.physicalSize = const Size(320, 640);
+        await tester.pump(const Duration(milliseconds: 100));
 
-      final strings = AppLocalizations.of(
-        tester.element(find.byKey(const Key('compaction-settings-body'))),
-      )!;
-      final percentField = find.byKey(const Key('global-percent-field'));
-      final percentDecoration = tester
-          .widget<InputDecorator>(
-            find.descendant(
-                of: percentField, matching: find.byType(InputDecorator)),
-          )
-          .decoration;
-      final percentLabel = percentDecoration.label;
-      expect(percentLabel, isA<ConstrainedText>());
-      expect(
-          (percentLabel! as ConstrainedText).data, strings.contextPercentField);
-      expect((percentLabel as ConstrainedText).maxLines, 1);
+        final strings = AppLocalizations.of(
+          tester.element(find.byKey(const Key('compaction-settings-body'))),
+        )!;
+        final percentField = find.byKey(const Key('global-percent-field'));
+        final percentDecoration = tester
+            .widget<InputDecorator>(
+              find.descendant(
+                of: percentField,
+                matching: find.byType(InputDecorator),
+              ),
+            )
+            .decoration;
+        final percentLabel = percentDecoration.label;
+        expect(percentLabel, isA<ConstrainedText>());
+        expect(
+          (percentLabel! as ConstrainedText).data,
+          strings.contextPercentField,
+        );
+        expect((percentLabel as ConstrainedText).maxLines, 1);
 
-      final modelTile =
-          find.widgetWithText(SwitchListTile, 'Model A | ProviderA');
-      await tester.drag(find.byType(ListView).last, const Offset(0, -160));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(modelTile);
-      await tester.pump(const Duration(milliseconds: 300));
-      final modelKey =
-          compactionModelKey(modelId: 'model-a', providerName: 'ProviderA');
-      final tokenField = find.descendant(
-        of: find.byKey(ValueKey('model-token-$modelKey')),
-        matching: find.byType(TextFormField),
-      );
-      await tester.ensureVisible(tokenField);
-      await tester.pump(const Duration(milliseconds: 100));
-      final tokenDecoration = tester
-          .widget<InputDecorator>(
-            find.descendant(
-                of: tokenField, matching: find.byType(InputDecorator)),
-          )
-          .decoration;
-      expect(tokenDecoration.label, isA<ConstrainedText>());
-      expect((tokenDecoration.label! as ConstrainedText).data,
-          strings.contextThresholdField);
-      expect((tokenDecoration.label! as ConstrainedText).maxLines, 1);
+        final modelTile = find.widgetWithText(
+          SwitchListTile,
+          'Model A | ProviderA',
+        );
+        await tester.drag(find.byType(ListView).last, const Offset(0, -160));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(modelTile);
+        await tester.pump(const Duration(milliseconds: 300));
+        final modelKey = compactionModelKey(
+          modelId: 'model-a',
+          providerName: 'ProviderA',
+        );
+        final tokenField = find.descendant(
+          of: find.byKey(ValueKey('model-token-$modelKey')),
+          matching: find.byType(TextFormField),
+        );
+        await tester.ensureVisible(tokenField);
+        await tester.pump(const Duration(milliseconds: 100));
+        final tokenDecoration = tester
+            .widget<InputDecorator>(
+              find.descendant(
+                of: tokenField,
+                matching: find.byType(InputDecorator),
+              ),
+            )
+            .decoration;
+        expect(tokenDecoration.label, isA<ConstrainedText>());
+        expect(
+          (tokenDecoration.label! as ConstrainedText).data,
+          strings.contextThresholdField,
+        );
+        expect((tokenDecoration.label! as ConstrainedText).maxLines, 1);
 
-      await tester.tap(tokenField);
-      await tester.enterText(tokenField, '48000');
-      await tester.pump();
-      final editableText = tester.widget<EditableText>(
-        find.descendant(of: tokenField, matching: find.byType(EditableText)),
-      );
-      editableText.controller.selection = const TextSelection(
-        baseOffset: 1,
-        extentOffset: 3,
-      );
-      await tester.pump(const Duration(milliseconds: 1200));
+        await tester.tap(tokenField);
+        await tester.enterText(tokenField, '48000');
+        await tester.pump();
+        final editableText = tester.widget<EditableText>(
+          find.descendant(of: tokenField, matching: find.byType(EditableText)),
+        );
+        editableText.controller.selection = const TextSelection(
+          baseOffset: 1,
+          extentOffset: 3,
+        );
+        await tester.pump(const Duration(milliseconds: 1200));
 
-      final currentEditableText = tester.widget<EditableText>(
-        find.descendant(of: tokenField, matching: find.byType(EditableText)),
-      );
-      expect(currentEditableText.focusNode.hasFocus, isTrue);
-      expect(currentEditableText.controller.text, '48000');
-      expect(currentEditableText.controller.selection,
-          const TextSelection(baseOffset: 1, extentOffset: 3));
-      expect(tester.takeException(), isNull);
-    });
+        final currentEditableText = tester.widget<EditableText>(
+          find.descendant(of: tokenField, matching: find.byType(EditableText)),
+        );
+        expect(currentEditableText.focusNode.hasFocus, isTrue);
+        expect(currentEditableText.controller.text, '48000');
+        expect(
+          currentEditableText.controller.selection,
+          const TextSelection(baseOffset: 1, extentOffset: 3),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('总开关关闭后下方设置全部置灰且不可操作', (tester) async {
       tester.view.physicalSize = const Size(1080, 8000);
@@ -1070,15 +1224,22 @@ void main() {
       await openCompactionPanel(tester);
 
       // 预置一个开启的模型独立设置（带可见的 token 输入框）
-      final modelATile =
-          find.widgetWithText(SwitchListTile, 'Model A | ProviderA');
+      final modelATile = find.widgetWithText(
+        SwitchListTile,
+        'Model A | ProviderA',
+      );
       await tester.tap(modelATile);
       await tester.pumpAndSettle();
-      final key =
-          compactionModelKey(modelId: 'model-a', providerName: 'ProviderA');
+      final key = compactionModelKey(
+        modelId: 'model-a',
+        providerName: 'ProviderA',
+      );
       final tokenField = find.byKey(ValueKey('model-token-$key'));
-      expect(tokenField, findsOneWidget,
-          reason: 'precondition: token field visible');
+      expect(
+        tokenField,
+        findsOneWidget,
+        reason: 'precondition: token field visible',
+      );
 
       // 关闭总开关
       await tester.tap(find.text('上下文自动压缩'));
@@ -1125,8 +1286,12 @@ void main() {
       expect(again.onChanged, isNotNull);
       expect(
         tester
-            .widget<TextFormField>(find.descendant(
-                of: tokenField, matching: find.byType(TextFormField)))
+            .widget<TextFormField>(
+              find.descendant(
+                of: tokenField,
+                matching: find.byType(TextFormField),
+              ),
+            )
             .enabled,
         isTrue,
         reason: '恢复总开关后输入框重新可用',
@@ -1160,10 +1325,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.refresh));
       await tester.pumpAndSettle();
       expect(prefs.getInt('context_compaction_global_percent'), 95);
-      expect(
-        tester.widget<TextFormField>(percentField).controller?.text,
-        '95',
-      );
+      expect(tester.widget<TextFormField>(percentField).controller?.text, '95');
     });
 
     testWidgets('非法/越界的全局百分比失焦回退上次有效值', (tester) async {
@@ -1187,8 +1349,11 @@ void main() {
       await tester.enterText(percentField, '150');
       await tester.pump();
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('context_compaction_global_percent'), isNull,
-          reason: '非法/越界输入不推给 provider（保持默认）');
+      expect(
+        prefs.getInt('context_compaction_global_percent'),
+        isNull,
+        reason: '非法/越界输入不推给 provider（保持默认）',
+      );
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
@@ -1216,14 +1381,18 @@ void main() {
       await openCompactionPanel(tester);
 
       // 开启 Model A 的独立设置
-      final modelATile =
-          find.widgetWithText(SwitchListTile, 'Model A | ProviderA');
+      final modelATile = find.widgetWithText(
+        SwitchListTile,
+        'Model A | ProviderA',
+      );
       await tester.tap(modelATile);
       await tester.pumpAndSettle();
 
       // 独立触发值输入框出现（具体 token 数，非百分比）
-      final key =
-          compactionModelKey(modelId: 'model-a', providerName: 'ProviderA');
+      final key = compactionModelKey(
+        modelId: 'model-a',
+        providerName: 'ProviderA',
+      );
       final tokenField = find.byKey(ValueKey('model-token-$key'));
       expect(tokenField, findsOneWidget);
       await tester.enterText(tokenField, '30000');
@@ -1239,7 +1408,8 @@ void main() {
       // Model B 未被配置（跟随全局）
       expect(
         perModel.containsKey(
-            compactionModelKey(modelId: 'model-b', providerName: 'ProviderA')),
+          compactionModelKey(modelId: 'model-b', providerName: 'ProviderA'),
+        ),
         isFalse,
       );
 
@@ -1249,15 +1419,19 @@ void main() {
       await tester.pumpAndSettle();
       final afterClear =
           jsonDecode(prefs.getString('context_compaction_per_model')!) as Map;
-      expect((afterClear[key] as Map)['enabled'], isTrue,
-          reason: '误清输入不应关闭模型的独立设置开关');
+      expect(
+        (afterClear[key] as Map)['enabled'],
+        isTrue,
+        reason: '误清输入不应关闭模型的独立设置开关',
+      );
       expect((afterClear[key] as Map)['threshold'], isNull);
       // 输入框仍在、开关仍为开启态
       expect(find.byKey(ValueKey('model-token-$key')), findsOneWidget);
       expect(
         tester
             .widget<Switch>(
-                find.descendant(of: modelATile, matching: find.byType(Switch)))
+              find.descendant(of: modelATile, matching: find.byType(Switch)),
+            )
             .value,
         isTrue,
       );
@@ -1282,6 +1456,10 @@ void main() {
 
       await tester.pumpWidget(_buildSettingsTestApp());
       await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      )!;
+      await _openSettingsDestination(tester, strings.settingsDestinationAbout);
 
       // The whole about header card is tappable — tapping the app name
       // text (not just the logo icon) must open the dialog.
@@ -1320,6 +1498,7 @@ void main() {
         _buildSettingsTestApp(locale: const Locale('en', 'US')),
       );
       await tester.pumpAndSettle();
+      await _openSettingsDestination(tester, 'About Stroom');
       await _scrollSettingsToEnd(tester);
       await tester.ensureVisible(find.text('Stroom'));
       await tester.pumpAndSettle();
@@ -1348,8 +1527,12 @@ void main() {
       await tester.pumpWidget(_buildSettingsTestApp());
       await tester.pumpAndSettle();
 
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      )!;
+      await _openSettingsDestination(tester, strings.settingsDestinationAbout);
       await tester.ensureVisible(find.byIcon(Icons.auto_awesome));
-      await tester.pumpAndSettle();
+      await tester.pump();
       await tester.tap(find.byIcon(Icons.auto_awesome));
       await tester.pumpAndSettle();
       expect(find.text('版本信息'), findsOneWidget);
@@ -1362,90 +1545,92 @@ void main() {
   });
 
   testWidgets(
-      'About menu separates update controls from links and orders legal links',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 6000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-    // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({});
+    'About menu separates update controls from links and orders legal links',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(_buildSettingsTestApp());
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpAndSettle();
+      final strings = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      )!;
+      await _openSettingsDestination(tester, strings.settingsDestinationAbout);
 
-    final updates = find.text('检查更新');
-    final previewUpdates = find.text('接收预览版');
-    final home = find.text('项目主页');
-    final generalAndLegalLinks = [
-      find.text('问题反馈'),
-      find.text('隐私政策'),
-      find.text('开源协议'),
-      find.text('开源许可'),
-    ];
-    final updatesCard = find
-        .ancestor(
-          of: updates,
-          matching: find.byType(Card),
-        )
-        .first;
-    final previewUpdatesCard = find
-        .ancestor(
-          of: previewUpdates,
-          matching: find.byType(Card),
-        )
-        .first;
-    final linksCard = find
-        .ancestor(
-          of: home,
-          matching: find.byType(Card),
-        )
-        .first;
-    List<String> titlesIn(Finder card) => find
-        .descendant(of: card, matching: find.byType(ListTile))
-        .evaluate()
-        .map(
-          (element) => (element.widget as ListTile).title as ConstrainedText,
-        )
-        .map((title) => title.data)
-        .toList();
-
-    expect(
-        identical(
-            tester.widget(updatesCard), tester.widget(previewUpdatesCard)),
-        isTrue);
-    expect(identical(tester.widget(updatesCard), tester.widget(linksCard)),
-        isFalse);
-    expect(titlesIn(updatesCard), ['检查更新', '接收预览版']);
-    expect(titlesIn(linksCard), [
-      '项目主页',
-      '问题反馈',
-      '隐私政策',
-      '开源协议',
-      '开源许可',
-    ]);
-    for (final row in generalAndLegalLinks) {
-      final legalCard = find
-          .ancestor(
-            of: row,
-            matching: find.byType(Card),
+      final updates = find.text('检查更新');
+      final previewUpdates = find.text('接收预览版');
+      final home = find.text('项目主页');
+      final generalAndLegalLinks = [
+        find.text('问题反馈'),
+        find.text('隐私政策'),
+        find.text('开源协议'),
+        find.text('开源许可'),
+      ];
+      final updatesCard =
+          find.ancestor(of: updates, matching: find.byType(Card)).first;
+      final previewUpdatesCard =
+          find.ancestor(of: previewUpdates, matching: find.byType(Card)).first;
+      final linksCard =
+          find.ancestor(of: home, matching: find.byType(Card)).first;
+      List<String> titlesIn(Finder card) => find
+          .descendant(of: card, matching: find.byType(ListTile))
+          .evaluate()
+          .map(
+            (element) => (element.widget as ListTile).title as ConstrainedText,
           )
-          .first;
-      expect(identical(tester.widget(linksCard), tester.widget(legalCard)),
-          isTrue);
-    }
+          .map((title) => title.data)
+          .toList();
 
-    final legalLabels = find
-        .descendant(of: linksCard, matching: find.byType(Text))
-        .evaluate()
-        .map((element) => (element.widget as Text).data)
-        .whereType<String>()
-        .toList();
-    expect(legalLabels.indexOf('项目主页'), lessThan(legalLabels.indexOf('问题反馈')));
-    expect(legalLabels.indexOf('问题反馈'), lessThan(legalLabels.indexOf('隐私政策')));
-    expect(legalLabels.indexOf('隐私政策'), lessThan(legalLabels.indexOf('开源协议')));
-    expect(legalLabels.indexOf('开源协议'), lessThan(legalLabels.indexOf('开源许可')));
-  });
+      expect(
+        identical(
+          tester.widget(updatesCard),
+          tester.widget(previewUpdatesCard),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(tester.widget(updatesCard), tester.widget(linksCard)),
+        isFalse,
+      );
+      expect(titlesIn(updatesCard), ['检查更新', '接收预览版']);
+      expect(titlesIn(linksCard), ['项目主页', '问题反馈', '隐私政策', '开源协议', '开源许可']);
+      for (final row in generalAndLegalLinks) {
+        final legalCard =
+            find.ancestor(of: row, matching: find.byType(Card)).first;
+        expect(
+          identical(tester.widget(linksCard), tester.widget(legalCard)),
+          isTrue,
+        );
+      }
+
+      final legalLabels = find
+          .descendant(of: linksCard, matching: find.byType(Text))
+          .evaluate()
+          .map((element) => (element.widget as Text).data)
+          .whereType<String>()
+          .toList();
+      expect(
+        legalLabels.indexOf('项目主页'),
+        lessThan(legalLabels.indexOf('问题反馈')),
+      );
+      expect(
+        legalLabels.indexOf('问题反馈'),
+        lessThan(legalLabels.indexOf('隐私政策')),
+      );
+      expect(
+        legalLabels.indexOf('隐私政策'),
+        lessThan(legalLabels.indexOf('开源协议')),
+      );
+      expect(
+        legalLabels.indexOf('开源协议'),
+        lessThan(legalLabels.indexOf('开源许可')),
+      );
+    },
+  );
 }

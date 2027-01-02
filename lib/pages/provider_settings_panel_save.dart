@@ -6,7 +6,9 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     final host = _hostController.text.trim();
     final key = _keyController.text.trim();
 
-    if (name.isEmpty || host.isEmpty || key.isEmpty) {
+    final credentialAvailable =
+        key.isNotEmpty || _reusedAccountName != null || _isMediaProvider;
+    if (name.isEmpty || host.isEmpty || !credentialAvailable) {
       StroomFeedback.show(
         context,
         content: Text(AppLocalizations.of(context)!.providerRequiredFields),
@@ -260,8 +262,9 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
     if (widget.config.models.isEmpty) {
       final connectivityTest = widget.config.typeConfig['connectivityTest'];
       if (connectivityTest is Map) {
-        typeConfig['connectivityTest'] =
-            Map<String, dynamic>.from(connectivityTest);
+        typeConfig['connectivityTest'] = Map<String, dynamic>.from(
+          connectivityTest,
+        );
       }
     }
 

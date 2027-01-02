@@ -59,6 +59,8 @@ String defaultMcpGroupIdForProvider(
     'exa',
     'tavily',
     'jina ai',
+    'firecrawl',
+    'zhipu',
     'brave search',
     'bocha',
     'querit',
