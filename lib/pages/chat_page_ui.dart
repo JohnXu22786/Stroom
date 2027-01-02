@@ -873,7 +873,7 @@ extension _ChatPageUiExt on _ChatPageState {
                                               ?.copyWith(color: cs.primary),
                                         ),
                                       ),
-                                      ?trailing,
+                                      if (trailing != null) trailing,
                                     ],
                                   ),
                                 ),
